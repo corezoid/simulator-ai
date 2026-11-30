@@ -11,8 +11,7 @@ import (
 	"testing"
 )
 
-// The projection is pinned by digest; its revision says it is still written from the sim-api brief
-// (pending), so the re-pin to a reviewed sim-api commit is a visible change of this test.
+// The projection is pinned by digest to the sim-api revision it was projected from.
 func TestLongTaskSourcePin(t *testing.T) {
 	raw, err := os.ReadFile("long-tasks-source.json")
 	if err != nil {
@@ -27,7 +26,7 @@ func TestLongTaskSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "pending:ffe9c6d510abd127e50c11884a9a3e758f61f598" || !strings.HasPrefix(source.Source, "PENDING:") ||
+	if source.Revision != "23033bc6d0e0bc67498ba571b4badb3e6c72894b" || strings.Contains(source.Source, "PENDING") ||
 		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 6 {
 		t.Fatal("long task contract source pin drift")
 	}
@@ -50,6 +49,7 @@ func TestLongTaskSchemas(t *testing.T) {
 		t.Fatalf("list result %s", got)
 	}
 	long := strings.Repeat("t", 256)
+	fifty := strings.TrimSuffix(strings.Repeat(`{"kind":"text","text":"x"},`, 51), ",")
 	for method, tc := range map[string]struct{ valid, invalid []string }{
 		"ai/long_task/prepare": {[]string{
 			`{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"}]}`,
@@ -61,14 +61,18 @@ func TestLongTaskSchemas(t *testing.T) {
 			`{"kind":"migration","title":"T","sources":[{"kind":"attachment","attachmentId":0}]}`,
 			`{"kind":"migration","title":"T","sources":[{"kind":"url","url":"https://a","path":"/x"}]}`,
 			`{"kind":"migration","title":"T","layerId":"` + long + `","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"migration","title":"` + long[:201] + `","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"migration","title":"T","sources":[` + fifty + `]}`,
 			`{"kind":"migration","title":"T","sources":[{"kind":"text","text":"x"}],"accId":"other"}`,
 		}},
 		"ai/long_task/get":    {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":""}`, `{"taskId":7}`, `{"taskId":"t","full":true}`}},
 		"ai/long_task/cancel": {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":"` + long + `"}`}},
-		"ai/long_task/list": {[]string{`{}`, `{"status":"all","limit":50,"offset":0}`, `{"status":["running","waiting_input"]}`},
-			[]string{`{"status":"done"}`, `{"status":[]}`, `{"status":["paused"]}`, `{"limit":51}`, `{"limit":0}`, `{"offset":-1}`}},
+		"ai/long_task/list": {[]string{`{}`, `{"status":["all"],"limit":50,"offset":0}`, `{"status":["running","waiting_input","completed"]}`},
+			[]string{`{"status":"all"}`, `{"status":[]}`, `{"status":["paused"]}`, `{"status":["running","running"]}`, `{"limit":51}`, `{"limit":0}`, `{"offset":-1}`}},
 		"ai/long_task/message": {[]string{`{"taskId":"t","text":"Also read the price list"}`, `{"taskId":"t","text":"x","attachmentIds":[3]}`},
-			[]string{`{"taskId":"t"}`, `{"taskId":"t","text":""}`, `{"taskId":"t","text":"x","attachmentIds":[0]}`}},
+			[]string{`{"taskId":"t"}`, `{"taskId":"t","text":""}`, `{"taskId":"t","text":"x","attachmentIds":[0]}`,
+				`{"taskId":"t","text":"x","attachmentIds":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]}`,
+				`{"taskId":"t","text":"` + strings.Repeat("x", 16385) + `"}`}},
 		"ai/long_task/source/add": {[]string{`{"taskId":"t","sources":[{"kind":"url","url":"https://a.example"}]}`},
 			[]string{`{"taskId":"t"}`, `{"taskId":"t","sources":[{}]}`}},
 	} {
@@ -94,7 +98,8 @@ func TestLongTaskSchemas(t *testing.T) {
 	}
 }
 
-// A re-pin that moves a method, its scope, audience, params or required params is refused until
+// A re-pin that moves a method, its scope, audience, params, required params or the validation
+// rules behind the plugin's bounds is refused until
 // this plugin is reviewed against it.
 func TestLongTaskSchemasRefuseDrift(t *testing.T) {
 	saved := LongTaskSource
@@ -105,6 +110,10 @@ func TestLongTaskSchemasRefuseDrift(t *testing.T) {
 		{`"x-scope": "actors.readonly"`, `"x-scope": "actors.management"`},
 		{`"x-audience": "public"`, `"x-audience": "internal"`},
 		{`"name": "layerId"`, `"name": "parentLayerId"`},
+		{`"max=50",
+              "dive"`, `"max=100",
+              "dive"`},
+		{`"max=20",`, `"max=40",`},
 		{`"text",
                     "url",
                     "attachment"`, `"text",

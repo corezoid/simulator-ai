@@ -119,7 +119,7 @@ func TestLongTaskTools(t *testing.T) {
 		"long_task_kinds":      `{"kind":"migration"}`,
 		"long_task_prepare":    `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
 		"long_task_get":        `{}`,
-		"long_task_list":       `{"status":"done"}`,
+		"long_task_list":       `{"status":["done"]}`,
 		"long_task_message":    `{"taskId":"t1"}`,
 		"long_task_add_source": `{"taskId":"t1","sources":[{"kind":"url","url":"ftp://a.example"}]}`,
 		"long_task_cancel":     `{"taskId":"t1","accId":"other"}`,

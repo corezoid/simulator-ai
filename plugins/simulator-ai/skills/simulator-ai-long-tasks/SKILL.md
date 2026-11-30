@@ -37,11 +37,11 @@ of a graph from them. One record, one link or one small file you can read now wi
      (never re-upload it from `attachment_read`, which gives only extracted text). A long pasted text
      (all sources of one call stay under ~900 KiB) is better attached by the person as a file. More can be added later.
 2. **Check for a task on the same layer**: `long_task_list {status: ["queued", "preparing",
-   "running", "waiting_input", "completed"]}` (the default `active` leaves completed tasks out). If
+   "running", "waiting_input", "completed"]}` (the default `["active"]` leaves completed tasks out; `active` and `all` go alone). If
    one works on that layer, offer to add the sources to it instead of a second task: name the task
    and its cap (`capUsd`), and call `long_task_add_source` only after the person agrees, since new
    sources are more paid work without a new card.
-3. **Prepare once**: `long_task_prepare {kind: "migration", title: "<company>", layerId?, sources}`.
+3. **Prepare once**: `long_task_prepare {kind: "migration", title: "<company>" (≤ 200 characters), layerId?, sources}`.
    One prepare per turn: the reply holds one card, and a second prepare replaces it. All sources of
    the request go into this one draft; a second company is a second request after this one.
 4. **Hand over.** Say what will happen, the estimate and the cap, and ask for the click, e.g.
@@ -51,13 +51,13 @@ of a graph from them. One record, one link or one small file you can read now wi
 
 Never say the task is started, running or queued after `long_task_prepare`: it is a draft until
 the person confirms. If they ask you to start it, tell them only they can, with Confirm in the card.
-A refusal saying only an AI Console run may prepare means the request did not come from the AI
-Console: say long tasks start there. `notAvailable` or `methodNotFound`: long tasks are off on this
+`accessDenied` saying a long task is prepared only by an AI Console turn means the request did not
+come from the AI Console: say long tasks start there (any other `accessDenied` is about the layer). `notAvailable` or `methodNotFound`: long tasks are off on this
 stand; say so and offer what fits in a turn.
 
 ## Afterwards
 
-- **"How is the migration going?"** → `long_task_list {status: "all"}` (or `long_task_get {taskId}`
+- **"How is the migration going?"** → `long_task_list {status: ["all"]}` (or `long_task_get {taskId}`
   when known); a task the person just confirmed shows up there:
   report `status`, `stage`, `percent`, sources done, `usage.costUsd` of `capUsd`. A draft the
   person never confirmed is not in the list. `waiting_input`: show the agent's `question` and pass

@@ -52,6 +52,7 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	}
 	for _, in := range []LongTaskPrepareInput{
 		{Kind: "audit", Title: "T", Sources: url}, {Kind: "migration", Sources: url}, {Kind: "migration", Title: "T"},
+		{Kind: "migration", Title: strings.Repeat("t", 201), Sources: url},
 		{Kind: "migration", Title: "T", LayerID: " ", Sources: url}, {Kind: "migration", Title: "T", LayerID: " L", Sources: url}, {Kind: "migration", Title: "T", Sources: many},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "file:///etc/passwd"}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "vodafone.ua"}}},
@@ -89,10 +90,10 @@ func TestPrepareLongTaskChecksTheResult(t *testing.T) {
 		}
 	}
 	c, _ := rpcBackend(t, func(string) string {
-		return `"error":{"code":-32003,"message":"only an AI Console run prepares a long task","data":{"reason":"notAllowed"}}`
+		return `"error":{"code":-32003,"message":"access denied: a long task is prepared only by an AI Console turn; the person confirms it","data":{"reason":"accessDenied"}}`
 	})
 	if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T",
-		Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}}); err == nil || !strings.Contains(err.Error(), "only an AI Console run") {
+		Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}}); err == nil || !strings.Contains(err.Error(), "only by an AI Console turn") {
 		t.Fatalf("backend refusal: %v", err)
 	}
 }
@@ -115,7 +116,7 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: "t2"}); err == nil {
 		t.Fatal("another task's answer accepted")
 	}
-	list, err := c.ListLongTasks(ctx, LongTaskListInput{Status: &LongTaskStatusFilter{Statuses: []string{"running", "waiting_input"}}})
+	list, err := c.ListLongTasks(ctx, LongTaskListInput{Status: []string{"running", "waiting_input"}})
 	if err != nil || len(list.List) != 1 {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -138,9 +139,9 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	if p := (*calls)[4].Params; p["limit"] != float64(20) || p["status"] != nil {
 		t.Fatalf("default list params %v", p)
 	}
-	for _, in := range []LongTaskListInput{{Status: &LongTaskStatusFilter{Name: "done"}}, {Status: &LongTaskStatusFilter{Statuses: []string{}}},
-		{Status: &LongTaskStatusFilter{Statuses: []string{"paused"}}}, {Status: &LongTaskStatusFilter{Statuses: []string{"running", "running"}}},
-		{Status: &LongTaskStatusFilter{}}, {Limit: 51}, {Offset: -1}} {
+	for _, in := range []LongTaskListInput{{Status: []string{"done"}}, {Status: []string{}}, {Status: []string{"paused"}},
+		{Status: []string{"running", "running"}}, {Status: []string{"active", "completed"}}, {Status: []string{"all", "active"}},
+		{Limit: 51}, {Offset: -1}} {
 		if _, err = c.ListLongTasks(ctx, in); err == nil {
 			t.Errorf("%+v accepted", in)
 		}
@@ -156,11 +157,11 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	if len(*calls) != 5 {
 		t.Fatalf("refused inputs reached the backend: %d calls", len(*calls))
 	}
-	if _, err = c.ListLongTasks(ctx, LongTaskListInput{Limit: 1, Status: &LongTaskStatusFilter{Name: "all"}}); err != nil {
+	if _, err = c.ListLongTasks(ctx, LongTaskListInput{Limit: 1, Status: []string{"all"}}); err != nil {
 		t.Fatal(err)
 	}
-	if p := (*calls)[5].Params; p["status"] != "all" {
-		t.Fatalf("a named filter goes as a string: %v", p)
+	if p := (*calls)[5].Params; fmt.Sprint(p["status"]) != "[all]" {
+		t.Fatalf("all goes as a list of one: %v", p)
 	}
 	tooMany, _ := rpcBackend(t, func(string) string { return `{"list":[` + longTaskJSON + `,` + longTaskJSON + `]}` })
 	if _, err = tooMany.ListLongTasks(ctx, LongTaskListInput{Limit: 1}); err == nil {
@@ -168,15 +169,21 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	}
 }
 
-// The client's status lists are the contract's enums: a status sim-api adds is not refused here.
+// The list tool offers exactly the filters the client accepts, and source kinds are the contract's.
 func TestLongTaskEnumsMatchTheContract(t *testing.T) {
 	schemas, err := contracts.LongTaskSchemas()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var task struct {
+	var list struct {
 		Properties struct {
-			Status  struct{ Enum []string } `json:"status"`
+			Status struct {
+				Items struct{ Enum []string } `json:"items"`
+			} `json:"status"`
+		} `json:"properties"`
+	}
+	var prepare struct {
+		Properties struct {
 			Sources struct {
 				Items struct {
 					Properties struct {
@@ -186,42 +193,20 @@ func TestLongTaskEnumsMatchTheContract(t *testing.T) {
 			} `json:"sources"`
 		} `json:"properties"`
 	}
-	if err = json.Unmarshal(schemas["ai/long_task/get"].Result, &task); err != nil {
+	if err = json.Unmarshal(schemas["ai/long_task/list"].Input, &list); err != nil {
 		t.Fatal(err)
 	}
-	var list struct {
-		Properties struct {
-			Status struct {
-				OneOf []struct {
-					Items struct{ Enum []string } `json:"items"`
-				} `json:"oneOf"`
-			} `json:"status"`
-		} `json:"properties"`
+	if err = json.Unmarshal(schemas["ai/long_task/prepare"].Input, &prepare); err != nil {
+		t.Fatal(err)
 	}
-	if err = json.Unmarshal(schemas["ai/long_task/list"].Input, &list); err != nil || len(list.Properties.Status.OneOf) != 2 {
-		t.Fatalf("list status %+v %v", list, err)
-	}
-	if !reflect.DeepEqual(task.Properties.Status.Enum, longTaskStatuses) || !reflect.DeepEqual(list.Properties.Status.OneOf[1].Items.Enum, longTaskStatuses) ||
-		!reflect.DeepEqual(task.Properties.Sources.Items.Properties.Kind.Enum, contracts.LongTaskSourceKinds) {
-		t.Fatalf("enums: task %v, list %v, source kinds %v", task.Properties.Status.Enum, list.Properties.Status.OneOf[1].Items.Enum,
-			task.Properties.Sources.Items.Properties.Kind.Enum)
-	}
-}
-
-// MCP hands list a string or an array; both decode into the filter, anything else is refused.
-func TestLongTaskStatusFilterJSON(t *testing.T) {
-	for raw, want := range map[string]LongTaskStatusFilter{`"active"`: {Name: "active"}, `["running","completed"]`: {Statuses: []string{"running", "completed"}}} {
-		var f LongTaskStatusFilter
-		if err := json.Unmarshal([]byte(raw), &f); err != nil || !reflect.DeepEqual(f, want) || !f.valid() {
-			t.Fatalf("%s: %+v %v", raw, f, err)
-		}
-		if b, _ := json.Marshal(f); string(b) != raw {
-			t.Fatalf("%s marshals as %s", raw, b)
+	for _, s := range list.Properties.Status.Items.Enum {
+		if !validLongTaskStatus([]string{s}) {
+			t.Errorf("the list tool offers %s, which the client refuses", s)
 		}
 	}
-	var f LongTaskStatusFilter
-	if err := json.Unmarshal([]byte(`3`), &f); err == nil {
-		t.Fatal("a number accepted")
+	if len(list.Properties.Status.Items.Enum) != len(contracts.LongTaskStatuses)+2 ||
+		!reflect.DeepEqual(prepare.Properties.Sources.Items.Properties.Kind.Enum, contracts.LongTaskSourceKinds) {
+		t.Fatalf("status %v, source kinds %v", list.Properties.Status.Items.Enum, prepare.Properties.Sources.Items.Properties.Kind.Enum)
 	}
 }
 
@@ -248,7 +233,7 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 	if (*calls)[1].Method != "ai/long_task/source/add" || len((*calls)[1].Params) != 3 {
 		t.Fatalf("source/add %v", (*calls)[1])
 	}
-	for _, in := range []LongTaskMessageInput{{Text: "x"}, {TaskID: "t1"}, {TaskID: "t1", Text: " "}, {TaskID: "t1", Text: strings.Repeat("x", 10001)},
+	for _, in := range []LongTaskMessageInput{{Text: "x"}, {TaskID: "t1"}, {TaskID: "t1", Text: " "}, {TaskID: "t1", Text: strings.Repeat("x", 16385)},
 		{TaskID: "t1", Text: "x", AttachmentIDs: []int64{0}}} {
 		if _, err = c.MessageLongTask(ctx, in); err == nil {
 			t.Errorf("%+v accepted", in)
@@ -269,7 +254,7 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 // The Go input and result types carry exactly the fields of the pinned params and results, at every
 // level, with matching JSON types: a re-pin that renames, adds, drops or retypes a field anywhere
 // (an estimate's usd, a source's attachmentId) fails here before the agent gets a refused call or
-// a silently shorter answer. status is the one union (LongTaskStatusFilter, its own test).
+// a silently shorter answer.
 func TestLongTaskTypesMatchTheContract(t *testing.T) {
 	schemas, err := contracts.LongTaskSchemas()
 	if err != nil {
@@ -306,9 +291,6 @@ func TestLongTaskTypesMatchTheContract(t *testing.T) {
 func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []string {
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
-	}
-	if typ == reflect.TypeOf(LongTaskStatusFilter{}) {
-		return nil
 	}
 	types := map[string]bool{}
 	switch v := schema["type"].(type) {

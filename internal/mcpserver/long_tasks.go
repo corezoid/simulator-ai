@@ -29,17 +29,17 @@ var longTaskDescriptions = map[string]string{
 		"sim-api estimates it (seconds, usd, rough: a size heuristic; holes, actors, accounts, transactions) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
-		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console run may prepare: a refusal saying so means the " +
-		"request came from elsewhere; notAvailable or methodNotFound: long tasks are off here. A task on the same layer gets the sources " +
+		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
+		"the request came from elsewhere (other accessDenied: the layer); notAvailable or methodNotFound: long tasks are off here. A task on the same layer gets the sources " +
 		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, usage.costUsd against capUsd, report, " +
 		"error and taskActorId (the task's thread). For \"how is the migration going\".",
-	"long_task_list": "The person's long tasks: status active (default: queued, preparing, running, waiting_input — NOT completed), " +
-		"all, or a list of distinct statuses; limit 1..50 (20), offset. Find the task a request is about before get, message, " +
+	"long_task_list": "The person's long tasks, newest first: status [\"active\"] (default: queued, preparing, running, " +
+		"waiting_input — NOT completed), [\"all\"], or distinct statuses; limit 1..50 (20), offset. Find the task a request is about before get, message, " +
 		"add_source or cancel; include completed when looking for a task on a layer or asking how one went.",
 	"long_task_message": "Send the long task's agent a message from the person (\"also look at the price list\", an answer to its " +
-		"question): text and attachmentIds (files the person attached, by their ids; they become sources). delivered steer: into the running step; inbox: at the next step. " +
+		"question): text (≤ 16384 characters) and attachmentIds (files the person attached, by their ids; they become sources). delivered steer: into the running step; inbox: at the next step. " +
 		"Only for the task's agent, not a question to you.",
 	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare. " +
 		"New sources are more paid work under the cap the person confirmed, with no new card: unless the person asked for this very " +
@@ -76,7 +76,7 @@ var longTaskKindList = []longTaskKind{{
 		"the Adam & Eve template: closes the template's holes, creates actors, accounts and transactions, and reports source " +
 		"coverage, holes closed or unresolvable and spending. Tens of minutes to hours; uses the internet.",
 	Inputs: []longTaskInput{
-		{"title", true, "Short title, e.g. the company's name"},
+		{"title", true, "Short title (≤ 200 characters), e.g. the company's name"},
 		{"layerId", false, "An existing DTO layer to fill (the layer in the context); none: a new layer from the Adam & Eve template"},
 		{"sources", true, "1..50 raw sources: url (a site or page), text (pasted), attachment (a file the person attached, by its id)"},
 	},
@@ -105,7 +105,7 @@ func addLongTasks(s *server.MCPServer, c *publicapi.Client) {
 	addLongTaskTool(s, "long_task_prepare", schemas["ai/long_task/prepare"], longTaskHints{}, maxConsoleInput, c.PrepareLongTask)
 	addLongTaskTool(s, "long_task_get", schemas["ai/long_task/get"], longTaskHints{read: true}, 4096, c.GetLongTask)
 	addLongTaskTool(s, "long_task_list", schemas["ai/long_task/list"], longTaskHints{read: true}, 4096, c.ListLongTasks)
-	addLongTaskTool(s, "long_task_message", schemas["ai/long_task/message"], longTaskHints{}, 64<<10, c.MessageLongTask)
+	addLongTaskTool(s, "long_task_message", schemas["ai/long_task/message"], longTaskHints{}, 128<<10, c.MessageLongTask)
 	addLongTaskTool(s, "long_task_add_source", schemas["ai/long_task/source/add"], longTaskHints{}, maxConsoleInput, c.AddLongTaskSources)
 	// Cancelling twice leaves the task canceled as once did.
 	addLongTaskTool(s, "long_task_cancel", schemas["ai/long_task/cancel"], longTaskHints{destructive: true, idempotent: true}, 4096, c.CancelLongTask)

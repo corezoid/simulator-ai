@@ -5,19 +5,20 @@
 - AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
   — today the kind `migration`, a company's sites, files and text into its digital twin on a DTO layer from the Adam
   & Eve template — to a separate long-running agent. `long_task_kinds` (static, from the plugin) describes the kinds;
-  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console run token) makes a draft with an estimate and
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise) makes a draft with an estimate and
   puts a card with Confirm into the reply: the person starts the task with that click (internal
-  `ai/long_task/confirm`, never a tool), and the tool description forbids saying it runs before then.
+  `ai/long_task/confirm`; it and `decline` are never tools), and the tool description forbids saying it runs before then.
   `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
   back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
   `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (when a request is a long
   task, what to clarify, the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
-  `contracts/long-tasks-openrpc.json`, written from sim-api's contract brief and pinned as **pending** in
-  `long-tasks-source.json`: re-project it with `cmd/gen-graph-contract -profile long-tasks` once sim-api publishes
-  the methods; `contracts.LongTaskSchemas` then refuses a changed method set, scope, param or source kind, and a test
-  compares the client's Go input and result types with the field names and JSON types of every level of the params and
-  results, and its status and source-kind lists with the contract's enums. Source bounds follow
-  sim-api's implementation on its branch (text 200000 bytes, 50 sources, no URL user info); the scopes are assumed.
+  `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
+  of sim-api `feature/CE-16314-ai-long-tasks` `23033bc6` (re-pin to the develop squash before release).
+  `contracts.LongTaskSchemas` refuses a changed method set, scope, param or source kind, and adds the bounds sim-api
+  keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
+  list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and
+  result types with the field names and JSON types of every level of the params and results. Title ≤ 200, message
+  ≤ 16384 characters, text source ≤ 200000 bytes, URLs without user info.
   The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
   prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
   and the Hermes relay need the group name too.

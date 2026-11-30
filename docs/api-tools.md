@@ -148,8 +148,9 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `long_task_message` (steer the running step or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
 
 `ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
-UI's; neither is a tool. The projection `contracts/long-tasks-openrpc.json` is written from sim-api's contract brief
-(`docs/briefs/ai-long-tasks.md`) and marked pending in `long-tasks-source.json` until sim-api publishes the methods.
+UI's, as is `ai/long_task/decline`; none is a tool. The projection `contracts/long-tasks-openrpc.json` is the public
+OpenRPC of sim-api `feature/CE-16314-ai-long-tasks` `23033bc6` (`long-tasks-source.json`), by `cmd/gen-graph-contract
+-profile long-tasks`.
 
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph

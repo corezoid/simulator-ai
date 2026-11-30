@@ -9,11 +9,10 @@ import (
 )
 
 // LongTaskSource is the projection of the public ai/long_task/* methods behind the long_task_*
-// tools (sim-api CE-16314). long-tasks-source.json says where it comes from: until sim-api
-// publishes these methods it is written from the contract in sim-api docs/briefs/ai-long-tasks.md
-// (revision "pending"); cmd/gen-graph-contract -profile long-tasks replaces it with the reviewed
-// OpenRPC projection; LongTaskSchemas then refuses a changed method set, scope, param or source
-// kind, and the client's tests compare its Go types with every level of the params and results.
+// tools (sim-api CE-16314), made by cmd/gen-graph-contract -profile long-tasks from the public
+// OpenRPC of the sim-api revision long-tasks-source.json pins. LongTaskSchemas refuses a changed
+// method set, scope, param, source kind or validation rule, and the client's tests compare its Go
+// types with every level of the params and results.
 //
 //go:embed long-tasks-openrpc.json
 var LongTaskSource []byte
@@ -51,11 +50,17 @@ type LongTaskSchema struct {
 	Result json.RawMessage
 }
 
+// LongTaskStatuses are a task's statuses (sim-api e_ai_longtask; its OpenRPC lists them only in the
+// description). A list filters by them, or by "active" (queued, preparing, running, waiting_input:
+// not completed) or "all", each alone.
+var LongTaskStatuses = []string{"queued", "preparing", "running", "waiting_input", "completed", "failed", "canceled", "expired"}
+
 // LongTaskSourceKinds are the raw source kinds prepare and source/add take, in the projection's order.
 var LongTaskSourceKinds = []string{"text", "url", "attachment"}
 
 // LongTaskSchemas derives the long_task_* input schemas from the projection after checking it is
-// the reviewed contract: exactly these public methods, scopes, params and required params.
+// the reviewed contract: exactly these public methods, scopes, params and required params, and the
+// validation rules behind the bounds narrowLongTaskParam adds.
 func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 	var source struct {
 		Methods []struct {
@@ -85,7 +90,11 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 				required = append(required, p.Name)
 			}
 			if p.Name != "accId" {
-				props[p.Name] = withoutExtensions(p.Schema)
+				schema := withoutExtensions(p.Schema).(map[string]any)
+				if err := narrowLongTaskParam(p.Name, p.Schema, schema); err != nil {
+					return nil, errors.New("long task " + p.Name + " drift (" + m.Name + "): " + err.Error())
+				}
+				props[p.Name] = schema
 			}
 		}
 		slices.Sort(names)
@@ -99,15 +108,6 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 				return nil, errors.New("long task kind drift")
 			}
 			kind["enum"] = LongTaskKinds
-		}
-		if sources, ok := props["sources"].(map[string]any); ok {
-			item, _ := sources["items"].(map[string]any)
-			itemProps, _ := item["properties"].(map[string]any)
-			kind, _ := itemProps["kind"].(map[string]any)
-			enum, _ := kind["enum"].([]any)
-			if len(enum) != len(LongTaskSourceKinds) || !slices.EqualFunc(enum, LongTaskSourceKinds, func(a any, b string) bool { return a == b }) {
-				return nil, errors.New("long task source kind drift: " + m.Name)
-			}
 		}
 		input, err := json.Marshal(map[string]any{"type": "object", "additionalProperties": false,
 			"required": slices.DeleteFunc(required, func(n string) bool { return n == "accId" }), "properties": props})
@@ -127,4 +127,48 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 		return nil, errors.New("long task contract lacks a method")
 	}
 	return out, nil
+}
+
+// narrowLongTaskParam gives a tool param the bounds sim-api enforces only in its validation rules
+// (the OpenRPC schema leaves them out), after checking the rule is still there, and the plugin's
+// own bounds on ids. raw is the param schema with its x-validation-rules, schema its copy without.
+func narrowLongTaskParam(name string, raw, schema map[string]any) error {
+	switch name {
+	case "taskId", "layerId":
+		if schema["type"] != "string" {
+			return errors.New("not a string id")
+		}
+		schema["minLength"], schema["maxLength"] = 1, 255
+	case "sources":
+		item, _ := schema["items"].(map[string]any)
+		itemProps, _ := item["properties"].(map[string]any)
+		kind, _ := itemProps["kind"].(map[string]any)
+		enum, _ := kind["enum"].([]any)
+		if schema["type"] != "array" || !hasRule(raw, "max=50") || !slices.EqualFunc(enum, LongTaskSourceKinds, func(a any, b string) bool { return a == b }) ||
+			len(enum) != len(LongTaskSourceKinds) || !slices.Equal(slices.Sorted(maps.Keys(itemProps)), []string{"attachmentId", "kind", "text", "url"}) {
+			return errors.New("sources are not 1..50 of {kind, text, url, attachmentId}")
+		}
+		schema["minItems"], schema["maxItems"] = 1, 50
+		item["additionalProperties"] = false
+	case "attachmentIds":
+		item, _ := schema["items"].(map[string]any)
+		if schema["type"] != "array" || item["type"] != "integer" || !hasRule(raw, "max=20") || !hasRule(raw, "min=1") {
+			return errors.New("not at most 20 positive integer ids")
+		}
+		schema["maxItems"] = 20
+		item["minimum"] = 1
+	case "status":
+		item, _ := schema["items"].(map[string]any)
+		if schema["type"] != "array" || item["type"] != "string" {
+			return errors.New("not a list of strings")
+		}
+		schema["minItems"], schema["maxItems"], schema["uniqueItems"] = 1, len(LongTaskStatuses), true
+		item["enum"] = append([]string{"active", "all"}, LongTaskStatuses...)
+	}
+	return nil
+}
+
+func hasRule(schema map[string]any, rule string) bool {
+	rules, _ := schema["x-validation-rules"].([]any)
+	return slices.Contains(rules, any(rule))
 }
