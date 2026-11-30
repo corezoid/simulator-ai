@@ -24,6 +24,7 @@ const (
 	paragraphGap  = 1.9  // of the line height: a wider gap between lines keeps a blank line
 	overprint     = 0.05 // of the font size: the same glyph again this close is drawn over itself
 	maxColumn     = 400  // a cell placed further right than this column follows its line's text
+	snapAngle     = 10   // degrees: a baseline this close to a right angle is laid out along it
 )
 
 type placed struct {
@@ -46,11 +47,8 @@ func layoutPage(glyphs []pdf.Glyph, limit int) (text string, cut bool) {
 		if s == "" || g.FontSize <= 0 || math.IsNaN(sum) || math.IsInf(sum, 0) {
 			continue
 		}
-		// Turn the glyph's baseline upright: its position in a frame rotated by its angle.
-		angle := math.Round(g.Angle)
-		if angle == -180 {
-			angle = 180
-		}
+		// Turn the glyph's baseline upright: its position in a frame rotated by its direction.
+		angle := direction(g.Angle)
 		sin, cos := math.Sincos(angle * math.Pi / 180)
 		g.X, g.Y, g.S = g.X*cos+g.Y*sin, -g.X*sin+g.Y*cos, s
 		directions[angle] = append(directions[angle], placed{Text: g.Text, space: strings.TrimSpace(s) == ""})
@@ -63,7 +61,10 @@ func layoutPage(glyphs []pdf.Glyph, limit int) (text string, cut bool) {
 		if d := len(directions[b]) - len(directions[a]); d != 0 {
 			return d
 		}
-		return int(math.Abs(a) - math.Abs(b))
+		if d := math.Abs(a) - math.Abs(b); d != 0 {
+			return int(math.Copysign(1, d))
+		}
+		return int(math.Copysign(1, b-a)) // 90 before -90: the same order on every read
 	})
 	var b strings.Builder
 	for _, angle := range order {
@@ -75,6 +76,20 @@ func layoutPage(glyphs []pdf.Glyph, limit int) (text string, cut bool) {
 		}
 	}
 	return b.String(), cut
+}
+
+// direction is the frame a baseline angle is laid out in: within snapAngle of a right angle
+// that right angle (a skewed scan's OCR layer gives each line its own small angle: they are one
+// text), else the angle to the degree; -180 is 180.
+func direction(angle float64) float64 {
+	right := math.Round(angle/90) * 90
+	if math.Abs(angle-right) > snapAngle {
+		right = math.Round(angle)
+	}
+	if right <= -180 {
+		right += 360
+	}
+	return right
 }
 
 // layoutDirection writes the lines of glyphs that run one way; true when limit stopped it.

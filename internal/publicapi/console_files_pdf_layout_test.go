@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -368,6 +369,20 @@ func TestPDFLayoutDirectionsAndSizes(t *testing.T) {
 	rotated := "BT /F1 9 Tf 0 1 -1 0 300 100 Tm (Rotated statement 2025) Tj 0 1 -1 0 312 100 Tm (second line) Tj ET"
 	if got := pageOf(t, rotated); got != "Rotated statement 2025\nsecond line" {
 		t.Fatalf("rotated: %q", got)
+	}
+	var skewed strings.Builder // an OCR layer: each row on its own small angle, in order
+	for i, deg := range []float64{0.3, 0.7, 1.2, 0.2, 0.8, 1.6} {
+		sin, cos := math.Sincos(deg * math.Pi / 180)
+		fmt.Fprintf(&skewed, "BT /F1 9 Tf %.5f %.5f %.5f %.5f 40 %d Tm (Row %d) Tj ET ", cos, sin, -sin, cos, 700-14*i, i)
+	}
+	if got := pageOf(t, skewed.String()); got != "Row 0\nRow 1\nRow 2\nRow 3\nRow 4\nRow 5" {
+		t.Fatalf("skewed rows: %q", got)
+	}
+	sides := "BT /F1 9 Tf 0 1 -1 0 40 300 Tm (LEFT) Tj ET BT /F1 9 Tf 0 -1 1 0 560 300 Tm (RGHT) Tj ET"
+	for range 20 {
+		if got := pageOf(t, sides); got != "LEFT\n\nRGHT" {
+			t.Fatalf("two sides: %q", got)
+		}
 	}
 	mixed := "BT /F1 9 Tf 40 700 Td (Upright row) Tj ET BT /F1 9 Tf 0 1 -1 0 560 100 Tm (Stamp) Tj ET"
 	if got := pageOf(t, mixed); got != "Upright row\n\nStamp" {

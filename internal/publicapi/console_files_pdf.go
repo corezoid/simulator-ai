@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/corezoid/simulator-ai/internal/third_party/pdf"
 )
@@ -110,6 +111,13 @@ func pageText(r *pdf.Reader, i, limit int) (text string, full bool, err error) {
 	text, err = p.GetPlainText(nil)
 	if err != nil && !errors.Is(err, pdf.ErrLimit) {
 		return "", true, nil // a malformed page: the next one may still read
+	}
+	if len(text) > limit { // past the budget the caller marks the text cut
+		cut := max(limit, 0) + 1
+		for cut < len(text) && !utf8.RuneStart(text[cut]) {
+			cut++
+		}
+		text = text[:cut]
 	}
 	return text, true, err
 }
