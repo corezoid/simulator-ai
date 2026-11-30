@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"slices"
@@ -14,7 +15,7 @@ import (
 // AI Console long tasks (sim-api ai/long_task/*, CE-16314): work that needs hours, the internet and
 // many sources runs on a separate long Hermes, not in the console's own turn. The console agent only
 // prepares a draft (an estimate and a card in its reply); the person starts the task with Confirm in
-// that card, under their own session (ai/long_task/confirm is internal: a run token gets forbidden).
+// that card, under their own session (ai/long_task/confirm is internal: a run token is refused).
 // The agent then reads the task, sends it messages and sources, or cancels it.
 
 // LongTaskSourceInput is one raw source: exactly one of Text, URL or AttachmentID, as Kind says.
@@ -38,12 +39,47 @@ type LongTaskIDInput struct {
 	TaskID string `json:"taskId"`
 }
 
-// LongTaskListInput is one page of the caller's tasks. Status is "active" (the default), "all", or
-// a list of statuses.
+// LongTaskListInput is one page of the caller's tasks.
 type LongTaskListInput struct {
-	Status any   `json:"status,omitempty"`
-	Limit  int64 `json:"limit,omitempty"`
-	Offset int64 `json:"offset,omitempty"`
+	Status *LongTaskStatusFilter `json:"status,omitempty"`
+	Limit  int64                 `json:"limit,omitempty"`
+	Offset int64                 `json:"offset,omitempty"`
+}
+
+// LongTaskStatusFilter is list's status: Name "active" (queued, preparing, running, waiting_input;
+// not completed) or "all", or a list of statuses. On the wire it is that string or that array.
+type LongTaskStatusFilter struct {
+	Name     string
+	Statuses []string
+}
+
+func (f LongTaskStatusFilter) MarshalJSON() ([]byte, error) {
+	if f.Name != "" {
+		return json.Marshal(f.Name)
+	}
+	return json.Marshal(f.Statuses)
+}
+
+func (f *LongTaskStatusFilter) UnmarshalJSON(b []byte) error {
+	*f = LongTaskStatusFilter{}
+	if json.Unmarshal(b, &f.Name) == nil {
+		return nil
+	}
+	return json.Unmarshal(b, &f.Statuses)
+}
+
+func (f LongTaskStatusFilter) valid() bool {
+	if f.Name != "" {
+		return f.Statuses == nil && (f.Name == "active" || f.Name == "all")
+	}
+	seen := map[string]bool{}
+	for _, s := range f.Statuses {
+		if !slices.Contains(longTaskStatuses, s) || seen[s] {
+			return false
+		}
+		seen[s] = true
+	}
+	return len(f.Statuses) > 0
 }
 
 // LongTaskMessageInput is a message for the task agent, with files that become sources.
@@ -143,13 +179,21 @@ type LongTaskSourcesResult struct {
 // longTaskStatuses are the task statuses a list may name.
 var longTaskStatuses = []string{"queued", "preparing", "running", "waiting_input", "completed", "failed", "canceled", "expired"}
 
-const maxLongTaskSources = 20
+// maxLongTaskSources and maxLongTaskText are sim-api's bounds (service_ai_longtask/sources.go): a
+// task's sources, and a text source's bytes after trimming.
+const (
+	maxLongTaskSources = 50
+	maxLongTaskText    = 200000
+)
 
-// longTaskSources checks the raw sources before any call: 1..20 of them, each with exactly the field its
-// kind names.
+// maxLongTaskAttachments bounds a message's files.
+const maxLongTaskAttachments = 20
+
+// longTaskSources checks the raw sources before any call, as sim-api does: 1..50 of them, each with
+// exactly the field its kind names.
 func longTaskSources(in []LongTaskSourceInput) error {
 	if len(in) == 0 || len(in) > maxLongTaskSources {
-		return errors.New("sources: 1..20 raw sources required (text, url or attachment)")
+		return errors.New("sources: 1..50 raw sources required (text, url or attachment)")
 	}
 	for _, s := range in {
 		set := 0
@@ -161,18 +205,20 @@ func longTaskSources(in []LongTaskSourceInput) error {
 		ok := set == 1
 		switch s.Kind {
 		case "text":
-			ok = ok && strings.TrimSpace(s.Text) != "" && utf8.RuneCountInString(s.Text) <= 100000
+			text := strings.TrimSpace(s.Text)
+			ok = ok && text != "" && len(text) <= maxLongTaskText && utf8.ValidString(text)
 		case "url":
 			u, err := url.Parse(s.URL)
-			ok = ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && len(s.URL) <= 2048
+			ok = ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil && len(s.URL) <= 2048
 		case "attachment":
 			ok = ok && s.AttachmentID > 0
 		default:
 			ok = false
 		}
 		if !ok {
-			return errors.New("each source is {kind: text, text} (at most 100000 characters), {kind: url, url} (http or https) " +
-				"or {kind: attachment, attachmentId} (attachment_upload gives it), with only that field")
+			return errors.New("each source is {kind: text, text} (at most 200000 bytes: a larger text goes as a file), {kind: url, url} " +
+				"(http or https, no user info) or {kind: attachment, attachmentId} (a file of the request: its id from the request's " +
+				"attachments), with only that field")
 		}
 	}
 	return nil
@@ -186,7 +232,7 @@ func longTaskID(id string) error {
 }
 
 // PrepareLongTask creates a draft through public ai/long_task/prepare: an estimate and a card with
-// Confirm in the reply of the console turn. Only a console run token may prepare (forbidden
+// Confirm in the reply of the console turn. Only a console run token may prepare (refused
 // otherwise); nothing runs and nothing is paid until the person confirms the card.
 func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (LongTaskDraft, error) {
 	if e := consoleOnly(c); e != nil {
@@ -214,6 +260,9 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	}
 	if out.DraftID == "" || out.Kind != in.Kind || len(out.Sources) == 0 {
 		return LongTaskDraft{}, errors.New("invalid ai/long_task/prepare result: no draft for the kind sent")
+	}
+	if in.LayerID != "" && (out.Layer == nil || out.Layer.ID != in.LayerID) {
+		return LongTaskDraft{}, errors.New("invalid ai/long_task/prepare result: not the layer sent")
 	}
 	return out, nil
 }
@@ -255,27 +304,8 @@ func (c *Client) ListLongTasks(ctx context.Context, in LongTaskListInput) (LongT
 	if e := consoleOnly(c); e != nil {
 		return LongTaskList{}, e
 	}
-	switch s := in.Status.(type) {
-	case nil:
-	case string:
-		if s != "active" && s != "all" {
-			return LongTaskList{}, errors.New("status: active, all or a list of statuses")
-		}
-	case []any:
-		names := make([]string, 0, len(s))
-		for _, v := range s {
-			name, _ := v.(string)
-			if !slices.Contains(longTaskStatuses, name) {
-				return LongTaskList{}, errors.New("status list: " + strings.Join(longTaskStatuses, ", "))
-			}
-			names = append(names, name)
-		}
-		if len(names) == 0 {
-			return LongTaskList{}, errors.New("status list: at least one status")
-		}
-		in.Status = names
-	default:
-		return LongTaskList{}, errors.New("status: active, all or a list of statuses")
+	if in.Status != nil && !in.Status.valid() {
+		return LongTaskList{}, errors.New("status: active, all, or a list of distinct statuses: " + strings.Join(longTaskStatuses, ", "))
 	}
 	if in.Limit == 0 {
 		in.Limit = 20
@@ -288,10 +318,16 @@ func (c *Client) ListLongTasks(ctx context.Context, in LongTaskListInput) (LongT
 		LongTaskListInput
 	}
 	out, err := call[request, LongTaskList](ctx, c, "ai/long_task/list", request{c.workspace(), in})
+	if err != nil {
+		return LongTaskList{}, err
+	}
+	if int64(len(out.List)) > in.Limit || slices.ContainsFunc(out.List, func(t LongTask) bool { return t.ID == "" }) {
+		return LongTaskList{}, errors.New("invalid ai/long_task/list result: more rows than limit, or a task without id")
+	}
 	if out.List == nil {
 		out.List = []LongTask{}
 	}
-	return out, err
+	return out, nil
 }
 
 // MessageLongTask sends the task agent a message through public ai/long_task/message: into the
@@ -306,7 +342,7 @@ func (c *Client) MessageLongTask(ctx context.Context, in LongTaskMessageInput) (
 	if strings.TrimSpace(in.Text) == "" || utf8.RuneCountInString(in.Text) > 10000 {
 		return LongTaskMessageResult{}, errors.New("text: the message, 1..10000 characters")
 	}
-	if len(in.AttachmentIDs) > maxLongTaskSources || slices.ContainsFunc(in.AttachmentIDs, func(id int64) bool { return id < 1 }) {
+	if len(in.AttachmentIDs) > maxLongTaskAttachments || slices.ContainsFunc(in.AttachmentIDs, func(id int64) bool { return id < 1 }) {
 		return LongTaskMessageResult{}, errors.New("attachmentIds: at most 20 uploaded file ids")
 	}
 	type request struct {

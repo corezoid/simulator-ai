@@ -80,13 +80,13 @@
                 },
                 "text": {
                   "type": "string",
-                  "description": "kind text: the text itself",
+                  "description": "kind text: the text itself (at most 200000 bytes; a larger text goes as a file)",
                   "minLength": 1,
-                  "maxLength": 100000
+                  "maxLength": 200000
                 },
                 "url": {
                   "type": "string",
-                  "description": "kind url: an http(s) address",
+                  "description": "kind url: an http(s) address without user info",
                   "minLength": 1,
                   "maxLength": 2048
                 },
@@ -102,11 +102,11 @@
               "additionalProperties": false
             },
             "minItems": 1,
-            "maxItems": 20,
+            "maxItems": 50,
             "x-validation-rules": [
               "required",
               "min=1",
-              "max=20",
+              "max=50",
               "dive"
             ]
           }
@@ -397,7 +397,7 @@
         {
           "name": "status",
           "schema": {
-            "description": "active (default), all, or a list of statuses",
+            "description": "active (default: queued, preparing, running, waiting_input; not completed), all, or a list of statuses",
             "oneOf": [
               {
                 "type": "string",
@@ -422,7 +422,8 @@
                   ]
                 },
                 "minItems": 1,
-                "maxItems": 8
+                "maxItems": 8,
+                "uniqueItems": true
               }
             ]
           }
@@ -752,13 +753,13 @@
                 },
                 "text": {
                   "type": "string",
-                  "description": "kind text: the text itself",
+                  "description": "kind text: the text itself (at most 200000 bytes; a larger text goes as a file)",
                   "minLength": 1,
-                  "maxLength": 100000
+                  "maxLength": 200000
                 },
                 "url": {
                   "type": "string",
-                  "description": "kind url: an http(s) address",
+                  "description": "kind url: an http(s) address without user info",
                   "minLength": 1,
                   "maxLength": 2048
                 },
@@ -774,11 +775,11 @@
               "additionalProperties": false
             },
             "minItems": 1,
-            "maxItems": 20,
+            "maxItems": 50,
             "x-validation-rules": [
               "required",
               "min=1",
-              "max=20",
+              "max=50",
               "dive"
             ]
           }

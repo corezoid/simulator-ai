@@ -3,8 +3,8 @@ name: simulator-ai-long-tasks
 description: "AI Console long tasks for hours: migrate a company's sites, files, text into its digital twin. Triggers: \"migrate the company\", \"перенеси компанію\", \"наповни двійника\", \"як там міграція\"."
 ---
 
-Use the installed `simulator-ai` catalog with profile `console-full`, group `long_tasks` (none of
-these tools is in the plain `console` core). Answer the person in their language.
+Use the installed `simulator-ai` catalog with profile `console-full`, group `long_tasks` (the
+`long_task_*` tools are not in the plain `console` core). Answer the person in their language.
 
 An AI Console turn is short (minutes, a few dozen tool calls, no internet). Work that needs hours,
 the internet or many sources goes to a separate long-running agent as a **long task**. You never
@@ -32,11 +32,18 @@ of a graph from them. One record, one link or one small file you can read now wi
      person names: `layer_get` to confirm it) → `layerId`. None, or the person wants a fresh one →
      leave `layerId` out: a new layer is made from the Adam & Eve template.
    - **Sources.** Every site (`{kind: "url", url}`, http or https), pasted text (`{kind: "text",
-     text}`) and file. A file in the chat is uploaded first (`attachment_upload` → its `id`) and
-     sent as `{kind: "attachment", attachmentId}`. More can be added later.
-2. **Check for a task on the same layer**: `long_task_list` (active). If one exists, add the sources
-   to it (`long_task_add_source`) instead of preparing a second one.
-3. **Prepare**: `long_task_prepare {kind: "migration", title: "<company>", layerId?, sources}`.
+     text}`, at most 200000 bytes) and file. A file the person attached to the message is already
+     stored: send `{kind: "attachment", attachmentId}` with its id from the request's attachments
+     (never re-upload it from `attachment_read`, which gives only extracted text). `attachment_upload`
+     is only for a text you produced that is too large for a text source. More can be added later.
+2. **Check for a task on the same layer**: `long_task_list {status: ["queued", "preparing",
+   "running", "waiting_input", "completed"]}` (the default `active` leaves completed tasks out). If
+   one works on that layer, offer to add the sources to it instead of a second task: name the task
+   and its cap (`capUsd`), and call `long_task_add_source` only after the person agrees, since new
+   sources are more paid work without a new card.
+3. **Prepare once**: `long_task_prepare {kind: "migration", title: "<company>", layerId?, sources}`.
+   One prepare per turn: the reply holds one card, and a second prepare replaces it. All sources of
+   the request go into this one draft; a second company is a second request after this one.
 4. **Hand over.** Say what will happen, the estimate and the cap, and ask for the click, e.g.
    «Міграція · 2 джерела · ≈ 40 хв · ≈ $8, стеля $15. Натисніть «Підтвердити» в картці, щоб
    запустити.» When `estimate.rough` is true, call it a rough estimate. The draft lasts until
@@ -44,17 +51,21 @@ of a graph from them. One record, one link or one small file you can read now wi
 
 Never say the task is started, running or queued after `long_task_prepare`: it is a draft until
 the person confirms. If they ask you to start it, tell them only they can, with Confirm in the card.
-A `forbidden` answer means this is not an AI Console run: say long tasks start from the AI Console.
+A refusal saying only an AI Console run may prepare means the request did not come from the AI
+Console: say long tasks start there. `notAvailable` or `methodNotFound`: long tasks are off on this
+stand; say so and offer what fits in a turn.
 
 ## Afterwards
 
-- **"How is the migration going?"** → `long_task_list` (or `long_task_get {taskId}` when known):
+- **"How is the migration going?"** → `long_task_list {status: "all"}` (or `long_task_get {taskId}`
+  when known); a task the person just confirmed shows up there:
   report `status`, `stage`, `percent`, sources done, `usage.costUsd` of `capUsd`. A draft the
   person never confirmed is not in the list. `waiting_input`: show the agent's `question` and pass
   the person's answer with `long_task_message`. `completed`: summarise `report`; it wakes again for
   a new source. `failed`: give `error`. The task's own thread is `taskActorId` (`build_link`).
-- **"Add a file / a site"** («додай ще файл / сайт») → `long_task_add_source {taskId, sources}`. A
-  source with the same content comes back `skipped` with `duplicateOf`: say it is already there.
+- **"Add a file / a site"** («додай ще файл / сайт») to a named task → `long_task_add_source {taskId,
+  sources}`. A source with the same content comes back `skipped` with `duplicateOf`: say it is
+  already there. A completed task starts working (and spending) again for the new source.
 - **A message for the task's agent** ("tell it to skip the vacancies", an answer to its question)
   → `long_task_message {taskId, text, attachmentIds?}`. `delivered: steer` reached the running step;
   `inbox` waits for the next one. Questions to you are answered by you, not sent.

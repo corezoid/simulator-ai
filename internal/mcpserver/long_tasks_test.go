@@ -152,10 +152,15 @@ func TestLongTaskAnnotationsAndDescriptions(t *testing.T) {
 		}
 	}
 	prepare := tools["long_task_prepare"].Tool.Description
-	for _, must := range []string{"DRAFT", "PERSON clicks Confirm", "Підтвердити", "never say the task is started"} {
+	for _, must := range []string{"DRAFT", "PERSON clicks Confirm", "Підтвердити", "never say the task is started", "ONE prepare per turn",
+		"request's attachments"} {
 		if !strings.Contains(prepare, must) {
 			t.Errorf("long_task_prepare description lacks %q", must)
 		}
+	}
+	if !strings.Contains(tools["long_task_add_source"].Tool.Description, "get their yes first") ||
+		!strings.Contains(tools["long_task_list"].Tool.Description, "NOT completed") {
+		t.Error("add_source must ask before more paid work; list must say active leaves completed out")
 	}
 }
 

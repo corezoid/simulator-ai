@@ -46,8 +46,8 @@ func TestLongTaskSchemas(t *testing.T) {
 			t.Fatalf("%s carries backend tags or the host workspace", name)
 		}
 	}
-	if got := schemas["ai/long_task/list"].Result; !slices.Equal(got, []string{"list"}) {
-		t.Fatalf("list result %v", got)
+	if got := string(schemas["ai/long_task/list"].Result); !strings.Contains(got, `"list"`) || strings.Contains(got, "x-") {
+		t.Fatalf("list result %s", got)
 	}
 	long := strings.Repeat("t", 256)
 	for method, tc := range map[string]struct{ valid, invalid []string }{
@@ -105,6 +105,11 @@ func TestLongTaskSchemasRefuseDrift(t *testing.T) {
 		{`"x-scope": "actors.readonly"`, `"x-scope": "actors.management"`},
 		{`"x-audience": "public"`, `"x-audience": "internal"`},
 		{`"name": "layerId"`, `"name": "parentLayerId"`},
+		{`"text",
+                    "url",
+                    "attachment"`, `"text",
+                    "url",
+                    "file"`},
 		{`"name": "text",
           "required": true`, `"name": "text"`},
 		{`"name": "kind",

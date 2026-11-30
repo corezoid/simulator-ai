@@ -381,14 +381,16 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 <summary>long_task_* (console-full, group long_tasks)</summary>
 
 **Public calls:** `ai/long_task/prepare` (`kind` from `long_task_kinds`, `title`, `layerId` or none for a new layer
-from the kind's template, `sources` 1..20 of `{kind: url, url}` (http/https), `{kind: text, text}`, `{kind:
-attachment, attachmentId}`), `ai/long_task/get`, `ai/long_task/list` (`status` active / all / a list, `limit` 1..50,
+from the kind's template, `sources` 1..50 of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
+`{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` active / all / a list, `limit` 1..50,
 default 20, `offset`), `ai/long_task/message` (`taskId`, `text`, `attachmentIds`), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
 it and writes a card (`treeInfo.extra.aiLongTask`) into the turn's reply; the person starts the task with Confirm,
 which calls the internal `ai/long_task/confirm` under their own session. Only an AI Console run token may prepare
-(`forbidden` otherwise). The client refuses before any call a kind the plugin does not describe, a source whose field
-does not match its kind, and an answer that is not the task or draft asked for. `long_task_kinds` answers from the
+(refused otherwise). The reply holds one card: a second prepare in the turn replaces it. The client refuses before any
+call a kind the plugin does not describe, a source whose field does not match its kind and a status filter that is not
+active, all or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, layer or
+task asked for, or a list page longer than `limit`. `long_task_kinds` answers from the
 plugin, without a call.
 
 **Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough, holes?,

@@ -16,29 +16,34 @@ import (
 // simulator-ai-long-tasks.
 
 const longTaskNotStarted = " Nothing runs and nothing is paid until the PERSON clicks Confirm («Підтвердити») in the card " +
-	"of your reply: never say the task is started, running or queued before long_task_get shows it."
+	"of your reply: never say the task is started, running or queued before long_task_list or long_task_get shows it."
 
 var longTaskDescriptions = map[string]string{
 	"long_task_kinds": "The long task kinds an AI Console can delegate to the long-running agent (hours, the internet, many sources), " +
 		"each with what it does, its inputs and what to clarify first. Read before long_task_prepare. Skill simulator-ai-long-tasks.",
 	"long_task_prepare": "Prepare a long task for the person to start (\"migrate the company from its site and these files\", \"перенеси " +
 		"компанію\"): kind from long_task_kinds, a short title, layerId (an existing DTO layer from the context) or none (a new layer " +
-		"from the kind's template), sources: {kind: url, url} | {kind: text, text} | {kind: attachment, attachmentId} (attachment_upload). " +
-		"Creates only a DRAFT: sim-api estimates it (seconds, usd, rough: a size heuristic; holes, actors, accounts, transactions) and " +
-		"puts a card with Confirm and Cancel into your reply; the draft expires at expiresAt. Tell the person the estimate and the cap " +
-		"(capUsd) and ask them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console run may prepare (forbidden " +
-		"otherwise). Do not prepare a second draft for the same layer: add sources to its task (long_task_add_source).",
+		"from the kind's template), sources (1..50): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; a larger text as a file) | " +
+		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). Creates only a DRAFT: " +
+		"sim-api estimates it (seconds, usd, rough: a size heuristic; holes, actors, accounts, transactions) and puts a card with " +
+		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
+		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
+		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console run may prepare: a refusal saying so means the " +
+		"request came from elsewhere; notAvailable or methodNotFound: long tasks are off here. A task on the same layer gets the sources " +
+		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, usage.costUsd against capUsd, report, " +
 		"error and taskActorId (the task's thread). For \"how is the migration going\".",
-	"long_task_list": "The person's long tasks, newest first: status active (default), all, or a list of statuses; limit 1..50 (20), " +
-		"offset. Find the task a request is about before get, message, add_source or cancel.",
+	"long_task_list": "The person's long tasks: status active (default: queued, preparing, running, waiting_input — NOT completed), " +
+		"all, or a list of distinct statuses; limit 1..50 (20), offset. Find the task a request is about before get, message, " +
+		"add_source or cancel; include completed when looking for a task on a layer or asking how one went.",
 	"long_task_message": "Send the long task's agent a message from the person (\"also look at the price list\", an answer to its " +
-		"question): text and attachmentIds (files become sources). delivered steer: into the running step; inbox: at the next step. " +
+		"question): text and attachmentIds (files the person attached, by their ids; they become sources). delivered steer: into the running step; inbox: at the next step. " +
 		"Only for the task's agent, not a question to you.",
-	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare. A " +
-		"source with the same content as one the task has comes back skipped with duplicateOf; a completed task wakes up for new " +
-		"sources. Use this rather than a second task on the same layer.",
+	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare. " +
+		"New sources are more paid work under the cap the person confirmed, with no new card: unless the person asked for this very " +
+		"task, name it and its capUsd and get their yes first. A source with the same content as one the task has comes back skipped " +
+		"with duplicateOf; a completed task wakes up for new sources. Use this rather than a second task on the same layer.",
 	"long_task_cancel": "Cancel one of the person's long tasks: its run stops and its credentials are revoked; what it already wrote " +
 		"stays. Destructive: only when the person asked to stop that task, after naming it back to them; canCancel false: it has ended.",
 }

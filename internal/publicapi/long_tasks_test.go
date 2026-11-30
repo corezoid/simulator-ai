@@ -2,8 +2,9 @@ package publicapi
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -45,7 +46,7 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string { return `{}` })
 	url := []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}
-	many := make([]LongTaskSourceInput, 21)
+	many := make([]LongTaskSourceInput, 51)
 	for i := range many {
 		many[i] = LongTaskSourceInput{Kind: "text", Text: "x"}
 	}
@@ -54,6 +55,8 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 		{Kind: "migration", Title: "T", LayerID: " ", Sources: url}, {Kind: "migration", Title: "T", Sources: many},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "file:///etc/passwd"}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "vodafone.ua"}}},
+		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://user:pw@a.example"}}},
+		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: strings.Repeat("ї", 100001)}}}, // 200002 bytes
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "  "}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "x", URL: "https://a.example"}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "attachment"}}},
@@ -77,15 +80,16 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 
 func TestPrepareLongTaskChecksTheResult(t *testing.T) {
 	for _, answer := range []string{`{"kind":"migration","sources":[{"id":"s"}]}`, `{"draftId":"d","kind":"other","sources":[{"id":"s"}]}`,
-		`{"draftId":"d","kind":"migration","sources":[]}`} {
+		`{"draftId":"d","kind":"migration","sources":[]}`, `{"draftId":"d","kind":"migration","layer":null,"sources":[{"id":"s"}]}`,
+		`{"draftId":"d","kind":"migration","layer":{"id":"L2","title":"x"},"sources":[{"id":"s"}]}`} {
 		c, _ := rpcBackend(t, func(string) string { return answer })
-		if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T",
+		if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T", LayerID: "L",
 			Sources: []LongTaskSourceInput{{Kind: "attachment", AttachmentID: 7}}}); err == nil {
 			t.Errorf("%s accepted", answer)
 		}
 	}
 	c, _ := rpcBackend(t, func(string) string {
-		return `"error":{"code":-32003,"message":"only an AI Console run prepares a long task","data":{"reason":"forbidden"}}`
+		return `"error":{"code":-32003,"message":"only an AI Console run prepares a long task","data":{"reason":"notAllowed"}}`
 	})
 	if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T",
 		Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}}); err == nil || !strings.Contains(err.Error(), "only an AI Console run") {
@@ -111,7 +115,7 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: "t2"}); err == nil {
 		t.Fatal("another task's answer accepted")
 	}
-	list, err := c.ListLongTasks(ctx, LongTaskListInput{Status: []any{"running", "waiting_input"}})
+	list, err := c.ListLongTasks(ctx, LongTaskListInput{Status: &LongTaskStatusFilter{Statuses: []string{"running", "waiting_input"}}})
 	if err != nil || len(list.List) != 1 {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -134,7 +138,9 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	if p := (*calls)[4].Params; p["limit"] != float64(20) || p["status"] != nil {
 		t.Fatalf("default list params %v", p)
 	}
-	for _, in := range []LongTaskListInput{{Status: "done"}, {Status: []any{}}, {Status: []any{"paused"}}, {Status: 3}, {Limit: 51}, {Offset: -1}} {
+	for _, in := range []LongTaskListInput{{Status: &LongTaskStatusFilter{Name: "done"}}, {Status: &LongTaskStatusFilter{Statuses: []string{}}},
+		{Status: &LongTaskStatusFilter{Statuses: []string{"paused"}}}, {Status: &LongTaskStatusFilter{Statuses: []string{"running", "running"}}},
+		{Status: &LongTaskStatusFilter{}}, {Limit: 51}, {Offset: -1}} {
 		if _, err = c.ListLongTasks(ctx, in); err == nil {
 			t.Errorf("%+v accepted", in)
 		}
@@ -149,6 +155,33 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	}
 	if len(*calls) != 5 {
 		t.Fatalf("refused inputs reached the backend: %d calls", len(*calls))
+	}
+	if _, err = c.ListLongTasks(ctx, LongTaskListInput{Limit: 1, Status: &LongTaskStatusFilter{Name: "all"}}); err != nil {
+		t.Fatal(err)
+	}
+	if p := (*calls)[5].Params; p["status"] != "all" {
+		t.Fatalf("a named filter goes as a string: %v", p)
+	}
+	tooMany, _ := rpcBackend(t, func(string) string { return `{"list":[` + longTaskJSON + `,` + longTaskJSON + `]}` })
+	if _, err = tooMany.ListLongTasks(ctx, LongTaskListInput{Limit: 1}); err == nil {
+		t.Fatal("a page longer than limit accepted")
+	}
+}
+
+// MCP hands list a string or an array; both decode into the filter, anything else is refused.
+func TestLongTaskStatusFilterJSON(t *testing.T) {
+	for raw, want := range map[string]LongTaskStatusFilter{`"active"`: {Name: "active"}, `["running","completed"]`: {Statuses: []string{"running", "completed"}}} {
+		var f LongTaskStatusFilter
+		if err := json.Unmarshal([]byte(raw), &f); err != nil || !reflect.DeepEqual(f, want) || !f.valid() {
+			t.Fatalf("%s: %+v %v", raw, f, err)
+		}
+		if b, _ := json.Marshal(f); string(b) != raw {
+			t.Fatalf("%s marshals as %s", raw, b)
+		}
+	}
+	var f LongTaskStatusFilter
+	if err := json.Unmarshal([]byte(`3`), &f); err == nil {
+		t.Fatal("a number accepted")
 	}
 }
 
@@ -193,29 +226,89 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 	}
 }
 
-// The Go result types carry exactly the top-level fields of the pinned results: a field the
-// backend adds or drops shows here on re-pin, before the agent gets a silently shorter answer.
-func TestLongTaskResultTypesMatchTheContract(t *testing.T) {
+// The Go input and result types carry exactly the fields of the pinned params and results, at every
+// level, with matching JSON types: a re-pin that renames, adds, drops or retypes a field anywhere
+// (an estimate's usd, a source's attachmentId) fails here before the agent gets a refused call or
+// a silently shorter answer. status is the one union (LongTaskStatusFilter, its own test).
+func TestLongTaskTypesMatchTheContract(t *testing.T) {
 	schemas, err := contracts.LongTaskSchemas()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for method, value := range map[string]any{
-		"ai/long_task/prepare": LongTaskDraft{}, "ai/long_task/get": LongTask{}, "ai/long_task/cancel": LongTask{},
-		"ai/long_task/list": LongTaskList{}, "ai/long_task/message": LongTaskMessageResult{}, "ai/long_task/source/add": LongTaskSourcesResult{},
+	for method, types := range map[string][2]any{
+		"ai/long_task/prepare":    {LongTaskPrepareInput{}, LongTaskDraft{}},
+		"ai/long_task/get":        {LongTaskIDInput{}, LongTask{}},
+		"ai/long_task/cancel":     {LongTaskIDInput{}, LongTask{}},
+		"ai/long_task/list":       {LongTaskListInput{}, LongTaskList{}},
+		"ai/long_task/message":    {LongTaskMessageInput{}, LongTaskMessageResult{}},
+		"ai/long_task/source/add": {LongTaskSourcesInput{}, LongTaskSourcesResult{}},
 	} {
-		if got := jsonFields(reflect.TypeOf(value)); !slices.Equal(got, schemas[method].Result) {
-			t.Errorf("%s: Go %v, contract %v", method, got, schemas[method].Result)
+		for i, raw := range []json.RawMessage{schemas[method].Input, schemas[method].Result} {
+			var schema map[string]any
+			if err = json.Unmarshal(raw, &schema); err != nil {
+				t.Fatal(err)
+			}
+			for _, problem := range schemaMismatch(schema, reflect.TypeOf(types[i]), method) {
+				t.Error(problem)
+			}
 		}
+	}
+	// The walker itself notices a renamed nested field.
+	if len(schemaMismatch(map[string]any{"type": "object", "properties": map[string]any{"usd": map[string]any{"type": "number"}}},
+		reflect.TypeOf(struct {
+			Cost float64 `json:"cost"`
+		}{}), "x")) == 0 {
+		t.Fatal("schemaMismatch missed a renamed field")
 	}
 }
 
-func jsonFields(t reflect.Type) []string {
-	var out []string
-	for i := range t.NumField() {
-		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
-		out = append(out, name)
+// schemaMismatch walks a JSON schema and a Go type together and names every difference.
+func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []string {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
 	}
-	slices.Sort(out)
-	return out
+	if typ == reflect.TypeOf(LongTaskStatusFilter{}) {
+		return nil
+	}
+	types := map[string]bool{}
+	switch v := schema["type"].(type) {
+	case string:
+		types[v] = true
+	case []any:
+		for _, x := range v {
+			s, _ := x.(string)
+			types[s] = true
+		}
+	}
+	want := map[reflect.Kind]string{reflect.String: "string", reflect.Bool: "boolean", reflect.Float64: "number",
+		reflect.Int: "integer", reflect.Int64: "integer", reflect.Slice: "array", reflect.Struct: "object"}[typ.Kind()]
+	if !types[want] {
+		return []string{fmt.Sprintf("%s: schema %v, Go %s", path, schema["type"], typ)}
+	}
+	switch typ.Kind() {
+	case reflect.Slice:
+		items, _ := schema["items"].(map[string]any)
+		return schemaMismatch(items, typ.Elem(), path+"[]")
+	case reflect.Struct:
+		props, _ := schema["properties"].(map[string]any)
+		var out []string
+		seen := map[string]bool{}
+		for i := range typ.NumField() {
+			name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+			seen[name] = true
+			sub, ok := props[name].(map[string]any)
+			if !ok {
+				out = append(out, fmt.Sprintf("%s.%s: in Go, not in the contract", path, name))
+				continue
+			}
+			out = append(out, schemaMismatch(sub, typ.Field(i).Type, path+"."+name)...)
+		}
+		for name := range props {
+			if !seen[name] {
+				out = append(out, fmt.Sprintf("%s.%s: in the contract, not in Go", path, name))
+			}
+		}
+		return out
+	}
+	return nil
 }
