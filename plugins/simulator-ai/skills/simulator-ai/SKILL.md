@@ -120,7 +120,7 @@ descriptions.
 | Put facts into the graph: several related records, links, accounts and payments at once (`ontology_apply`, a patch with a dry run); saved views; remembering the person's facts (in their language, on their own actor) | `simulator-ai-ontology` |
 | Sharing, permissions, access requests | `simulator-ai-access` |
 | Comments and reaction counts | `simulator-ai-reactions` |
-| Messages and chats | `simulator-ai-chat` |
+| Messages and chats; open a person's AI Console on a page and write into it | `simulator-ai-chat` |
 | Tasks, orders, approvals | `simulator-ai-tasks` |
 | Files | `simulator-ai-attachments` |
 | Build, edit or release a Smart Form | `simulator-ai-smart-forms` |

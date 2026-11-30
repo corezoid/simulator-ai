@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+- `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
+  CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
+  `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only
+  with an API key (an external agent, a Corezoid process) or by the workspace owner; a regular member's agent opens
+  only the member's own (`accessDenied` otherwise). An API key has no console and must name `userId` (refused before
+  the call, as sim-api's `invalidParams` would). Any `userId` that is not an active member who can open the page gets
+  one uniform `accessDenied`. `open` answers the person's own dialog under the page as `dialogId`, the same id on
+  repeated calls while it is open; messages and forms go into the console with `reaction_create {rootActorId:
+  dialogId}` (the caller is given view on the dialog, without notifications). A layer answers `openTabs`, and with
+  none the open is `pending` until the person opens it. An idempotent, non-destructive write in `console-full`
+  (`people` group), not in the plain `console` catalog: an AI Console run opening its own console is not the use, an
+  external agent or backend opening a person's is. The chat skill teaches open → `dialogId` → `reaction_create`,
+  repeats, pending, close and who may drive whose console. Pinned as its own projection
+  (`contracts/console-command-openrpc.json`, sim-api develop `e333d9c5`) by
+  `cmd/gen-graph-contract -profile console-command`.
+
 - `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
   the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last
   comment, sign or rating. The actors skill says so and points to `reactionsStats` for views. Only field

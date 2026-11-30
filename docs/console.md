@@ -369,6 +369,15 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 </details>
 
 <details>
+<summary>ai_console_command (console-full)</summary>
+
+**Public calls:** `ai/console/command` (`parentActorId` a layer or a Smart Form, `command` `open` / `close`, `userId` the person, by default the caller). sim-api sends an `aiConsoleCommand` frame to the person's tabs that show the page; `open` answers the person's open dialog under the page (the Event their own console shows, created when the last one ended) and gives a caller other than the person view on it. Put messages and forms into the console with `reaction_create {rootActorId: dialogId}`. Another person's console (`userId` other than the caller) only with an API key, the system user or the workspace owner: a regular member gets `accessDenied` and drives only their own. A `userId` that is not an active member who can open the page gets one uniform `accessDenied`; the AI Console off is `notAvailable`. Refused before any call with an API key and no `userId` (an API key has no console; sim-api answers `invalidParams`). Not in the plain `console` catalog: a run's own console is already open; the tool is for an external agent or a backend bringing a person's console up
+
+**Result:** `{commandId, command, userId, dialogId (open), openTabs (a layer: the person's tabs on it now), pending (a layer with no such tab: the open applies when they open it, while the dialog lasts)}`
+
+</details>
+
+<details>
 <summary>smart_form_create</summary>
 
 **Public calls:** `application/create` (`cduVersion: 2`)

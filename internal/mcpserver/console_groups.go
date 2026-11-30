@@ -70,7 +70,9 @@ var consoleGroups = map[string][]string{
 		"transfer_form_fields_create"},
 	"people": {"access_rules_get", "access_rules_save", "access_requests_list", "access_request_create", "access_request_confirm",
 		"access_request_cancel", "user_get", "workspaces_list", "search_all", "actor_system_get", "chat_open", "actor_attach",
-		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get"},
+		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get",
+		// Bring a person's AI Console up on a page and talk to them in it (reaction_create on its dialog).
+		"ai_console_command"},
 	"files": {"attachment_upload", "attachment_attach", "attachment_detach", "attachment_update", "attachments_list",
 		"attachments_by_actor_list", "actor_picture_upload"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},

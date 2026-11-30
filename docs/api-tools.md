@@ -60,6 +60,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `reactions_list` [getReactions] · `reactions_count` · `reactions_mark_read` [markReactionsRead] | `reaction/list` · `reaction/count` · `reaction/read/update` |
 | `reaction_create` · `reaction_update` · `reaction_delete` [createReaction, updateReaction, deleteReaction] | `reaction/create` · `reaction/update` · `reaction/delete` |
 | `chat_open` (p2p reused by its exact ref as the web UI does, you are the user a `Simulator` JWT names (its `sub`, matched to a member's `saId`), else `selfUserId` checked against the chat's rules; or a new group chat) | `form/system/get` (`Events`) + `actor/by-ref/get` + `user/get`, then one atomic `batch` of `actor/create` (ref, title) + `access_rule/actor/share` (`$0.id`) |
+| `ai_console_command` (open or close a person's AI Console on a layer or Smart Form; `open` answers their dialog's `dialogId` for `reaction_create`; `console-full` only) | `ai/console/command` (`parentActorId`, `command` `open` / `close`, `userId`; `actors.management`) |
 | `actor_attach` (actor card, Smart Form or pinned form card on an actor) | `actor/update` (`cardActorId` / `appId`) · `edge_type/get` + `edge/create` (`pinned`), with a new form actor in one atomic `batch` |
 | `users_search` [searchUsers, getUsers] (without query a page of members) · `user_get` [getUser] · `workspaces_list` [getWorkspaces] | `user/list` · `user/get` · `workspace/list` |
 
