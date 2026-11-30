@@ -23,7 +23,8 @@ var longTaskDescriptions = map[string]string{
 		"each with what it does, its inputs and what to clarify first. Read before long_task_prepare. Skill simulator-ai-long-tasks.",
 	"long_task_prepare": "Prepare a long task for the person to start (\"migrate the company from its site and these files\", \"перенеси " +
 		"компанію\"): kind from long_task_kinds, a short title, layerId (an existing DTO layer from the context) or none (a new layer " +
-		"from the kind's template), sources (1..50): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; a larger text as a file) | " +
+		"from the kind's template), sources (1..50): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
+		"text as a file) | " +
 		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a size heuristic; holes, actors, accounts, transactions) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
@@ -77,7 +78,7 @@ var longTaskKindList = []longTaskKind{{
 	Inputs: []longTaskInput{
 		{"title", true, "Short title, e.g. the company's name"},
 		{"layerId", false, "An existing DTO layer to fill (the layer in the context); none: a new layer from the Adam & Eve template"},
-		{"sources", true, "1..20 raw sources: url (a site or page), text (pasted), attachment (an uploaded file)"},
+		{"sources", true, "1..50 raw sources: url (a site or page), text (pasted), attachment (a file the person attached, by its id)"},
 	},
 	Clarify: []string{
 		"Target: the DTO layer in the context, or a new one from the Adam & Eve template",

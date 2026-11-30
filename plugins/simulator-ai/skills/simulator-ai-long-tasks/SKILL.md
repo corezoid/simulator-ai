@@ -34,8 +34,8 @@ of a graph from them. One record, one link or one small file you can read now wi
    - **Sources.** Every site (`{kind: "url", url}`, http or https), pasted text (`{kind: "text",
      text}`, at most 200000 bytes) and file. A file the person attached to the message is already
      stored: send `{kind: "attachment", attachmentId}` with its id from the request's attachments
-     (never re-upload it from `attachment_read`, which gives only extracted text). `attachment_upload`
-     is only for a text you produced that is too large for a text source. More can be added later.
+     (never re-upload it from `attachment_read`, which gives only extracted text). A long pasted text
+     (all sources of one call stay under ~900 KiB) is better attached by the person as a file. More can be added later.
 2. **Check for a task on the same layer**: `long_task_list {status: ["queued", "preparing",
    "running", "waiting_input", "completed"]}` (the default `active` leaves completed tasks out). If
    one works on that layer, offer to add the sources to it instead of a second task: name the task

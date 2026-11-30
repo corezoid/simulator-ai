@@ -15,7 +15,8 @@
   `contracts/long-tasks-openrpc.json`, written from sim-api's contract brief and pinned as **pending** in
   `long-tasks-source.json`: re-project it with `cmd/gen-graph-contract -profile long-tasks` once sim-api publishes
   the methods; `contracts.LongTaskSchemas` then refuses a changed method set, scope, param or source kind, and a test
-  compares the client's Go input and result types with every level of the params and results. Source bounds follow
+  compares the client's Go input and result types with the field names and JSON types of every level of the params and
+  results, and its status and source-kind lists with the contract's enums. Source bounds follow
   sim-api's implementation on its branch (text 200000 bytes, 50 sources, no URL user info); the scopes are assumed.
   The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
   prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router

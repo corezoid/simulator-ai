@@ -216,7 +216,7 @@ func longTaskSources(in []LongTaskSourceInput) error {
 			ok = false
 		}
 		if !ok {
-			return errors.New("each source is {kind: text, text} (at most 200000 bytes: a larger text goes as a file), {kind: url, url} " +
+			return errors.New("each source is {kind: text, text} (at most 200000 bytes; all of a call under ~900 KiB: a longer text goes as a file the person attaches), {kind: url, url} " +
 				"(http or https, no user info) or {kind: attachment, attachmentId} (a file of the request: its id from the request's " +
 				"attachments), with only that field")
 		}
@@ -231,6 +231,11 @@ func longTaskID(id string) error {
 	return nil
 }
 
+// longTaskBadDraft starts the refusal of a prepare answer that is not the draft asked for: sim-api
+// may already have put its card into the reply, so the person is told not to confirm it.
+const longTaskBadDraft = "invalid ai/long_task/prepare result (a card may already be in the reply: tell the person not to " +
+	"confirm it): "
+
 // PrepareLongTask creates a draft through public ai/long_task/prepare: an estimate and a card with
 // Confirm in the reply of the console turn. Only a console run token may prepare (refused
 // otherwise); nothing runs and nothing is paid until the person confirms the card.
@@ -244,7 +249,7 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	if !validTitle(in.Title, false) {
 		return LongTaskDraft{}, errors.New("title: 1..1000 characters required")
 	}
-	if in.LayerID != "" && !validID(in.LayerID) {
+	if in.LayerID != "" && (!validID(in.LayerID) || strings.TrimSpace(in.LayerID) != in.LayerID) {
 		return LongTaskDraft{}, errors.New("layerId: an existing layer's id, or leave it out for a new layer from the template")
 	}
 	if e := longTaskSources(in.Sources); e != nil {
@@ -259,10 +264,10 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 		return LongTaskDraft{}, err
 	}
 	if out.DraftID == "" || out.Kind != in.Kind || len(out.Sources) == 0 {
-		return LongTaskDraft{}, errors.New("invalid ai/long_task/prepare result: no draft for the kind sent")
+		return LongTaskDraft{}, errors.New(longTaskBadDraft + "no draft for the kind sent")
 	}
 	if in.LayerID != "" && (out.Layer == nil || out.Layer.ID != in.LayerID) {
-		return LongTaskDraft{}, errors.New("invalid ai/long_task/prepare result: not the layer sent")
+		return LongTaskDraft{}, errors.New(longTaskBadDraft + "not the layer sent")
 	}
 	return out, nil
 }

@@ -52,7 +52,7 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	}
 	for _, in := range []LongTaskPrepareInput{
 		{Kind: "audit", Title: "T", Sources: url}, {Kind: "migration", Sources: url}, {Kind: "migration", Title: "T"},
-		{Kind: "migration", Title: "T", LayerID: " ", Sources: url}, {Kind: "migration", Title: "T", Sources: many},
+		{Kind: "migration", Title: "T", LayerID: " ", Sources: url}, {Kind: "migration", Title: "T", LayerID: " L", Sources: url}, {Kind: "migration", Title: "T", Sources: many},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "file:///etc/passwd"}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "vodafone.ua"}}},
 		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://user:pw@a.example"}}},
@@ -165,6 +165,46 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 	tooMany, _ := rpcBackend(t, func(string) string { return `{"list":[` + longTaskJSON + `,` + longTaskJSON + `]}` })
 	if _, err = tooMany.ListLongTasks(ctx, LongTaskListInput{Limit: 1}); err == nil {
 		t.Fatal("a page longer than limit accepted")
+	}
+}
+
+// The client's status lists are the contract's enums: a status sim-api adds is not refused here.
+func TestLongTaskEnumsMatchTheContract(t *testing.T) {
+	schemas, err := contracts.LongTaskSchemas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var task struct {
+		Properties struct {
+			Status  struct{ Enum []string } `json:"status"`
+			Sources struct {
+				Items struct {
+					Properties struct {
+						Kind struct{ Enum []string } `json:"kind"`
+					} `json:"properties"`
+				} `json:"items"`
+			} `json:"sources"`
+		} `json:"properties"`
+	}
+	if err = json.Unmarshal(schemas["ai/long_task/get"].Result, &task); err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Properties struct {
+			Status struct {
+				OneOf []struct {
+					Items struct{ Enum []string } `json:"items"`
+				} `json:"oneOf"`
+			} `json:"status"`
+		} `json:"properties"`
+	}
+	if err = json.Unmarshal(schemas["ai/long_task/list"].Input, &list); err != nil || len(list.Properties.Status.OneOf) != 2 {
+		t.Fatalf("list status %+v %v", list, err)
+	}
+	if !reflect.DeepEqual(task.Properties.Status.Enum, longTaskStatuses) || !reflect.DeepEqual(list.Properties.Status.OneOf[1].Items.Enum, longTaskStatuses) ||
+		!reflect.DeepEqual(task.Properties.Sources.Items.Properties.Kind.Enum, contracts.LongTaskSourceKinds) {
+		t.Fatalf("enums: task %v, list %v, source kinds %v", task.Properties.Status.Enum, list.Properties.Status.OneOf[1].Items.Enum,
+			task.Properties.Sources.Items.Properties.Kind.Enum)
 	}
 }
 
