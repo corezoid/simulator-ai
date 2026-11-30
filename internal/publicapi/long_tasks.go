@@ -202,8 +202,8 @@ func longTaskSources(in []LongTaskSourceInput) error {
 }
 
 func longTaskID(id string) error {
-	if !validID(id) {
-		return errors.New("taskId required: long_task_list gives it")
+	if !validID(id) || strings.TrimSpace(id) != id {
+		return errors.New("taskId required, without surrounding spaces: long_task_list gives it")
 	}
 	return nil
 }

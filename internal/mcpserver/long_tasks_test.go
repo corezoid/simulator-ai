@@ -153,7 +153,7 @@ func TestLongTaskAnnotationsAndDescriptions(t *testing.T) {
 	}
 	prepare := tools["long_task_prepare"].Tool.Description
 	for _, must := range []string{"DRAFT", "PERSON clicks Confirm", "Підтвердити", "never say the task is started", "ONE prepare per turn",
-		"request's attachments"} {
+		"request's attachments", "notConfigured"} {
 		if !strings.Contains(prepare, must) {
 			t.Errorf("long_task_prepare description lacks %q", must)
 		}

@@ -3,6 +3,7 @@ package publicapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -146,7 +147,7 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 			t.Errorf("%+v accepted", in)
 		}
 	}
-	for _, id := range []string{"", " ", strings.Repeat("t", 256)} {
+	for _, id := range []string{"", " ", " t1", "t1 ", strings.Repeat("t", 256)} {
 		if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: id}); err == nil {
 			t.Errorf("taskId %q accepted", id)
 		}
@@ -333,4 +334,17 @@ func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []stri
 		return out
 	}
 	return nil
+}
+
+// A stand without long tasks configured answers every method notConfigured; the reason reaches the
+// agent as sent, not as remote_error.
+func TestLongTaskNotConfigured(t *testing.T) {
+	c, _ := rpcBackend(t, func(string) string {
+		return `"error":{"code":-32000,"message":"AI long tasks are not configured","data":{"reason":"notConfigured"}}`
+	})
+	_, err := c.ListLongTasks(context.Background(), LongTaskListInput{})
+	var api *APIError
+	if !errors.As(err, &api) || api.Reason != "notConfigured" {
+		t.Fatalf("reason lost: %v", err)
+	}
 }

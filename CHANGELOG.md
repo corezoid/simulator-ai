@@ -18,7 +18,9 @@
   keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
   list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and
   result types with the field names and JSON types of every level of the params and results. Title ≤ 200, message
-  ≤ 16384 characters, text source ≤ 200000 bytes, URLs without user info.
+  ≤ 16384 characters, text source ≤ 200000 bytes, URLs without user info; a task holds at most 50 sources in all.
+  `notConfigured` (a stand without long tasks set up; sim-api answers it for every `ai/long_task/*`) is a kept error
+  reason, which the skill and the prepare description name.
   The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
   prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
   and the Hermes relay need the group name too.

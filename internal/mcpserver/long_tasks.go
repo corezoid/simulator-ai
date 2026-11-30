@@ -23,14 +23,14 @@ var longTaskDescriptions = map[string]string{
 		"each with what it does, its inputs and what to clarify first. Read before long_task_prepare. Skill simulator-ai-long-tasks.",
 	"long_task_prepare": "Prepare a long task for the person to start (\"migrate the company from its site and these files\", \"перенеси " +
 		"компанію\"): kind from long_task_kinds, a short title, layerId (an existing DTO layer from the context) or none (a new layer " +
-		"from the kind's template), sources (1..50): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
+		"from the kind's template), sources (1..50; a task has at most 50 in all): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
 		"text as a file) | " +
 		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a size heuristic; holes, actors, accounts, transactions) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
-		"the request came from elsewhere (other accessDenied: the layer); notAvailable or methodNotFound: long tasks are off here. A task on the same layer gets the sources " +
+		"the request came from elsewhere (other accessDenied: the layer); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
 		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, usage.costUsd against capUsd, report, " +
@@ -41,7 +41,8 @@ var longTaskDescriptions = map[string]string{
 	"long_task_message": "Send the long task's agent a message from the person (\"also look at the price list\", an answer to its " +
 		"question): text (≤ 16384 characters) and attachmentIds (files the person attached, by their ids; they become sources). delivered steer: into the running step; inbox: at the next step. " +
 		"Only for the task's agent, not a question to you.",
-	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare. " +
+	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare; a task holds at most 50 " +
+		"sources in all, so an add over that total is refused. " +
 		"New sources are more paid work under the cap the person confirmed, with no new card: unless the person asked for this very " +
 		"task, name it and its capUsd and get their yes first. A source with the same content as one the task has comes back skipped " +
 		"with duplicateOf; a completed task wakes up for new sources. Use this rather than a second task on the same layer.",
