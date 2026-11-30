@@ -13,6 +13,7 @@ its profiles and read-only annotation directly from the server's registrations.
 | Plan and create a native flowchart with recoverable writes | [Planning](graph-planning.md) · [Graph creation](graph-create.md) |
 | Edit and release Smart Forms with receipts and CAS | [Smart Forms](smart-forms.md) |
 | Use the broader interactive catalog | [Console tools and workflows](console.md) |
+| Delegate work for hours from the AI Console (a migration into the digital twin; the person confirms) | [AI Console long tasks](api-tools.md#ai-console-long-tasks-console-full-group-long_tasks) |
 | Read reaction counts or layer statistics | [Reaction statistics](reactions-read.md) · [Layer statistics](layer-stats.md) |
 | Supply narrowly scoped runtime authorization | [Delegated reads](delegated-read.md) |
 | Sign in as yourself and choose a workspace (`login`, `whoami`, `workspaces_list`, `workspace_set`, `logout`) | [Credentials and browser login](architecture.md#credentials-and-browser-login) |

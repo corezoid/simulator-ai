@@ -130,3 +130,4 @@ descriptions.
 | A whole app from existing Corezoid processes | `simulator-ai-app-generator` |
 | Run or save a workspace playbook (skill) | `simulator-ai-skills` |
 | Consult or delegate to an agent | `simulator-ai-agents` |
+| Work for hours in the AI Console: migrate a company's sites, files and text into its digital twin; the task's status, sources, messages, cancel | `simulator-ai-long-tasks` |

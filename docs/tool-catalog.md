@@ -194,6 +194,13 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `layer_viewport` | `console`, `console-full` |  |
 | `login` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |
 | `logout` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |
+| `long_task_add_source` |  | `console-full` |
+| `long_task_cancel` |  | `console-full` |
+| `long_task_get` | `console-full` |  |
+| `long_task_kinds` | `console-full` |  |
+| `long_task_list` | `console-full` |  |
+| `long_task_message` |  | `console-full` |
+| `long_task_prepare` |  | `console-full` |
 | `meet_transcription_list` | `console-full` |  |
 | `memory_get` | `console-full` |  |
 | `memory_save` |  | `console-full` |

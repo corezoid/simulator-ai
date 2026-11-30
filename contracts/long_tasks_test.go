@@ -1,0 +1,126 @@
+package contracts
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The projection is pinned by digest; its revision says it is still written from the sim-api brief
+// (pending), so the re-pin to a reviewed sim-api commit is a visible change of this test.
+func TestLongTaskSourcePin(t *testing.T) {
+	raw, err := os.ReadFile("long-tasks-source.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source struct {
+		Source   string `json:"source"`
+		Revision string `json:"revision"`
+		Digest   string `json:"projectionSha256"`
+		Methods  int    `json:"methods"`
+	}
+	if err = json.Unmarshal(raw, &source); err != nil {
+		t.Fatal(err)
+	}
+	if source.Revision != "pending:ffe9c6d510abd127e50c11884a9a3e758f61f598" || !strings.HasPrefix(source.Source, "PENDING:") ||
+		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 6 {
+		t.Fatal("long task contract source pin drift")
+	}
+}
+
+func TestLongTaskSchemas(t *testing.T) {
+	schemas, err := LongTaskSchemas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(slices.Sorted(maps.Keys(schemas)), LongTaskMethods()) {
+		t.Fatalf("methods %v", schemas)
+	}
+	for name, s := range schemas {
+		if strings.Contains(string(s.Input), "x-validation-rules") || strings.Contains(string(s.Input), `"accId"`) {
+			t.Fatalf("%s carries backend tags or the host workspace", name)
+		}
+	}
+	if got := schemas["ai/long_task/list"].Result; !slices.Equal(got, []string{"list"}) {
+		t.Fatalf("list result %v", got)
+	}
+	long := strings.Repeat("t", 256)
+	for method, tc := range map[string]struct{ valid, invalid []string }{
+		"ai/long_task/prepare": {[]string{
+			`{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"}]}`,
+			`{"kind":"migration","title":"T","layerId":"L","sources":[{"kind":"text","text":"x"},{"kind":"attachment","attachmentId":7}]}`,
+		}, []string{
+			`{}`, `{"kind":"migration","title":"T"}`, `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"migration","title":"","sources":[{"kind":"text","text":"x"}]}`, `{"kind":"migration","title":"T","sources":[]}`,
+			`{"kind":"migration","title":"T","sources":[{"kind":"file","text":"x"}]}`,
+			`{"kind":"migration","title":"T","sources":[{"kind":"attachment","attachmentId":0}]}`,
+			`{"kind":"migration","title":"T","sources":[{"kind":"url","url":"https://a","path":"/x"}]}`,
+			`{"kind":"migration","title":"T","layerId":"` + long + `","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"migration","title":"T","sources":[{"kind":"text","text":"x"}],"accId":"other"}`,
+		}},
+		"ai/long_task/get":    {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":""}`, `{"taskId":7}`, `{"taskId":"t","full":true}`}},
+		"ai/long_task/cancel": {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":"` + long + `"}`}},
+		"ai/long_task/list": {[]string{`{}`, `{"status":"all","limit":50,"offset":0}`, `{"status":["running","waiting_input"]}`},
+			[]string{`{"status":"done"}`, `{"status":[]}`, `{"status":["paused"]}`, `{"limit":51}`, `{"limit":0}`, `{"offset":-1}`}},
+		"ai/long_task/message": {[]string{`{"taskId":"t","text":"Also read the price list"}`, `{"taskId":"t","text":"x","attachmentIds":[3]}`},
+			[]string{`{"taskId":"t"}`, `{"taskId":"t","text":""}`, `{"taskId":"t","text":"x","attachmentIds":[0]}`}},
+		"ai/long_task/source/add": {[]string{`{"taskId":"t","sources":[{"kind":"url","url":"https://a.example"}]}`},
+			[]string{`{"taskId":"t"}`, `{"taskId":"t","sources":[{}]}`}},
+	} {
+		validator := compileSchema(t, schemas[method].Input)
+		for _, raw := range tc.valid {
+			var value any
+			if err = json.Unmarshal([]byte(raw), &value); err != nil {
+				t.Fatal(err)
+			}
+			if err = validator.Validate(value); err != nil {
+				t.Errorf("%s %s: %v", method, raw, err)
+			}
+		}
+		for _, raw := range tc.invalid {
+			var value any
+			if err = json.Unmarshal([]byte(raw), &value); err != nil {
+				t.Fatal(err)
+			}
+			if validator.Validate(value) == nil {
+				t.Errorf("%s accepted %s", method, raw)
+			}
+		}
+	}
+}
+
+// A re-pin that moves a method, its scope, audience, params or required params is refused until
+// this plugin is reviewed against it.
+func TestLongTaskSchemasRefuseDrift(t *testing.T) {
+	saved := LongTaskSource
+	t.Cleanup(func() { LongTaskSource = saved })
+	for _, edit := range []struct{ from, to string }{
+		{`"name": "ai/long_task/get"`, `"name": "ai/long_task/read"`},
+		{`"name": "ai/long_task/cancel"`, `"name": "ai/long_task/confirm"`},
+		{`"x-scope": "actors.readonly"`, `"x-scope": "actors.management"`},
+		{`"x-audience": "public"`, `"x-audience": "internal"`},
+		{`"name": "layerId"`, `"name": "parentLayerId"`},
+		{`"name": "text",
+          "required": true`, `"name": "text"`},
+		{`"name": "kind",
+          "required": true,
+          "schema": {
+            "type": "string"`, `"name": "kind",
+          "required": true,
+          "schema": {
+            "type": "integer"`},
+	} {
+		if !strings.Contains(string(saved), edit.from) {
+			t.Fatalf("projection lacks %s", edit.from)
+		}
+		LongTaskSource = []byte(strings.Replace(string(saved), edit.from, edit.to, 1))
+		if _, err := LongTaskSchemas(); err == nil {
+			t.Errorf("drift %s -> %s accepted", edit.from, edit.to)
+		}
+	}
+}

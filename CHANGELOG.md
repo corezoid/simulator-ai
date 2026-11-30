@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
+  — today the kind `migration`, a company's sites, files and text into its digital twin on a DTO layer from the Adam
+  & Eve template — to a separate long-running agent. `long_task_kinds` (static, from the plugin) describes the kinds;
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console run token) makes a draft with an estimate and
+  puts a card with Confirm into the reply: the person starts the task with that click (internal
+  `ai/long_task/confirm`, never a tool), and the tool description forbids saying it runs before then.
+  `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
+  back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
+  `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (when a request is a long
+  task, what to clarify, the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
+  `contracts/long-tasks-openrpc.json`, written from sim-api's contract brief and pinned as **pending** in
+  `long-tasks-source.json`: re-project it with `cmd/gen-graph-contract -profile long-tasks` once sim-api publishes
+  the methods; `contracts.LongTaskSchemas` and the Go result types then check the backend agrees. sim-api's router
+  and the Hermes relay need the group name too.
+
 - `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
   CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
   `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only

@@ -89,6 +89,12 @@ var consoleGroups = map[string][]string{
 		"history_list", "graph_tree_get", "graph_get", "actors_search", "search_all", "layer_digest",
 		// "Which payment went through contract X", "who paid whom in April": the transfer reads.
 		"transfer_get", "transfers_filter", "transfer_by_ref_get"},
+	// long_tasks delegates work for hours (a migration of raw company sources into the digital twin)
+	// to the long-running agent: a draft the person confirms in its card, then the task's status,
+	// messages, sources and cancel. sim-api's router and the Hermes relay name it too. With core it is
+	// the skill's whole set: layer_get checks the target layer, attachment_upload turns a file into a source.
+	"long_tasks": {"long_task_kinds", "long_task_prepare", "long_task_get", "long_task_list", "long_task_message",
+		"long_task_add_source", "long_task_cancel", "layer_get", "attachment_upload"},
 	"corezoid": {"corezoid_projects_list", "corezoid_stages_list", "corezoid_processes_list", "corezoid_project_get",
 		"corezoid_project_create", "corezoid_project_bind", "actor_corezoid_processes_list"},
 }
@@ -113,7 +119,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {

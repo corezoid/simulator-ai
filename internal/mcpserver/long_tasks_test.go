@@ -1,0 +1,196 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/corezoid/simulator-ai/contracts"
+	"github.com/corezoid/simulator-ai/internal/publicapi"
+	"github.com/mark3labs/mcp-go/server"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+var longTaskToolNames = []string{"long_task_kinds", "long_task_prepare", "long_task_get", "long_task_list", "long_task_message",
+	"long_task_add_source", "long_task_cancel"}
+
+// longTaskServer is console-full over a canned sim-api that answers each ai/long_task/* method.
+func longTaskServer(t *testing.T, answers map[string]string) (*server.MCPServer, *[]string) {
+	t.Helper()
+	var methods []string
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var q struct {
+			ID     string `json:"id"`
+			Method string `json:"method"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+			t.Error(err)
+		}
+		methods = append(methods, q.Method)
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,%s}`, q.ID, answers[q.Method])
+	}))
+	t.Cleanup(backend.Close)
+	client, err := publicapi.New(publicapi.Config{Origin: backend.URL, Workspace: "workspace", Authorization: "Simulator run", Profile: "console-full"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return New(client), &methods
+}
+
+func callLongTaskTool(t *testing.T, s *server.MCPServer, name, args string) string {
+	t.Helper()
+	out, err := json.Marshal(s.HandleMessage(context.Background(), json.RawMessage(fmt.Sprintf(
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, args))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+func TestLongTaskTools(t *testing.T) {
+	task := `"result":{"id":"t1","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
+		`"layer":null,"taskActorId":"ev1","sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"building"}],` +
+		`"usage":{"costUsd":2.5},"capUsd":15,"createdAt":1,"updatedAt":2,"canCancel":true}`
+	sources := `[{"id":"s2","kind":"text","label":"notes","status":"skipped","duplicateOf":"s1"}]`
+	s, methods := longTaskServer(t, map[string]string{
+		"ai/long_task/prepare": `"result":{"draftId":"d1","kind":"migration","title":"Vodafone","layer":null,"sources":` + sources +
+			`,"estimate":{"seconds":2400,"usd":8.1,"rough":true},"capUsd":15,"expiresAt":1764500000000}`,
+		"ai/long_task/get":        task,
+		"ai/long_task/cancel":     task,
+		"ai/long_task/list":       `"result":{"list":[` + strings.TrimPrefix(task, `"result":`) + `]}`,
+		"ai/long_task/message":    `"result":{"delivered":"inbox","sources":` + sources + `}`,
+		"ai/long_task/source/add": `"result":{"sources":` + sources + `}`,
+	})
+	tools := s.ListTools()
+	for _, tc := range []struct {
+		tool, args, method, want string
+	}{
+		{"long_task_kinds", `{}`, "", `"id":"migration"`},
+		{"long_task_prepare", `{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}]}`, "ai/long_task/prepare", `"draftId":"d1"`},
+		{"long_task_get", `{"taskId":"t1"}`, "ai/long_task/get", `"status":"running"`},
+		{"long_task_list", `{"status":["running"]}`, "ai/long_task/list", `"list":[{`},
+		{"long_task_message", `{"taskId":"t1","text":"Also read the price list","attachmentIds":[3]}`, "ai/long_task/message", `"delivered":"inbox"`},
+		{"long_task_add_source", `{"taskId":"t1","sources":[{"kind":"attachment","attachmentId":3}]}`, "ai/long_task/source/add", `"duplicateOf":"s1"`},
+		{"long_task_cancel", `{"taskId":"t1"}`, "ai/long_task/cancel", `"canCancel":true`},
+	} {
+		before := len(*methods)
+		out := callLongTaskTool(t, s, tc.tool, tc.args)
+		if strings.Contains(out, `"isError":true`) || !strings.Contains(out, tc.want) {
+			t.Fatalf("%s: %s", tc.tool, out)
+		}
+		if got := (*methods)[before:]; tc.method == "" && len(got) != 0 || tc.method != "" && (len(got) != 1 || got[0] != tc.method) {
+			t.Fatalf("%s called %v", tc.tool, got)
+		}
+		var envelope struct {
+			Result struct {
+				Structured any `json:"structuredContent"`
+			} `json:"result"`
+		}
+		var schema any
+		if err := json.Unmarshal([]byte(out), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		raw := tools[tc.tool].Tool.RawOutputSchema
+		if raw == nil {
+			raw, _ = json.Marshal(tools[tc.tool].Tool.OutputSchema)
+		}
+		if err := json.Unmarshal(raw, &schema); err != nil {
+			t.Fatal(err)
+		}
+		compiler := jsonschema.NewCompiler()
+		if err := compiler.AddResource("https://test.example/"+tc.tool, schema); err != nil {
+			t.Fatal(err)
+		}
+		validator, err := compiler.Compile("https://test.example/" + tc.tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = validator.Validate(envelope.Result.Structured); err != nil {
+			t.Fatalf("%s: %v", tc.tool, err)
+		}
+	}
+	before := len(*methods)
+	for tool, args := range map[string]string{
+		"long_task_kinds":      `{"kind":"migration"}`,
+		"long_task_prepare":    `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
+		"long_task_get":        `{}`,
+		"long_task_list":       `{"status":"done"}`,
+		"long_task_message":    `{"taskId":"t1"}`,
+		"long_task_add_source": `{"taskId":"t1","sources":[{"kind":"url","url":"ftp://a.example"}]}`,
+		"long_task_cancel":     `{"taskId":"t1","accId":"other"}`,
+	} {
+		if out := callLongTaskTool(t, s, tool, args); !strings.Contains(out, `"isError":true`) && !strings.Contains(out, `"error":`) {
+			t.Errorf("%s accepted %s: %s", tool, args, out)
+		}
+	}
+	if len(*methods) != before {
+		t.Fatalf("refused arguments reached the backend: %v", (*methods)[before:])
+	}
+}
+
+// Reads are read-only, every write is non-destructive except cancel, and prepare says the person
+// starts the task: the agent must never report it running before Confirm.
+func TestLongTaskAnnotationsAndDescriptions(t *testing.T) {
+	tools := consoleTools(t, "console-full").ListTools()
+	for _, name := range longTaskToolNames {
+		tool, ok := tools[name]
+		if !ok {
+			t.Fatalf("%s missing from console-full", name)
+		}
+		a := tool.Tool.Annotations
+		read := name == "long_task_kinds" || name == "long_task_get" || name == "long_task_list"
+		if *a.ReadOnlyHint != read || *a.DestructiveHint != (name == "long_task_cancel") || *a.IdempotentHint != (read || name == "long_task_cancel") {
+			t.Errorf("%s annotations %+v", name, a)
+		}
+		if !strings.Contains(tool.Tool.Description, "long") && !strings.Contains(tool.Tool.Description, "Long") {
+			t.Errorf("%s description does not say long task", name)
+		}
+	}
+	prepare := tools["long_task_prepare"].Tool.Description
+	for _, must := range []string{"DRAFT", "PERSON clicks Confirm", "Підтвердити", "never say the task is started"} {
+		if !strings.Contains(prepare, must) {
+			t.Errorf("long_task_prepare description lacks %q", must)
+		}
+	}
+}
+
+// long_task_kinds describes exactly the kinds prepare accepts.
+func TestLongTaskKinds(t *testing.T) {
+	var ids []string
+	for _, k := range longTaskKindList {
+		ids = append(ids, k.ID)
+		if k.Title == "" || k.Does == "" || len(k.Inputs) == 0 || len(k.Clarify) == 0 {
+			t.Errorf("kind %s is not described", k.ID)
+		}
+	}
+	if !slices.Equal(ids, contracts.LongTaskKinds) {
+		t.Fatalf("kinds %v, prepare accepts %v", ids, contracts.LongTaskKinds)
+	}
+}
+
+// Only console-full has the long tasks: the plain console catalog has no budget for them, and the
+// other profiles are not an AI Console run.
+func TestLongTasksOnlyInConsoleFull(t *testing.T) {
+	plain := consoleTools(t, "console").ListTools()
+	for _, name := range longTaskToolNames {
+		if _, ok := plain[name]; ok {
+			t.Errorf("%s in the plain console catalog", name)
+		}
+	}
+	for _, profile := range []string{"read", "graph-read", "graph-create", "smart-forms", "reactions-read"} {
+		c, err := publicapi.New(publicapi.Config{Origin: "http://127.0.0.1:1", Workspace: "ws", Profile: profile, APIKey: "k"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name := range New(c).ListTools() {
+			if strings.HasPrefix(name, "long_task_") {
+				t.Errorf("%s in %s", name, profile)
+			}
+		}
+	}
+}

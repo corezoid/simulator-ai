@@ -21,7 +21,7 @@ Hosts can select `core` plus the domains needed for a task. A tool can belong to
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
 engines), smart_forms, forms, finance, finance_setup, people, files, meetings,
-jobs, charts, simulation and corezoid. The plain `console` catalog is a curated subset,
+jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
@@ -374,6 +374,28 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 **Public calls:** `ai/console/command` (`parentActorId` a layer or a Smart Form, `command` `open` / `close`, `userId` the person, by default the caller). sim-api sends an `aiConsoleCommand` frame to the person's tabs that show the page; `open` answers the person's open dialog under the page (the Event their own console shows, created when the last one ended) and gives a caller other than the person view on it. Put messages and forms into the console with `reaction_create {rootActorId: dialogId}`. Another person's console (`userId` other than the caller) only with an API key, the system user or the workspace owner: a regular member gets `accessDenied` and drives only their own. A `userId` that is not an active member who can open the page gets one uniform `accessDenied`; the AI Console off is `notAvailable`. Refused before any call with an API key and no `userId` (an API key has no console; sim-api answers `invalidParams`). Not in the plain `console` catalog: a run's own console is already open; the tool is for an external agent or a backend bringing a person's console up
 
 **Result:** `{commandId, command, userId, dialogId (open), openTabs (a layer: the person's tabs on it now), pending (a layer with no such tab: the open applies when they open it, while the dialog lasts)}`
+
+</details>
+
+<details>
+<summary>long_task_* (console-full, group long_tasks)</summary>
+
+**Public calls:** `ai/long_task/prepare` (`kind` from `long_task_kinds`, `title`, `layerId` or none for a new layer
+from the kind's template, `sources` 1..20 of `{kind: url, url}` (http/https), `{kind: text, text}`, `{kind:
+attachment, attachmentId}`), `ai/long_task/get`, `ai/long_task/list` (`status` active / all / a list, `limit` 1..50,
+default 20, `offset`), `ai/long_task/message` (`taskId`, `text`, `attachmentIds`), `ai/long_task/source/add`
+(`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
+it and writes a card (`treeInfo.extra.aiLongTask`) into the turn's reply; the person starts the task with Confirm,
+which calls the internal `ai/long_task/confirm` under their own session. Only an AI Console run token may prepare
+(`forbidden` otherwise). The client refuses before any call a kind the plugin does not describe, a source whose field
+does not match its kind, and an answer that is not the task or draft asked for. `long_task_kinds` answers from the
+plugin, without a call.
+
+**Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough, holes?,
+actors?, accounts?, transactions?}, capUsd, expiresAt}`; get and cancel `LongTask {id, kind, title, status, stage,
+percent, layer?, taskActorId, sources, question?, usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt,
+canCancel}`; list `{list}`; message `{delivered: steer | inbox, sources}`; add_source `{sources}` (a duplicate is
+`skipped` with `duplicateOf`). Skill `simulator-ai-long-tasks`.
 
 </details>
 

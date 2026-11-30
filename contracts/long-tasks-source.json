@@ -1,0 +1,6 @@
+{
+  "source": "PENDING: written from the contract in sim-api docs/briefs/ai-long-tasks.md (feature/CE-16314-ai-long-tasks; the revision is the brief commit), not from a reviewed OpenRPC; re-project with cmd/gen-graph-contract -profile long-tasks once sim-api publishes ai/long_task/*",
+  "revision": "pending:ffe9c6d510abd127e50c11884a9a3e758f61f598",
+  "projectionSha256": "9dd16e518c4362c84d2353121a0c668df5ee5640e13d3404667a3956c3d8cffc",
+  "methods": 6
+}

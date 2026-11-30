@@ -1,0 +1,995 @@
+{
+  "methods": [
+    {
+      "name": "ai/long_task/prepare",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "The long task kind",
+            "minLength": 1,
+            "maxLength": 64,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Short title of the task",
+            "minLength": 1,
+            "maxLength": 1000,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=1000"
+            ]
+          }
+        },
+        {
+          "name": "layerId",
+          "schema": {
+            "type": "string",
+            "description": "An existing target layer; absent: a new layer from the kind's template",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "omitempty",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "sources",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "description": "The raw sources",
+            "items": {
+              "type": "object",
+              "description": "One raw source: text (pasted text), url (a page to read) or attachment (an uploaded file)",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "url",
+                    "attachment"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "kind text: the text itself",
+                  "minLength": 1,
+                  "maxLength": 100000
+                },
+                "url": {
+                  "type": "string",
+                  "description": "kind url: an http(s) address",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "attachmentId": {
+                  "type": "integer",
+                  "description": "kind attachment: an uploaded file's id",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=20",
+              "dive"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "draftId": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "layer": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The target layer; null: a new layer from the kind's template",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "url",
+                      "attachment"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "estimating",
+                      "ready",
+                      "building",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ]
+                  },
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "skipped: the id of the source with the same content"
+                  }
+                }
+              }
+            },
+            "estimate": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer"
+                },
+                "usd": {
+                  "type": "number"
+                },
+                "rough": {
+                  "type": "boolean",
+                  "description": "A size heuristic, not an estimation run"
+                },
+                "holes": {
+                  "type": "integer"
+                },
+                "actors": {
+                  "type": "integer"
+                },
+                "accounts": {
+                  "type": "integer"
+                },
+                "transactions": {
+                  "type": "integer"
+                }
+              }
+            },
+            "capUsd": {
+              "type": "number",
+              "description": "The spending cap the person confirms"
+            },
+            "expiresAt": {
+              "type": "integer",
+              "description": "Unix ms: the draft can be confirmed until then"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Long task identifier (LongTask.id)",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "preparing",
+                "running",
+                "waiting_input",
+                "completed",
+                "failed",
+                "canceled",
+                "expired"
+              ]
+            },
+            "stage": {
+              "type": "string"
+            },
+            "percent": {
+              "type": "integer"
+            },
+            "layer": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The target layer; null: a new layer from the kind's template",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "taskActorId": {
+              "type": "string",
+              "description": "The task's thread (an Events actor)"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "url",
+                      "attachment"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "estimating",
+                      "ready",
+                      "building",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ]
+                  },
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "skipped: the id of the source with the same content"
+                  }
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "description": "waiting_input: what the task agent asks"
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "costUsd": {
+                  "type": "number"
+                }
+              }
+            },
+            "capUsd": {
+              "type": "number"
+            },
+            "report": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "updatedAt": {
+              "type": "integer"
+            },
+            "canCancel": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "ai/long_task/list",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "schema": {
+            "description": "active (default), all, or a list of statuses",
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "all"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "preparing",
+                    "running",
+                    "waiting_input",
+                    "completed",
+                    "failed",
+                    "canceled",
+                    "expired"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            ]
+          }
+        },
+        {
+          "name": "limit",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "x-validation-rules": [
+              "omitempty",
+              "min=1",
+              "max=50"
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "schema": {
+            "type": "integer",
+            "minimum": 0,
+            "x-validation-rules": [
+              "min=0"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "preparing",
+                      "running",
+                      "waiting_input",
+                      "completed",
+                      "failed",
+                      "canceled",
+                      "expired"
+                    ]
+                  },
+                  "stage": {
+                    "type": "string"
+                  },
+                  "percent": {
+                    "type": "integer"
+                  },
+                  "layer": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "The target layer; null: a new layer from the kind's template",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "taskActorId": {
+                    "type": "string",
+                    "description": "The task's thread (an Events actor)"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "url",
+                            "attachment"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "queued",
+                            "estimating",
+                            "ready",
+                            "building",
+                            "done",
+                            "failed",
+                            "skipped"
+                          ]
+                        },
+                        "duplicateOf": {
+                          "type": "string",
+                          "description": "skipped: the id of the source with the same content"
+                        }
+                      }
+                    }
+                  },
+                  "question": {
+                    "type": "string",
+                    "description": "waiting_input: what the task agent asks"
+                  },
+                  "usage": {
+                    "type": "object",
+                    "properties": {
+                      "costUsd": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "capUsd": {
+                    "type": "number"
+                  },
+                  "report": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer"
+                  },
+                  "updatedAt": {
+                    "type": "integer"
+                  },
+                  "canCancel": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "ai/long_task/message",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Long task identifier (LongTask.id)",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "The message for the task agent",
+            "minLength": 1,
+            "maxLength": 10000,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=10000"
+            ]
+          }
+        },
+        {
+          "name": "attachmentIds",
+          "schema": {
+            "type": "array",
+            "description": "Uploaded files that come with the message (each becomes a source)",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxItems": 20
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "delivered": {
+              "type": "string",
+              "enum": [
+                "steer",
+                "inbox"
+              ],
+              "description": "steer: into the running segment; inbox: at the next segment"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "url",
+                      "attachment"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "estimating",
+                      "ready",
+                      "building",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ]
+                  },
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "skipped: the id of the source with the same content"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/source/add",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Long task identifier (LongTask.id)",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "sources",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "description": "The raw sources",
+            "items": {
+              "type": "object",
+              "description": "One raw source: text (pasted text), url (a page to read) or attachment (an uploaded file)",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "url",
+                    "attachment"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "kind text: the text itself",
+                  "minLength": 1,
+                  "maxLength": 100000
+                },
+                "url": {
+                  "type": "string",
+                  "description": "kind url: an http(s) address",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "attachmentId": {
+                  "type": "integer",
+                  "description": "kind attachment: an uploaded file's id",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=20",
+              "dive"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "url",
+                      "attachment"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "estimating",
+                      "ready",
+                      "building",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ]
+                  },
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "skipped: the id of the source with the same content"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/cancel",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Long task identifier (LongTask.id)",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "preparing",
+                "running",
+                "waiting_input",
+                "completed",
+                "failed",
+                "canceled",
+                "expired"
+              ]
+            },
+            "stage": {
+              "type": "string"
+            },
+            "percent": {
+              "type": "integer"
+            },
+            "layer": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The target layer; null: a new layer from the kind's template",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            },
+            "taskActorId": {
+              "type": "string",
+              "description": "The task's thread (an Events actor)"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "url",
+                      "attachment"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "estimating",
+                      "ready",
+                      "building",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ]
+                  },
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "skipped: the id of the source with the same content"
+                  }
+                }
+              }
+            },
+            "question": {
+              "type": "string",
+              "description": "waiting_input: what the task agent asks"
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "costUsd": {
+                  "type": "number"
+                }
+              }
+            },
+            "capUsd": {
+              "type": "number"
+            },
+            "report": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "updatedAt": {
+              "type": "integer"
+            },
+            "canCancel": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    }
+  ]
+}

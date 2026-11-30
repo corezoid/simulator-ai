@@ -2,7 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"slices"
 	"testing"
+
+	"github.com/corezoid/simulator-ai/contracts"
 )
 
 func TestProjectionRefusesMissingPrivateAndDuplicateMethods(t *testing.T) {
@@ -32,5 +36,24 @@ func TestProjectionRefusesMissingPrivateAndDuplicateMethods(t *testing.T) {
 	d.Methods = d.Methods[:2]
 	if _, err := project(marshal()); err == nil {
 		t.Fatal("missing method accepted")
+	}
+}
+
+// The long-tasks profile projects exactly the methods contracts.LongTaskSchemas reviews, in the
+// committed projection's order, so re-pinning from sim-api's OpenRPC is the one command.
+func TestLongTaskProfileReproducesTheProjection(t *testing.T) {
+	committed, err := os.ReadFile("../../contracts/long-tasks-openrpc.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := projectNames(committed, longTaskNames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(append(got, '\n')) != string(committed) {
+		t.Fatal("the long-tasks profile does not reproduce contracts/long-tasks-openrpc.json")
+	}
+	if want := contracts.LongTaskMethods(); !slices.Equal(slices.Sorted(slices.Values(longTaskNames)), want) {
+		t.Fatalf("profile %v, reviewed %v", longTaskNames, want)
 	}
 }
