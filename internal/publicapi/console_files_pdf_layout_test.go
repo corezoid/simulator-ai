@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/corezoid/simulator-ai/internal/third_party/pdf"
 )
 
 // streamObject is a content stream object; a content that starts with << is one already.
@@ -378,6 +380,22 @@ func TestPDFLayoutDirectionsAndSizes(t *testing.T) {
 	if got := pageOf(t, skewed.String()); got != "Row 0\nRow 1\nRow 2\nRow 3\nRow 4\nRow 5" {
 		t.Fatalf("skewed rows: %q", got)
 	}
+	var tilted strings.Builder // a page scanned 1.2 degrees off: its rows run uphill, each whole
+	sin, cos := math.Sincos(1.2 * math.Pi / 180)
+	for i := 0; i < 4; i++ {
+		x0, y0 := 40.0, 700.0-14*float64(i)
+		for _, c := range []struct {
+			dx   float64
+			text string
+		}{{0, fmt.Sprintf("0%d.01.2025", i+1)}, {70, fmt.Sprintf("Payment %d", i)}, {460, "-12.00"}, {520, "100.00"}} {
+			fmt.Fprintf(&tilted, "BT /F1 9 Tf %.5f %.5f %.5f %.5f %.3f %.3f Tm (%s) Tj ET ", cos, sin, -sin, cos, x0+c.dx*cos, y0+c.dx*sin, c.text)
+		}
+	}
+	for i, line := range strings.Split(pageOf(t, tilted.String()), "\n") {
+		if !regexp.MustCompile(fmt.Sprintf(`^0%d\.01\.2025\s+Payment %d\s{2,}-12\.00\s{2,}100\.00$`, i+1, i)).MatchString(line) {
+			t.Fatalf("tilted row %d: %q", i, line)
+		}
+	}
 	sides := "BT /F1 9 Tf 0 1 -1 0 40 300 Tm (LEFT) Tj ET BT /F1 9 Tf 0 -1 1 0 560 300 Tm (RGHT) Tj ET"
 	for range 20 {
 		if got := pageOf(t, sides); got != "LEFT\n\nRGHT" {
@@ -434,5 +452,21 @@ func TestPDFStreamKeywordWithTrailingSpace(t *testing.T) {
 	page := fmt.Sprintf("<< /Length %d >>\nstream \n%s\nendstream", len(content), content)
 	if text, _, _ := pdfText(buildPDF(simpleFont(), []string{page})); text != "Sold final 12.50" {
 		t.Fatalf("%q", text)
+	}
+}
+
+// A page the glyph walk cannot read falls back to the draw-order text, cut at the budget and
+// said so.
+func TestPDFFallbackTextIsCutAndSaid(t *testing.T) {
+	doc := buildPDF(simpleFont(), []string{"Tz BT /F1 9 Tf 40 700 Td (" + strings.Repeat("fallback ", 20) + ") Tj ET"})
+	r, pages, err := openPDF(doc, &pdf.Limits{Bytes: maxPDFInflate, Deadline: time.Now().Add(pdfTimeout)})
+	if err != nil || pages != 1 {
+		t.Fatal(pages, err)
+	}
+	if text, short, err := pageText(r, 1, 1000); err != nil || short != "" || !strings.Contains(text, "fallback fallback") {
+		t.Fatalf("whole: %q %q %v", text, short, err)
+	}
+	if text, short, err := pageText(r, 1, 30); err != nil || short != textBudget || len(text) > 30 || !strings.Contains(text, "fallback") {
+		t.Fatalf("cut: %q %q %v", text, short, err)
 	}
 }

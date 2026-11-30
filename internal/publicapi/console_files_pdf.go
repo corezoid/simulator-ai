@@ -23,7 +23,10 @@ const (
 	maxPDFPages     = 200
 )
 
-var pagesRead = fmt.Sprintf("only the first %d pages are read", maxPDFPages)
+var (
+	pagesRead  = fmt.Sprintf("only the first %d pages are read", maxPDFPages)
+	textBudget = fmt.Sprintf("its text is read up to %d MiB", maxDocText>>20)
+)
 
 // pdfTimeout bounds the parse; a variable so a test can shorten it.
 var pdfTimeout = 10 * time.Second
@@ -45,7 +48,7 @@ func pdfText(body []byte) (text string, cut bool, unread string) {
 	}
 	var b strings.Builder
 	for i := 1; i <= pages; i++ {
-		t, full, err := pageText(r, i, maxDocText-b.Len())
+		t, short, err := pageText(r, i, maxDocText-b.Len())
 		if errors.Is(err, pdf.ErrLimit) {
 			cut, unread = true, limitReason(err)
 			break
@@ -56,16 +59,13 @@ func pdfText(body []byte) (text string, cut bool, unread string) {
 			}
 			b.WriteString(strings.TrimRight(strings.TrimLeft(t, "\n"), " \n")) // the first line keeps its indent
 		}
-		switch {
-		case b.Len() > maxDocText:
-			cut, unread = true, fmt.Sprintf("its text is read up to %d MiB", maxDocText>>20)
-		case !full:
-			cut, unread = true, fmt.Sprintf("page %d has more than %d characters: the rest of it is not read", i, pdf.MaxPageGlyphs)
-			continue
-		default:
-			continue
+		if short != "" {
+			cut, unread = true, short
 		}
-		break
+		if b.Len() > maxDocText || short == textBudget {
+			cut, unread = true, textBudget
+			break
+		}
 	}
 	if b.Len() == 0 && unread == pagesRead {
 		return "", false, "" // a scan longer than the pages read: no text either way
@@ -87,39 +87,46 @@ func openPDF(body []byte, limits *pdf.Limits) (r *pdf.Reader, pages int, err err
 	return r, r.NumPage(), nil
 }
 
-// pageText is one page's text, at most limit bytes, laid out by its glyphs' positions, else (no
-// glyphs placed) the text in the order it is drawn; full is false when the page had more glyphs
-// than are read. A page that cannot be read gives none, and a spent limit stops.
-func pageText(r *pdf.Reader, i, limit int) (text string, full bool, err error) {
+// pageText is one page's text, at most about limit bytes, laid out by its glyphs' positions, else
+// (no glyphs placed) the text in the order it is drawn; short says why the page's text stops
+// short (textBudget, or more glyphs than are read). A page that cannot be read gives none, and a
+// spent limit stops.
+func pageText(r *pdf.Reader, i, limit int) (text, short string, err error) {
 	defer func() {
 		if x := recover(); x != nil {
-			text, full, err = "", true, panicError(x)
+			text, short, err = "", "", panicError(x)
 		}
 	}()
 	p := r.Page(i)
 	if p.V.IsNull() {
-		return "", true, nil
+		return "", "", nil
 	}
 	glyphs, err := p.Glyphs()
 	if errors.Is(err, pdf.ErrLimit) {
-		return "", true, err
+		return "", "", err
 	}
-	full = len(glyphs) < pdf.MaxPageGlyphs
-	if text, _ = layoutPage(glyphs, limit); text != "" || err == nil && len(glyphs) > 0 {
-		return text, full, nil
+	if len(glyphs) >= pdf.MaxPageGlyphs {
+		short = fmt.Sprintf("page %d has more than %d characters: the rest of it is not read", i, pdf.MaxPageGlyphs)
+	}
+	text, cut := layoutPage(glyphs, limit)
+	if cut {
+		short = textBudget
+	}
+	if text != "" || err == nil && len(glyphs) > 0 {
+		return text, short, nil
 	}
 	text, err = p.GetPlainText(nil)
 	if err != nil && !errors.Is(err, pdf.ErrLimit) {
-		return "", true, nil // a malformed page: the next one may still read
+		return "", "", nil // a malformed page: the next one may still read
 	}
-	if len(text) > limit { // past the budget the caller marks the text cut
-		cut := max(limit, 0) + 1
-		for cut < len(text) && !utf8.RuneStart(text[cut]) {
-			cut++
+	if len(text) > limit {
+		end := max(limit, 0)
+		for end > 0 && !utf8.RuneStart(text[end]) {
+			end--
 		}
-		text = text[:cut]
+		text, short = text[:end], textBudget
 	}
-	return text, true, err
+	return text, short, err
 }
 
 func panicError(x any) error {

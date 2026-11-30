@@ -35,7 +35,7 @@ type placed struct {
 // layoutPage is the page's text with one line per printed line, at most limit bytes (cut: more
 // was left out).
 func layoutPage(glyphs []pdf.Glyph, limit int) (text string, cut bool) {
-	directions := map[float64][]placed{}
+	groups := map[float64][]pdf.Glyph{}
 	for _, g := range glyphs {
 		s := strings.Map(func(r rune) rune {
 			if unicode.IsControl(r) {
@@ -47,11 +47,24 @@ func layoutPage(glyphs []pdf.Glyph, limit int) (text string, cut bool) {
 		if s == "" || g.FontSize <= 0 || math.IsNaN(sum) || math.IsInf(sum, 0) {
 			continue
 		}
-		// Turn the glyph's baseline upright: its position in a frame rotated by its direction.
-		angle := direction(g.Angle)
-		sin, cos := math.Sincos(angle * math.Pi / 180)
-		g.X, g.Y, g.S = g.X*cos+g.Y*sin, -g.X*sin+g.Y*cos, s
-		directions[angle] = append(directions[angle], placed{Text: g.Text, space: strings.TrimSpace(s) == ""})
+		g.S = s
+		key := direction(g.Angle)
+		groups[key] = append(groups[key], g)
+	}
+	directions := map[float64][]placed{}
+	for key, group := range groups {
+		// Turn the group's baselines upright: positions in a frame rotated by its typical angle
+		// (a page skewed as a whole loses its skew; each line's own few degrees stay).
+		turns := make([]float64, len(group))
+		for i, g := range group {
+			turns[i] = math.Remainder(g.Angle-key, 360)
+		}
+		slices.Sort(turns)
+		sin, cos := math.Sincos((key + turns[len(turns)/2]) * math.Pi / 180)
+		for _, g := range group {
+			g.X, g.Y = g.X*cos+g.Y*sin, -g.X*sin+g.Y*cos
+			directions[key] = append(directions[key], placed{Text: g.Text, space: strings.TrimSpace(g.S) == ""})
+		}
 	}
 	order := make([]float64, 0, len(directions))
 	for angle := range directions {
