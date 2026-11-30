@@ -1,0 +1,6 @@
+{
+  "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline, branch feature/CE-16273-ai-console-api), projected by cmd/gen-graph-contract -profile console-command",
+  "revision": "5be878da11877a3579589b307c67a9adbd0828dd",
+  "projectionSha256": "3df9644472bcd30469fd35e737c1473479ad272e5c66c9c96179f938013b4933",
+  "methods": 1
+}

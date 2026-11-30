@@ -1,6 +1,6 @@
 ---
 name: simulator-ai-chat
-description: "Simulator messages and chats: write to a user, open or reuse a 1:1 or group chat. Triggers: \"send N a message\", \"open a chat with\", \"напиши користувачу\", \"открой чат с\"."
+description: "Simulator messages, chats and a person's AI Console: write to a user, open a 1:1 or group chat, open N's AI Console. Triggers: \"send N a message\", \"open a chat with\", \"напиши користувачу\"."
 ---
 
 Use the installed `simulator-ai` catalog (profile `console`). A chat is an actor of the Events
@@ -38,3 +38,35 @@ orderValue: "ASC"}`; `readTime` is when the other side last read it.
 
 Participants are access rules, never `data` fields. An Events actor without `chatType` is an
 event or a task (`simulator-ai-tasks`), not a chat.
+
+## Talk to a person in their AI Console
+
+`ai_console_command` (profile `console-full`) brings a person's AI Console up on one page — a
+layer (the Graph Editor's console) or a Smart Form (its main menu's console) — and closes it. It is
+for an agent or a backend outside that console ("open the console for N on this layer and ask them
+to confirm"); a run inside the person's own console does not need it.
+
+1. **Resolve the person and the page.** N's `id` from `users_search`; the page is the layer or
+   Smart Form actor id. Without `userId` the person is you; with an API key `userId` is required
+   (an API user has no console).
+2. **Open.** `ai_console_command {parentActorId: <page>, command: "open", userId: <N>}` →
+   `{commandId, dialogId, openTabs, pending}`. `dialogId` is the person's own dialog under the
+   page, the one their console shows. Calling `open` again while that dialog is open returns the
+   same `dialogId` and never makes a second console: repeat it freely, e.g. before every message.
+3. **Write into it.** `reaction_create {rootActorId: <dialogId>, type: "comment", description:
+   "<text>"}`; a Smart Form in the console is `appId` (+ `appSettings`) on the reaction. You are
+   given view on the dialog for this, nothing more; the dialog stays the person's. A message
+   speaks to them: confirm a text that speaks for the user first.
+4. **Read the answers.** `reactions_list {rootActorId: <dialogId>, view: "flat", orderValue:
+   "ASC", includeAiDialogs: true}` (a dialog's thread is hidden without it).
+5. **Close** when done: `ai_console_command {parentActorId, command: "close", userId}`.
+
+**Pending.** For a layer `openTabs` counts the person's tabs that show it now. `0` means the
+open is `pending`: their console opens when they open the layer, as long as the dialog lasts
+(a later `close` takes it back). Tell the user so ("N will see it when they open the layer"),
+not "done". A Smart Form reports no tabs (`openTabs` absent): only tabs open at that moment get
+the command. Only the person's tabs that show the page react; their other pages do not.
+
+**Refusals** (the error says which; do not retry them): you lack the page; `userId` is not a
+person active in the workspace who can open the page themselves; the page is neither a layer nor
+a Smart Form (`invalidParams`); the workspace has the AI Console off (`notAvailable`).

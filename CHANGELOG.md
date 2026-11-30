@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
+  CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
+  `userId` the person (by default the caller; required with an API key, refused before the call), `command` `open` or
+  `close`. `open` answers the person's own dialog under the page as `dialogId`, the same id on repeated calls while
+  it is open; messages and forms go into the console with `reaction_create {rootActorId: dialogId}` (the caller is
+  given view on the dialog). A layer answers `openTabs`, and with none the open is `pending` until the person opens
+  it. An idempotent, non-destructive write in `console-full` (`people` group), not in the plain `console` catalog: an
+  AI Console run opening its own console is not the use, an external agent or backend opening a person's is. The
+  chat skill teaches open → `dialogId` → `reaction_create`, repeats, pending and close. Pinned as its own projection
+  (`contracts/console-command-openrpc.json`, sim-api `5be878da` on `feature/CE-16273-ai-console-api`) by
+  `cmd/gen-graph-contract -profile console-command`; re-pin to the sim-api develop squash before release.
+
 - `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
   the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last
   comment, sign or rating. The actors skill says so and points to `reactionsStats` for views. Only field

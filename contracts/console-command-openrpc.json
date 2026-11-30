@@ -1,0 +1,96 @@
+{
+  "methods": [
+    {
+      "name": "ai/console/command",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "parentActorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "The page whose console the command drives: a layer (the Graph Editor's console) or a Smart Form (its main menu's console). The dialog is a child of this actor",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "command",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "open — open the console on the person's dialog under the page (returns dialogId); close — close the console on the page",
+            "enum": [
+              "open",
+              "close"
+            ],
+            "x-validation-rules": [
+              "required",
+              "oneof=open close"
+            ]
+          }
+        },
+        {
+          "name": "userId",
+          "schema": {
+            "type": "integer",
+            "description": "The person whose console it is; default the caller. Must be a person (not an API key) active in the workspace who can open the page",
+            "minimum": 1,
+            "x-validation-rules": [
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The command sent"
+            },
+            "commandId": {
+              "type": "string",
+              "description": "Identifier of the relayed command, as the aiConsoleCommand frame carries it"
+            },
+            "dialogId": {
+              "type": "string",
+              "description": "open: the dialog Event the console shows — the same id on every call while the dialog is open; create reactions (reaction/create with rootActorId = dialogId) to put messages and forms into the console"
+            },
+            "openTabs": {
+              "type": "integer",
+              "description": "A layer: the person's browser tabs that have it open now. Absent for a Smart Form, whose pages report no presence"
+            },
+            "pending": {
+              "type": "boolean",
+              "description": "No tab of the person shows the layer: the open waits and is applied when they open it, while the dialog lasts"
+            },
+            "userId": {
+              "type": "integer",
+              "description": "The person whose console it is"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    }
+  ]
+}
