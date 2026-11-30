@@ -42,5 +42,13 @@
    "actor/memory/save"
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
+ },
+ "treeBound": {
+  "source": "sim-api feature/reaction-tree-anchor-chain c37a57a3 (legacy 100-reaction tree bound), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "8bb7d19b3ab11f0f58b6f60e7035c0468f1507e9d76e68f8d1b4400d506215ad",
+  "methods": [
+   "reaction/list"
+  ],
+  "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
  }
 }

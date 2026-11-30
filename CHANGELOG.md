@@ -18,6 +18,14 @@
   (`contracts/console-command-openrpc.json`, sim-api develop `e333d9c5`) by
   `cmd/gen-graph-contract -profile console-command`.
 
+- `reactions_list` with `view: "tree"` is bounded on big actors, as the legacy API was (sim-api
+  `feature/reaction-tree-anchor-chain`): on an actor with more than 100 reactions, a tree read without
+  `childrenLimit` answers `view: "thread"`. Each top-level reaction comes with its 3 newest direct replies, and
+  every row carries `childrenCount`. Up to 100 reactions keep the full tree. The tool description and the
+  reactions skill say how to read the rest (`view: "tree"`, `parentId`, cursor paging).
+  `contracts/parity-openrpc.json` re-projects `reaction/list` only: two param descriptions change, and
+  `parity-source.json` records it under `treeBound`.
+
 - `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
   the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last
   comment, sign or rating. The actors skill says so and points to `reactionsStats` for views. Only field

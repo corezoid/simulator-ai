@@ -38,4 +38,9 @@ one takes its line out. A reply can still be visible while the reaction it answe
 predates that rule, or its parent was hidden later): `reactions_list` with `with: ["parentActor"]`
 then leaves `parentActor` out for a user without execute, and `parentId` alone names the parent —
 do not guess or look up its text another way.
+`reactions_list` with `view: "tree"` returns every reply only on an actor with up to 100 reactions.
+Above that the answer's `view` is `"thread"`: each top-level reaction comes with its 3 newest direct
+replies and every row carries `childrenCount`. When `childrenCount` is larger than the replies you
+got, read the rest with `{view: "tree", parentId: <that reaction>, pagination: "cursor"}`, following
+`pageInfo.olderCursor`. Do not conclude a reaction has no more replies from the preview alone.
 Pinned reactions are unsupported.
