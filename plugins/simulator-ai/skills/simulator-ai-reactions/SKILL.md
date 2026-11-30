@@ -41,6 +41,8 @@ do not guess or look up its text another way.
 `reactions_list` with `view: "tree"` returns every reply only on an actor with up to 100 reactions.
 Above that the answer's `view` is `"thread"`: each top-level reaction comes with its 3 newest direct
 replies and every row carries `childrenCount`. When `childrenCount` is larger than the replies you
-got, read the rest with `{view: "tree", parentId: <that reaction>, pagination: "cursor"}`, following
-`pageInfo.olderCursor`. Do not conclude a reaction has no more replies from the preview alone.
+got, read the rest with `{view: "tree", parentId: <that reaction>, pagination: "cursor"}`: that page
+is its newest direct replies; for older ones repeat with `cursor: pageInfo.olderCursor, direction: "older"`
+while `pageInfo.hasOlder` is true. On a big actor such a page is bounded the same way, so count only the
+rows whose `parentId` is that reaction. Do not conclude a reaction has no more replies from the preview alone.
 Pinned reactions are unsupported.
