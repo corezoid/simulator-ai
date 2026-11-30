@@ -12,7 +12,10 @@ simulator-ai changes, each marked `simulator-ai` in the code:
 - `read.go`: the reader keeps its limits; xref stream `Size`, `W` widths, object numbers and the
   PNG predictor's `Columns`, which size allocations, are bounded.
 - `page.go`: a page read stopped by a limit reports `ErrLimit` itself, not its text.
-- `glyphs.go`: `Page.Glyphs`, each character code with its position, advance and size, for a layout
+- `lex.go`: spaces or tabs between the `stream` keyword and its end of line are accepted (some
+  writers put them there; the stream then read as malformed and its page gave no text).
+- `glyphs.go`: `Page.Glyphs`, each character code with its position, advance, size and baseline angle, for a layout
   that keeps rows and columns: codes split by the font (two bytes for Type0), widths from `Widths`,
   a Type0 font's `W`/`DW` or a Type3 `FontMatrix`, the full text state (Tc, Tw, Tz, Ts, TL, Td/TD/Tm/T*,
-  cm with q/Q), each font decoded and measured once per page, at most 2^18 glyphs a page.
+  cm with q/Q nested at most 64 deep), each font decoded and measured once per page (W ranges sorted and
+  searched), at most 2^18 glyphs a page.

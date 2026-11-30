@@ -193,7 +193,8 @@ It returns text, an MCP image block, or type/size information for unsupported co
   `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their
   CRLF/CR line ends made LF. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
 - PDF: text from at most 200 pages, up to 16 MiB, laid out from each glyph's position (one printed
-  line per line, cells at their columns, like `pdftotext -layout`). Textless scans may return up
+  line per line, cells at their columns, like `pdftotext -layout`; rotated text along its own
+  baseline; at most 262,144 characters a page). Textless scans may return up
   to four embedded JPEG page images. Parsing limits include a 10-second deadline,
   bounded cross-reference/predictor structures, 10 MiB text input and a 32 MiB aggregate
   decoded-stream budget. A PDF block is not sent to the host.

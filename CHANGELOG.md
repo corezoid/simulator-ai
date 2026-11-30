@@ -9,7 +9,8 @@
   order, which ran columns together or put a statement on one line. The text goes as its own text block with its
   line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
   line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
-  16 MiB of extracted text or an Office decoding budget). Text files keep their line breaks (CRLF/CR become LF).
+  262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
+  way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
 
 - `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
   CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),

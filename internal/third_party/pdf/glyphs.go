@@ -7,12 +7,17 @@ package pdf
 // width (simple Widths, Type0 W/DW, Type3 FontMatrix), applies Tc, Tw, Tz, Ts, TL, the text and
 // line matrices and cm with q/Q, and decodes and measures each font once per page.
 
-import "math"
+import (
+	"math"
+	"sort"
+)
 
-// maxPageGlyphs bounds the glyphs kept of one page; maxWidthEntries a font's width table.
+// MaxPageGlyphs bounds the glyphs kept of one page; maxWidthEntries a font's width table;
+// maxSavedStates the depth of q (a q past it is not saved, and its Q restores nothing).
 const (
-	maxPageGlyphs   = 1 << 18
+	MaxPageGlyphs   = 1 << 18
 	maxWidthEntries = 1 << 16
+	maxSavedStates  = 64
 	unknownWidth    = 0.5 // of the font size: the advance of a code whose width the font does not give
 )
 
@@ -40,11 +45,9 @@ func (f *glyphFont) width(code int) float64 {
 	switch {
 	case f.cid != nil || f.ranges != nil:
 		if w, ok = f.cid[code]; !ok {
-			for _, r := range f.ranges {
-				if r.lo <= code && code <= r.hi {
-					w, ok = r.w, true
-					break
-				}
+			// ranges are sorted by lo: the last one starting at or before code
+			if i := sort.Search(len(f.ranges), func(i int) bool { return f.ranges[i].lo > code }) - 1; i >= 0 && code <= f.ranges[i].hi {
+				w, ok = f.ranges[i].w, true
 			}
 		}
 	case code >= f.first && code-f.first < len(f.widths):
@@ -98,6 +101,7 @@ func newGlyphFont(v Value) *glyphFont {
 			f.ranges = append(f.ranges, widthRange{c, int(w.Index(i + 1).Int64()), w.Index(i + 2).Float64()})
 			i += 3
 		}
+		sort.SliceStable(f.ranges, func(i, j int) bool { return f.ranges[i].lo < f.ranges[j].lo })
 	default:
 		if v.Key("Subtype").Name() == "Type3" {
 			if m := v.Key("FontMatrix"); m.Len() > 0 && m.Index(0).Float64() > 0 {
@@ -114,16 +118,24 @@ func newGlyphFont(v Value) *glyphFont {
 	return f
 }
 
+// A Glyph is a Text with the direction of its baseline on the page, in degrees counterclockwise
+// (0: upright, 90: rotated to read bottom to top).
+type Glyph struct {
+	Text
+	Angle float64
+}
+
 type textState struct {
 	Tc, Tw, Th, Tl, Tfs, Trise float64
 	Tm, Tlm, CTM               matrix
 	font                       *glyphFont
 }
 
-// Glyphs is the text drawn on the page, one Text per character code: X and Y where it starts (in
-// points, Y up), W its advance and FontSize its height on the page, S its text. Text of form
-// XObjects is not read. A malformed page is an error; a spent limit is ErrLimit.
-func (p Page) Glyphs() (out []Text, err error) {
+// Glyphs is the text drawn on the page, one Glyph per character code: X and Y where it starts (in
+// points, Y up), W its advance and FontSize its height on the page, S its text, Angle its
+// baseline's direction; at most MaxPageGlyphs. Text of form XObjects is not read. A malformed page
+// is an error; a spent limit is ErrLimit.
+func (p Page) Glyphs() (out []Glyph, err error) {
 	defer recoverTo(&err, func() { out = nil })
 	if p.V.IsNull() || p.V.Key("Contents").Kind() == Null {
 		return nil, nil
@@ -133,12 +145,13 @@ func (p Page) Glyphs() (out []Text, err error) {
 	none := &glyphFont{enc: &nopEncoder{}, scale: 0.001, decoded: map[string]string{}}
 	s := textState{Th: 1, Tm: ident, Tlm: ident, CTM: ident, font: none}
 	var saved []textState
+	unsaved := 0 // q past maxSavedStates
 	show := func(raw string) {
 		f, n := s.font, 1
 		if f.twoByte {
 			n = 2
 		}
-		for i := 0; i < len(raw) && len(out) < maxPageGlyphs; i += n {
+		for i := 0; i < len(raw) && len(out) < MaxPageGlyphs; i += n {
 			code := raw[i:min(i+n, len(raw))]
 			c := 0
 			for j := 0; j < len(code); j++ {
@@ -147,10 +160,10 @@ func (p Page) Glyphs() (out []Text, err error) {
 			w0 := f.width(c)
 			m := s.Tm.mul(s.CTM)
 			trm := matrix{{s.Tfs * s.Th, 0, 0}, {0, s.Tfs, 0}, {0, s.Trise, 1}}.mul(m)
-			out = append(out, Text{
+			out = append(out, Glyph{Text{
 				Font: f.name, FontSize: math.Hypot(trm[1][0], trm[1][1]), X: trm[2][0], Y: trm[2][1],
 				W: w0 * s.Tfs * s.Th * math.Hypot(m[0][0], m[0][1]), S: f.decode(code),
-			})
+			}, math.Atan2(trm[0][1], trm[0][0]) * 180 / math.Pi})
 			tx := w0*s.Tfs + s.Tc
 			if n == 1 && code == " " {
 				tx += s.Tw
@@ -175,9 +188,15 @@ func (p Page) Glyphs() (out []Text, err error) {
 		}
 		switch op {
 		case "q":
-			saved = append(saved, s)
+			if len(saved) < maxSavedStates {
+				saved = append(saved, s)
+			} else {
+				unsaved++
+			}
 		case "Q":
-			if n := len(saved); n > 0 {
+			if n := len(saved); unsaved > 0 {
+				unsaved--
+			} else if n > 0 {
 				s, saved = saved[n-1], saved[:n-1]
 			}
 		case "cm":

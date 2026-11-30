@@ -51,7 +51,7 @@ func buildPDF(font []string, pages []string) []byte {
 	return b.Bytes()
 }
 
-// A simple font with widths (Helvetica's: digits 556, space 278, letters about 500-600).
+// A simple font with widths (Helvetica's: digits 556, space 278, i/l/j 222, t/f 278).
 func simpleFont() []string {
 	widths := make([]string, 0, 95)
 	for c := 32; c <= 126; c++ {
@@ -59,8 +59,10 @@ func simpleFont() []string {
 		switch {
 		case c == ' ':
 			w = 278
-		case c == '.' || c == ',':
+		case c == '.' || c == ',' || c == 't' || c == 'f':
 			w = 278
+		case c == 'i' || c == 'l' || c == 'j':
+			w = 222
 		case c >= 'A' && c <= 'Z':
 			w = 667
 		}
@@ -163,8 +165,10 @@ func simpleWidth(s string) float64 {
 	w := 0.0
 	for _, r := range s {
 		switch {
-		case r == ' ' || r == '.' || r == ',':
+		case r == ' ' || r == '.' || r == ',' || r == 't' || r == 'f':
 			w += 278
+		case r == 'i' || r == 'l' || r == 'j':
+			w += 222
 		case r >= 'A' && r <= 'Z':
 			w += 667
 		default:
@@ -310,7 +314,7 @@ func TestAttachmentReadsALongStatementInParts(t *testing.T) {
 }
 
 // A hostile font and page stay bounded: W ranges over every code and a width array past the
-// table's bound are not expanded, and a page of 400,000 glyphs (deflated) keeps 2^18 of them.
+// table's bound are not expanded, and a page of 400,000 glyphs (deflated) keeps 2^18 of them, cut.
 func TestPDFGlyphsAreBounded(t *testing.T) {
 	var widths strings.Builder
 	for i := 0; i < 70000; i++ {
@@ -325,10 +329,95 @@ func TestPDFGlyphsAreBounded(t *testing.T) {
 	_ = w.Close()
 	page := fmt.Sprintf("<< /Length %d /Filter /FlateDecode >>\nstream\n%s\nendstream", z.Len(), z.String())
 	doc := buildPDF(font, []string{page})
-	var text string
+	var text, unread string
 	var cut bool
-	bounded(t, 5*time.Second, 512<<20, func() { text, cut, _ = pdfText(doc) })
-	if cut || !strings.HasPrefix(strings.TrimSpace(text), "ABCDEABCDE") || strings.Count(text, "A") != 1<<18/5+1 {
+	bounded(t, 5*time.Second, 512<<20, func() { text, cut, unread = pdfText(doc) })
+	if !cut || !strings.Contains(unread, "the rest of it is not read") || !strings.HasPrefix(strings.TrimSpace(text), "ABCDEABCDE") || strings.Count(text, "A") != 1<<18/5+1 {
 		t.Fatalf("%d bytes, cut %v", len(text), cut)
+	}
+}
+
+// pageOf lays out one page drawn in the simple font.
+func pageOf(t *testing.T, content string) string {
+	t.Helper()
+	text, cut, unread := pdfText(buildPDF(simpleFont(), []string{content}))
+	if cut || unread != "" {
+		t.Fatal(cut, unread)
+	}
+	return text
+}
+
+// Narrow letters repeated (ll, tt, ff, 11, 00) are text, not overprint; a glyph drawn again over
+// itself is written once; a condensed font (Tz 50) keeps its digits.
+func TestPDFLayoutKeepsRepeatedGlyphs(t *testing.T) {
+	if got := pageOf(t, "BT /F1 9 Tf 40 700 Td (Bill Dollar Coffee Settlement 1...2) Tj ET"); got != "Bill Dollar Coffee Settlement 1...2" {
+		t.Fatalf("%q", got)
+	}
+	if got := pageOf(t, "BT /F1 9 Tf 50 Tz 40 700 Td (1000 2011) Tj ET"); got != "1000 2011" {
+		t.Fatalf("Tz 50: %q", got)
+	}
+	bold := "BT /F1 9 Tf 40 700 Td (Total) Tj ET BT /F1 9 Tf 40.3 700 Td (Total) Tj ET"
+	if got := pageOf(t, bold); got != "Total" {
+		t.Fatalf("overprinted: %q", got)
+	}
+}
+
+// Rotated text reads along its baseline; a big glyph does not pull the rows under it together;
+// a line past column 400 keeps single spaces between its words.
+func TestPDFLayoutDirectionsAndSizes(t *testing.T) {
+	rotated := "BT /F1 9 Tf 0 1 -1 0 300 100 Tm (Rotated statement 2025) Tj 0 1 -1 0 312 100 Tm (second line) Tj ET"
+	if got := pageOf(t, rotated); got != "Rotated statement 2025\nsecond line" {
+		t.Fatalf("rotated: %q", got)
+	}
+	mixed := "BT /F1 9 Tf 40 700 Td (Upright row) Tj ET BT /F1 9 Tf 0 1 -1 0 560 100 Tm (Stamp) Tj ET"
+	if got := pageOf(t, mixed); got != "Upright row\n\nStamp" {
+		t.Fatalf("mixed: %q", got)
+	}
+	rows := "BT /F1 60 Tf 300 712 Td (W) Tj ET BT /F1 9 Tf 40 700 Td (01.01.2025 Row 01) Tj ET BT /F1 9 Tf 40 686 Td (02.01.2025 Row 02) Tj ET"
+	if got := pageOf(t, rows); !strings.Contains(got, "01.01.2025 Row 01") || !strings.Contains(got, "\n02.01.2025 Row 02") {
+		t.Fatalf("rows under a big glyph: %q", got)
+	}
+	long := strings.TrimSpace(strings.Repeat("word ", 120))
+	if got := pageOf(t, "BT /F1 9 Tf 0.5 Tz 40 700 Td ("+long+") Tj ET"); got != long {
+		t.Fatalf("a long line: %.200q", got)
+	}
+}
+
+// A page of a million q (deflated: a few KB) keeps a bounded state stack; a page whose lines sit
+// far right is laid out within maxDocText, the rest marked cut.
+func TestPDFLayoutIsBoundedOnHostilePages(t *testing.T) {
+	deflate := func(content string) string {
+		var z bytes.Buffer
+		w := zlib.NewWriter(&z)
+		_, _ = w.Write([]byte(content))
+		_ = w.Close()
+		return fmt.Sprintf("<< /Length %d /Filter /FlateDecode >>\nstream\n%s\nendstream", z.Len(), z.String())
+	}
+	qs := deflate(strings.Repeat("q ", 1<<20) + "BT /F1 9 Tf 40 700 Td (deep) Tj ET")
+	var text string
+	bounded(t, 5*time.Second, 256<<20, func() { text, _, _ = pdfText(buildPDF(simpleFont(), []string{qs})) })
+	if text != "deep" {
+		t.Fatalf("%q", text)
+	}
+	var far strings.Builder
+	far.WriteString("BT /F1 9 Tf ")
+	for i := 0; i < 1<<17; i++ {
+		fmt.Fprintf(&far, "1 0 0 1 %d %d Tm (x) Tj 1 0 0 1 2000 %d Tm (y) Tj ", 40+i%300*3, 800-i, 800-i)
+	}
+	far.WriteString("ET")
+	var cut bool
+	bounded(t, 8*time.Second, 1<<30, func() { text, cut, _ = pdfText(buildPDF(simpleFont(), []string{deflate(far.String())})) })
+	if !cut || len(text) > maxDocText+maxColumn+64 {
+		t.Fatalf("%d bytes, cut %v", len(text), cut)
+	}
+}
+
+// A writer that puts a space between the stream keyword and its end of line (Libra's statements)
+// still has its text read.
+func TestPDFStreamKeywordWithTrailingSpace(t *testing.T) {
+	content := "BT /F1 9 Tf 40 700 Td (Sold final 12.50) Tj ET"
+	page := fmt.Sprintf("<< /Length %d >>\nstream \n%s\nendstream", len(content), content)
+	if text, _, _ := pdfText(buildPDF(simpleFont(), []string{page})); text != "Sold final 12.50" {
+		t.Fatalf("%q", text)
 	}
 }

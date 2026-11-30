@@ -22,6 +22,8 @@ const (
 	maxPDFPages     = 200
 )
 
+var pagesRead = fmt.Sprintf("only the first %d pages are read", maxPDFPages)
+
 // pdfTimeout bounds the parse; a variable so a test can shorten it.
 var pdfTimeout = 10 * time.Second
 
@@ -38,27 +40,34 @@ func pdfText(body []byte) (text string, cut bool, unread string) {
 		return "", false, limitReason(err)
 	}
 	if pages > maxPDFPages {
-		pages, cut, unread = maxPDFPages, true, fmt.Sprintf("only the first %d pages are read", maxPDFPages)
+		pages, cut, unread = maxPDFPages, true, pagesRead
 	}
 	var b strings.Builder
 	for i := 1; i <= pages; i++ {
-		t, err := pageText(r, i)
+		t, full, err := pageText(r, i, maxDocText-b.Len())
 		if errors.Is(err, pdf.ErrLimit) {
 			cut, unread = true, limitReason(err)
 			break
 		}
-		if strings.TrimSpace(t) == "" {
+		if strings.TrimSpace(t) != "" {
+			if b.Len() > 0 {
+				b.WriteString("\n\n")
+			}
+			b.WriteString(strings.TrimRight(strings.TrimLeft(t, "\n"), " \n")) // the first line keeps its indent
+		}
+		switch {
+		case b.Len() > maxDocText:
+			cut, unread = true, fmt.Sprintf("its text is read up to %d MiB", maxDocText>>20)
+		case !full:
+			cut, unread = true, fmt.Sprintf("page %d has more than %d characters: the rest of it is not read", i, pdf.MaxPageGlyphs)
+			continue
+		default:
 			continue
 		}
-		t = strings.TrimRight(strings.TrimLeft(t, "\n"), " \n") // the first line keeps its indent
-		if b.Len() > 0 {
-			b.WriteString("\n\n")
-		}
-		b.WriteString(t)
-		if b.Len() > maxDocText {
-			cut, unread = true, fmt.Sprintf("its text is read up to %d MiB", maxDocText>>20)
-			break
-		}
+		break
+	}
+	if b.Len() == 0 && unread == pagesRead {
+		return "", false, "" // a scan longer than the pages read: no text either way
 	}
 	return strings.ToValidUTF8(b.String(), ""), cut, unread
 }
@@ -77,30 +86,32 @@ func openPDF(body []byte, limits *pdf.Limits) (r *pdf.Reader, pages int, err err
 	return r, r.NumPage(), nil
 }
 
-// pageText is one page's text laid out by its glyphs' positions, else (no glyphs placed) the
-// text in the order it is drawn; a page that cannot be read gives none, and a spent limit stops.
-func pageText(r *pdf.Reader, i int) (text string, err error) {
+// pageText is one page's text, at most limit bytes, laid out by its glyphs' positions, else (no
+// glyphs placed) the text in the order it is drawn; full is false when the page had more glyphs
+// than are read. A page that cannot be read gives none, and a spent limit stops.
+func pageText(r *pdf.Reader, i, limit int) (text string, full bool, err error) {
 	defer func() {
 		if x := recover(); x != nil {
-			text, err = "", panicError(x)
+			text, full, err = "", true, panicError(x)
 		}
 	}()
 	p := r.Page(i)
 	if p.V.IsNull() {
-		return "", nil
+		return "", true, nil
 	}
 	glyphs, err := p.Glyphs()
 	if errors.Is(err, pdf.ErrLimit) {
-		return "", err
+		return "", true, err
 	}
-	if text = layoutPage(glyphs); text != "" || err == nil && len(glyphs) > 0 {
-		return text, nil
+	full = len(glyphs) < pdf.MaxPageGlyphs
+	if text, _ = layoutPage(glyphs, limit); text != "" || err == nil && len(glyphs) > 0 {
+		return text, full, nil
 	}
 	text, err = p.GetPlainText(nil)
 	if err != nil && !errors.Is(err, pdf.ErrLimit) {
-		return "", nil // a malformed page: the next one may still read
+		return "", true, nil // a malformed page: the next one may still read
 	}
-	return text, err
+	return text, true, err
 }
 
 func panicError(x any) error {
