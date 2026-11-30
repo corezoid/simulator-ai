@@ -19,7 +19,7 @@
   `cmd/gen-graph-contract -profile console-command`.
 
 - `reactions_list` with `view: "tree"` is bounded on big actors, as the legacy API was (sim-api
-  `feature/reaction-tree-anchor-chain`): on an actor with more than 100 reactions, a tree read without
+  develop c002b5b3): on an actor with more than 100 reactions, a tree read without
   `childrenLimit` answers `view: "thread"`. Each top-level reaction comes with its 3 newest direct replies, and
   every row carries `childrenCount`. Up to 100 reactions keep the full tree. The tool description and the
   reactions skill say how to read the rest (`view: "tree"`, `parentId`, cursor paging).
