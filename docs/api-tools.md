@@ -127,6 +127,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | --- | --- |
 | `layer_edge_settings_save` (an edge's line style, width, colour, label on one layer) | `graph/layer/edge_settings/save` |
 | `actor_picture_upload` [uploadActorPicture] (PNG, JPEG, GIF or WebP; no SVG) | HTTP `POST /api/2.0/rest/upload` (attached to nothing) + `actor/update` `picture` = its fileName, as the web app writes |
+| `actor_picture_set_from_url` (a logo or avatar found on the web) | `actor/picture/set_from_url` {actorId, url}: sim-api downloads it behind its SSRF guard, sniffs png/jpeg/gif/webp, stores it as an upload of the workspace and sets `picture`, as the web app writes |
 | `graph_export_create` [exportGraph] · `graph_import_create` [importGraph] (no Corezoid `scripts`) | `task/export/create` · `task/import/create` |
 
 ## Jobs and utilities

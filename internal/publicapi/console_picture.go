@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -59,4 +60,37 @@ func (c *Client) UploadActorPicture(ctx context.Context, in ActorPictureInput) (
 		return ActorPicture{}, fmt.Errorf("%w (the image was uploaded as %s, file %d, and is not set)", err, f.FileName, f.ID)
 	}
 	return ActorPicture{ActorID: in.ActorID, Picture: f.FileName, FileID: f.ID}, nil
+}
+
+// ActorPictureURLInput names an image on the web to show as an actor's picture.
+type ActorPictureURLInput struct {
+	ActorID string `json:"actorId"`
+	URL     string `json:"url"`
+}
+
+type pictureFromURL struct {
+	AccID   string `json:"accId"`
+	ActorID string `json:"actorId"`
+	URL     string `json:"url"`
+}
+
+// maxPictureURL is actor/picture/set_from_url's bound on url (sim-api validates max=2048).
+const maxPictureURL = 2048
+
+// SetActorPictureFromURL hands the address to actor/picture/set_from_url: sim-api downloads the
+// image through its SSRF guard, checks its content is a png, jpeg, gif or webp image (up to 5 MiB),
+// stores it as an upload of the workspace and sets it as the actor's picture, all on the server.
+func (c *Client) SetActorPictureFromURL(ctx context.Context, in ActorPictureURLInput) (ActorPicture, error) {
+	if e := consoleOnly(c); e != nil {
+		return ActorPicture{}, e
+	}
+	if !validID(in.ActorID) {
+		return ActorPicture{}, errors.New("actorId required")
+	}
+	raw := strings.TrimSpace(in.URL)
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || len(raw) > maxPictureURL {
+		return ActorPicture{}, errors.New("url must be an absolute http or https address of the image (at most 2048 characters)")
+	}
+	return call[pictureFromURL, ActorPicture](ctx, c, "actor/picture/set_from_url", pictureFromURL{AccID: c.workspace(), ActorID: in.ActorID, URL: raw})
 }

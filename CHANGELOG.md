@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
+  avatar on the web (the long-task agent has only `web_extract` text, no bytes) sets an actor's picture from the
+  image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
+  only, ≤ 3 redirects, 10 s, 5 MiB), takes only a png/jpeg/gif/webp by content (no SVG), stores it as an upload of
+  the workspace and sets `picture` as `actor/update` does. Pinned in `contracts/parity-openrpc.json` (record
+  `pictureFromURL`, sim-api `feature/CE-16314-actor-picture-url` `c0bed28c`; re-pin from develop before release);
+  the attachments skill teaches it.
 - AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
   — today the kind `migration`, a company's sites, files and text into its digital twin on a DTO layer from the Adam
   & Eve template — to a separate long-running agent. `long_task_kinds` (static, from the plugin) describes the kinds;

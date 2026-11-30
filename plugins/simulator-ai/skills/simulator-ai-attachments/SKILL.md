@@ -72,6 +72,11 @@ takes files off an actor; the files stay in the workspace. Confirm before detach
 
 The picture (avatar) an actor shows is not an attachment: `actor_picture_upload {actorId,
 fileName, content}` (`console-full`; a .png, .jpg, .jpeg, .gif or .webp image in base64, up
-to 700 KiB; no SVG, which the web app refuses as a picture) uploads it and sets it as the actor's `picture`. It replaces the
+to 700 KiB; no SVG, which the web app refuses as a picture) uploads it and sets it as the actor's `picture`.
+For an image you found on the web — a company's logo, a person's avatar on a site — you have its
+address, not its bytes: `actor_picture_set_from_url {actorId, url}` (`console-full`) has the server
+download it (a public http(s) address; png, jpeg, gif or webp by content, up to 5 MiB) and set it.
+A refused address, a page that is not an image or SVG comes back as an error: look for the image's
+own address (an `<img>` source, `og:image`, the site's logo file), not the page's. Either tool replaces the
 current picture: confirm when the actor already has one (`actor_get {actorId, fields:
 ["picture"]}`).

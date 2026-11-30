@@ -61,6 +61,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `actor_field_triggers_list` | `console-full` |  |
 | `actor_field_triggers_set` |  | `console-full` |
 | `actor_get` | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full`, `delegated-read` |  |
+| `actor_picture_set_from_url` |  | `console-full` |
 | `actor_picture_upload` |  | `console-full` |
 | `actor_status_update` |  | `console-full` |
 | `actor_system_get` | `read`, `graph-read`, `console-full` |  |

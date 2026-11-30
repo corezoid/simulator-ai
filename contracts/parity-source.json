@@ -34,7 +34,7 @@
   ],
   "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 165,
+ "methods": 166,
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
   "documentSha256": "5834af889384bf9a534d2cbfe90065c858a659455dde1d6ded052d89c709b0e4",
@@ -42,5 +42,13 @@
    "actor/memory/save"
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
+ },
+ "pictureFromURL": {
+  "source": "sim-api feature/CE-16314-actor-picture-url c0bed28c (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "ddae1e600eb021faaa43b8d386eb504e89a868191e6fac7758abc7feefdf834f",
+  "methods": [
+   "actor/picture/set_from_url"
+  ],
+  "note": "actor_picture_set_from_url; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  }
 }
