@@ -48,7 +48,7 @@ to confirm"); a run inside the person's own console does not need it.
 
 1. **Resolve the person and the page.** N's `id` from `users_search`; the page is the layer or
    Smart Form actor id. Without `userId` the person is you; with an API key `userId` is required
-   (an API user has no console).
+   (an API key has no console of its own).
 2. **Open.** `ai_console_command {parentActorId: <page>, command: "open", userId: <N>}` →
    `{commandId, dialogId, openTabs, pending}`. `dialogId` is the person's own dialog under the
    page, the one their console shows. Calling `open` again while that dialog is open returns the
@@ -67,6 +67,13 @@ open is `pending`: their console opens when they open the layer, as long as the 
 not "done". A Smart Form reports no tabs (`openTabs` absent): only tabs open at that moment get
 the command. Only the person's tabs that show the page react; their other pages do not.
 
-**Refusals** (the error says which; do not retry them): you lack the page; `userId` is not a
-person active in the workspace who can open the page themselves; the page is neither a layer nor
-a Smart Form (`invalidParams`); the workspace has the AI Console off (`notAvailable`).
+**Whose console.** Someone else's console (`userId` not you) is driven only with an API key (an
+external agent, a Corezoid process, a Smart Form's backend) or by the workspace owner: an open
+shares the person's own conversation with the AI with you. Signed in as a regular member you open
+only your own console; for another person you get `accessDenied` — say so, and do not retry.
+
+**Refusals** (do not retry them): you lack the page, or drive another person's console without
+the right above (`accessDenied`); `userId` is unknown, not a person, not an active member or cannot
+open the page — one `accessDenied` for all of these, which tells nothing more about the id; an API
+key without `userId` (`invalidParams`); the page is neither a layer nor a Smart Form
+(`invalidParams`); the workspace has the AI Console off (`notAvailable`).

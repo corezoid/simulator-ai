@@ -22,7 +22,7 @@ func TestConsoleCommandSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "5be878da11877a3579589b307c67a9adbd0828dd" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(ConsoleCommandSource)) || source.Methods != 1 {
+	if source.Revision != "e333d9c5990d0ab5acf994f5160d6b47e83562d5" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(ConsoleCommandSource)) || source.Methods != 1 {
 		t.Fatal("console command contract source pin drift")
 	}
 }

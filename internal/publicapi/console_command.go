@@ -39,15 +39,16 @@ type ConsoleCommandResult struct {
 }
 
 // errConsoleCommandAPIKey: with an API key the caller is the API user, never a person with a console.
-var errConsoleCommandAPIKey = errors.New("this process runs with an API key, which has no AI Console of its own: " +
-	"name the person with userId (users_search gives it)")
+var errConsoleCommandAPIKey = errors.New("userId is required: an API key has no AI Console of its own " +
+	"(name the person with userId; users_search gives it)")
 
 // apiKeyCredential says the process calls as an API user (its own key, or a host-supplied ApiKey header).
 func (c *Client) apiKeyCredential() bool { return c.collapseOwner() == "apiUser" }
 
 // SendConsoleCommand opens or closes a person's AI Console on one page through public
 // ai/console/command (actors.management; the caller needs the page, the person must be able to open
-// it). Access, the page kind and the AI Console switch are the backend's: its error says which.
+// it; another person's console only with an API key, the system user or the workspace owner). Access,
+// the page kind and the AI Console switch are the backend's: its error says which.
 func (c *Client) SendConsoleCommand(ctx context.Context, in ConsoleCommandInput) (ConsoleCommandResult, error) {
 	if e := consoleOnly(c); e != nil {
 		return ConsoleCommandResult{}, e

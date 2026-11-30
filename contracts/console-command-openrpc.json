@@ -49,7 +49,7 @@
           "name": "userId",
           "schema": {
             "type": "integer",
-            "description": "The person whose console it is; default the caller. Must be a person (not an API key) active in the workspace who can open the page",
+            "description": "The person whose console it is; default the caller (an API key must name one). Another person's console is driven only by an API key or the workspace owner: an open gives the caller view on the person's dialog. The person must be an active member of the workspace who can open the page",
             "minimum": 1,
             "x-validation-rules": [
               "min=1"
