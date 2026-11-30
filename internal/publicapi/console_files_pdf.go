@@ -3,6 +3,7 @@ package publicapi
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 // every byte any stream filter layer produces counts against maxPDFInflate for the whole file, and
 // every stream read and every read of the file checks the deadline, so a filter bomb or a parse
 // that would not end stops where the limit is, wherever the PDF hides it. Text is read page by
-// page, at most maxPDFPages pages and maxReadText of text.
+// page, at most maxPDFPages pages and maxDocText of text.
 
 const (
 	maxPDFTextBytes = 10 << 20 // a larger PDF is not parsed for its text
@@ -24,31 +25,45 @@ const (
 // pdfTimeout bounds the parse; a variable so a test can shorten it.
 var pdfTimeout = 10 * time.Second
 
-// pdfText is the PDF's plain text and, when it was cut short or not read, why ("" with no reason:
-// the PDF has no text, a scan).
-func pdfText(body []byte) (text, unread string) {
+// pdfText is the PDF's text laid out page by page (layoutPage), pages apart by a blank line; cut
+// when pages or text were left unread (past maxPDFPages or maxDocText); unread says why the text
+// stopped short or was not read ("" with no text and no reason: the PDF is a scan).
+func pdfText(body []byte) (text string, cut bool, unread string) {
 	if len(body) > maxPDFTextBytes {
-		return "", "the PDF is larger than 10 MiB, so its text is not read"
+		return "", false, "the PDF is larger than 10 MiB, so its text is not read"
 	}
 	limits := &pdf.Limits{Bytes: maxPDFInflate, Deadline: time.Now().Add(pdfTimeout)}
 	r, pages, err := openPDF(body, limits)
 	if err != nil {
-		return "", limitReason(err)
+		return "", false, limitReason(err)
+	}
+	if pages > maxPDFPages {
+		pages, cut, unread = maxPDFPages, true, fmt.Sprintf("only the first %d pages are read", maxPDFPages)
 	}
 	var b strings.Builder
-	fonts := map[string]*pdf.Font{}
-	for i := 1; i <= pages && b.Len() <= maxReadText; i++ {
-		t, err := pageText(r, i, fonts)
+	for i := 1; i <= pages; i++ {
+		t, err := pageText(r, i)
 		if errors.Is(err, pdf.ErrLimit) {
-			unread = limitReason(err)
+			cut, unread = true, limitReason(err)
 			break
 		}
+		if strings.TrimSpace(t) == "" {
+			continue
+		}
+		t = strings.TrimRight(strings.TrimLeft(t, "\n"), " \n") // the first line keeps its indent
+		if b.Len() > 0 {
+			b.WriteString("\n\n")
+		}
 		b.WriteString(t)
+		if b.Len() > maxDocText {
+			cut, unread = true, fmt.Sprintf("its text is read up to %d MiB", maxDocText>>20)
+			break
+		}
 	}
-	return strings.TrimSpace(strings.ToValidUTF8(b.String(), "")), unread
+	return strings.ToValidUTF8(b.String(), ""), cut, unread
 }
 
-// openPDF opens the file within the limits and counts its pages (at most maxPDFPages); a malformed
+// openPDF opens the file within the limits and counts its pages; a malformed
 // file is an error, never a panic: the page tree is resolved here, under recover.
 func openPDF(body []byte, limits *pdf.Limits) (r *pdf.Reader, pages int, err error) {
 	defer func() {
@@ -59,11 +74,12 @@ func openPDF(body []byte, limits *pdf.Limits) (r *pdf.Reader, pages int, err err
 	if r, err = pdf.NewReaderLimited(deadlineReader{bytes.NewReader(body), limits}, int64(len(body)), limits); err != nil {
 		return nil, 0, err
 	}
-	return r, min(r.NumPage(), maxPDFPages), nil
+	return r, r.NumPage(), nil
 }
 
-// pageText is one page's text; a page that cannot be read gives none, and a spent limit stops.
-func pageText(r *pdf.Reader, i int, fonts map[string]*pdf.Font) (text string, err error) {
+// pageText is one page's text laid out by its glyphs' positions, else (no glyphs placed) the
+// text in the order it is drawn; a page that cannot be read gives none, and a spent limit stops.
+func pageText(r *pdf.Reader, i int) (text string, err error) {
 	defer func() {
 		if x := recover(); x != nil {
 			text, err = "", panicError(x)
@@ -73,13 +89,14 @@ func pageText(r *pdf.Reader, i int, fonts map[string]*pdf.Font) (text string, er
 	if p.V.IsNull() {
 		return "", nil
 	}
-	for _, name := range p.Fonts() {
-		if _, ok := fonts[name]; !ok {
-			f := p.Font(name)
-			fonts[name] = &f
-		}
+	glyphs, err := p.Glyphs()
+	if errors.Is(err, pdf.ErrLimit) {
+		return "", err
 	}
-	text, err = p.GetPlainText(fonts)
+	if text = layoutPage(glyphs); text != "" || err == nil && len(glyphs) > 0 {
+		return text, nil
+	}
+	text, err = p.GetPlainText(nil)
 	if err != nil && !errors.Is(err, pdf.ErrLimit) {
 		return "", nil // a malformed page: the next one may still read
 	}

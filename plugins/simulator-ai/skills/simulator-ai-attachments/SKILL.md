@@ -46,14 +46,21 @@ because the answer depends on it. Then work from what it says, naming the file y
 
 | kind | What comes back |
 | --- | --- |
-| `text` (text, JSON, XML, YAML, CSV) | `text`, at most 100 KiB (`truncated` when longer) |
+| `text` (text, JSON, XML, YAML, CSV) | the text, as a block after the answer |
 | `image` (png, jpeg, gif, webp) | the image itself as an image block, up to 5 MiB: look at it |
-| `pdf` | its text layer as `text`; a scan without one (`scanned`) gives up to 4 page images as image blocks when its pages are JPEG, else only a note that its content is not available: say so and ask for a text version |
-| `docx`, `xlsx` | `text` (a spreadsheet: `## <sheet>` then rows, cells tab-separated), at most 100 KiB |
+| `pdf` | its text laid out as printed: a table row per line, cells apart by two spaces or more; a scan without text (`scanned`) gives up to 4 page images as image blocks when its pages are JPEG, else only a note that its content is not available: say so and ask for a text version |
+| `docx`, `xlsx` | the text (a spreadsheet: `## <sheet>` then a row per line, cells tab-separated) |
 | `binary` | only type and size: describe it, do not invent its content |
 
+- **Read the whole document.** One answer holds at most 100 KiB of text. `hasMore: true` means it
+  goes on: call `attachment_read {fileName, offset: <nextOffset>}` again until `hasMore` is absent
+  (`textLength` is the whole text's size). A part ends at a line end, so a row is never split. Work
+  through a long statement part by part; never stop at the first part or guess the rest.
+  `truncated: true` means the text stops short of the file (over 32 MiB, past 200 PDF pages, or a
+  decoding budget) and no offset reads more: say what was not read.
+
   A PDF over 10 MiB, or one whose streams unpack too far or take too long, gives no text (or
-  only its first pages), and `note` says why. Read only the files the request needs: every image
+  only its first pages, `truncated`), and `note` says why. Read only the files the request needs: every image
   goes along with each later step.
   `tooLarge` means the image was over 5 MiB and was not sent: say so and ask for a
   smaller one or to open it in Simulator.

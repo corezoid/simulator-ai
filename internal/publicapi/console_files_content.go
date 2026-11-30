@@ -30,19 +30,24 @@ const (
 
 var inlineImages = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
-func readContent(name string, resp *http.Response) (AttachmentContent, error) {
+func readContent(name string, offset int, resp *http.Response) (AttachmentContent, error) {
 	out := AttachmentContent{FileName: name, ContentType: resp.Header.Get("Content-Type"), Size: resp.ContentLength}
 	media, _, _ := mime.ParseMediaType(out.ContentType)
-	if textual(out.ContentType) {
-		return readText(out, resp.Body)
-	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
 	if err != nil {
 		return AttachmentContent{}, errors.New("cannot read the file")
 	}
 	out.Size, out.SizeAtLeast = min(int64(len(body)), maxDownloadBytes), len(body) > maxDownloadBytes
 	whole := !out.SizeAtLeast
+	var text string
 	switch kind := kindOf(media, body); {
+	case textual(out.ContentType):
+		if text, out.Truncated = fileText(body); !utf8.ValidString(text) {
+			out.Kind, out.Binary = "binary", true
+			text = ""
+		} else {
+			out.Kind = "text"
+		}
 	case kind == "image":
 		out.Kind = "image"
 		out.Inline, out.TooLarge = whole && len(body) <= MaxInlineBytes, !whole || len(body) > MaxInlineBytes
@@ -53,54 +58,77 @@ func readContent(name string, resp *http.Response) (AttachmentContent, error) {
 		// Hermes hands the model an image block, never a PDF one: a PDF is its text, and a scan
 		// without text its page images.
 		out.Kind, out.ContentType = "pdf", "application/pdf"
-		text, unread := pdfText(body)
-		out.Text, out.Truncated = cutText(text)
-		if out.Text == "" {
+		text, out.Truncated, out.Note = pdfText(body)
+		if text == "" {
 			out.Pages = scanPages(body, maxPageImages)
-			out.Inline, out.Scanned, out.Note = len(out.Pages) > 0, unread == "", unread
+			out.Inline, out.Scanned = len(out.Pages) > 0, out.Note == ""
 		}
 	case (kind == "docx" || kind == "xlsx") && whole:
-		text, cut, err := officeText(kind, body)
+		t, cut, err := officeText(kind, body)
 		if err != nil {
 			out.Kind, out.Binary = "binary", true
-			return out, nil
+			break
 		}
-		out.Kind = kind
-		out.Text, out.Truncated = cutText(text)
-		out.Truncated = out.Truncated || cut
+		out.Kind, text, out.Truncated = kind, t, cut
 	default:
 		out.Kind, out.Binary = "binary", true
+	}
+	if err := out.part(text, offset); err != nil {
+		return AttachmentContent{}, err
 	}
 	return out, nil
 }
 
-func readText(out AttachmentContent, body io.Reader) (AttachmentContent, error) {
-	out.Kind = "text"
-	head, err := io.ReadAll(io.LimitReader(body, maxReadText+1))
-	if err != nil {
-		return AttachmentContent{}, errors.New("cannot read the file")
-	}
-	if out.Size < 0 {
-		rest, err := io.Copy(io.Discard, io.LimitReader(body, maxDownloadBytes+1))
-		if err != nil {
-			return AttachmentContent{}, errors.New("cannot read the file")
+// fileText is a text file's text with its line ends made \n (a lone \r is one too), and whether
+// the download stopped short of its end. Text that is not UTF-8 within its first part is binary;
+// a bad byte further on becomes U+FFFD.
+func fileText(body []byte) (string, bool) {
+	cut := len(body) > maxDownloadBytes
+	if cut {
+		body = body[:maxDownloadBytes]
+		for i := 0; i < 3 && !utf8.Valid(body); i++ {
+			body = body[:len(body)-1] // the cut may split the last character
 		}
-		n := int64(len(head)) + rest
-		out.Size, out.SizeAtLeast = min(n, maxDownloadBytes), n > maxDownloadBytes
 	}
-	if len(head) > maxReadText {
-		head, out.Truncated = head[:maxReadText], true
-		// The cut may split the last character.
-		for i := 0; i < 3 && !utf8.Valid(head); i++ {
-			head = head[:len(head)-1]
-		}
+	head := body[:min(len(body), maxReadText)]
+	for i := 0; i < 3 && len(head) < len(body) && !utf8.Valid(head); i++ {
+		head = head[:len(head)-1]
 	}
 	if !utf8.Valid(head) {
-		out.Kind, out.Binary = "binary", true
-		return out, nil
+		return string(head), cut // not UTF-8: the caller sees it invalid
 	}
-	out.Text = string(head)
-	return out, nil
+	return lineEnds.Replace(strings.ToValidUTF8(string(body), "\uFFFD")), cut
+}
+
+var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
+// part answers the text from offset (a byte; inside a character, from the next one) on, at most
+// maxReadText: up to the last line end in it unless that would leave less than half, else on a
+// character boundary, with NextOffset to read on. An offset at or past the end is an error.
+func (a *AttachmentContent) part(text string, offset int) error {
+	a.TextLength = len(text)
+	if offset == 0 && text == "" {
+		return nil
+	}
+	for offset < len(text) && !utf8.RuneStart(text[offset]) {
+		offset++
+	}
+	if offset >= len(text) {
+		return fmt.Errorf("offset %d is past the end of the text (%d bytes)", offset, len(text))
+	}
+	rest := text[offset:]
+	if len(rest) > maxReadText {
+		cut := maxReadText
+		for cut > 0 && !utf8.RuneStart(rest[cut]) {
+			cut--
+		}
+		if line := strings.LastIndexByte(rest[:cut], '\n'); line+1 >= cut/2 {
+			cut = line + 1
+		}
+		rest, a.HasMore, a.NextOffset = rest[:cut], true, offset+cut
+	}
+	a.Text, a.Offset = rest, offset
+	return nil
 }
 
 // kindOf names the file by its declared type, else by its first bytes (a store may answer
@@ -127,18 +155,6 @@ func kindOf(media string, body []byte) string {
 func imageType(body []byte) string {
 	sniffed, _, _ := mime.ParseMediaType(http.DetectContentType(body))
 	return sniffed
-}
-
-// cutText bounds extracted text to maxReadText, on a character boundary.
-func cutText(text string) (string, bool) {
-	if len(text) <= maxReadText {
-		return text, false
-	}
-	cut := text[:maxReadText]
-	for i := 0; i < 3 && !utf8.ValidString(cut); i++ {
-		cut = cut[:len(cut)-1]
-	}
-	return cut, true
 }
 
 // AttachmentNote is the line the image blocks go with, and what the model is told when nothing of

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
+  of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
+  100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
+  spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw
+  order, which ran columns together or put a statement on one line. The text goes as its own text block with its
+  line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
+  line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
+  16 MiB of extracted text or an Office decoding budget). Text files keep their line breaks (CRLF/CR become LF).
+
 - `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
   CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
   `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only
