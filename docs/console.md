@@ -556,8 +556,11 @@ methods) are left as they are. A page that sends nothing yet (inputs with an act
 nor any action passes on: `vm.<valueKey>` in a `simapi.call`, `widget.call`, `bus.publish`, `navigate.local`/`navigate.route` or `copy`, their `onError`/`notify` follow-ups not counting)
 is saved with `pending` naming what is missing, so a large page can be built section by section; `smart_form_release` reads the develop
 page configs (one `app_file/get` each, so a large form stays under the response limit) and refuses to release one still in that state.
-`smart_form_page_render` (in the plain `console` catalog) answers `{ok, pageId, nodes, bindings, vmKeys, locales, bytes, warnings?}`
-unless `full` is sent: a written page is verified by rendering it, not by reading it back. Then
+`smart_form_page_render` (in the plain `console` catalog) answers `{ok, pageId, nodes, bindings, vmKeys, locales, bytes, integrations?, warnings?}`
+unless `full` is sent: a written page is verified by rendering it, not by reading it back. `integrations` names the
+providers the render hands the runtime, whichever they are (only their names: keys, the viewer's pseudonym and email stay
+out); it is absent when the environment has no provider enabled with its credentials, or the workspace has integrations
+switched off or no longer allows the environment's self-hosted host. `full` returns the render as it came, keys, the viewer's pseudonym and email included. Then
 `smart_form_files_get` → `smart_form_files_update` of `pages/index/config` → `smart_form_release`; a later change to a page is
 `smart_form_files_get {paths}` → `smart_form_reference_grep` / `smart_form_reference_read` (or
 `smart_form_components {types}`) → `smart_form_page_patch` by `nodeId`. Its

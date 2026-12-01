@@ -23,7 +23,9 @@ type renderedPage struct {
 	VMKeys   []string `json:"vmKeys"`
 	Locales  []string `json:"locales"`
 	Bytes    int      `json:"bytes"`
-	Warnings []string `json:"warnings,omitempty"`
+	// Integrations names the providers the render hands the runtime for this env, never their keys.
+	Integrations []string `json:"integrations,omitempty"`
+	Warnings     []string `json:"warnings,omitempty"`
 }
 
 func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.RawMessage, error) {
@@ -37,6 +39,9 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 		Bindings  []json.RawMessage          `json:"bindings"`
 		ViewModel map[string]json.RawMessage `json:"viewModel"`
 		Locale    map[string]json.RawMessage `json:"locale"`
+		// Integrations is absent when the env has no provider enabled with its credentials or the
+		// workspace's rules withhold them all. Read apart, so its shape never fails the summary.
+		Integrations json.RawMessage `json:"integrations"`
 	}
 	if err := json.Unmarshal(v, &r); err != nil {
 		return v, nil // not the shape of a render: answer it as it came
@@ -44,6 +49,19 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 	out := renderedPage{OK: true, PageID: r.PageID, Title: r.Title, Bindings: len(r.Bindings), VMKeys: keysOf(r.ViewModel), Locales: keysOf(r.Locale), Bytes: len(v)}
 	refs := 0
 	out.Nodes = renderedNodes(r.Tree, &refs)
+	var integrations struct {
+		Providers map[string]json.RawMessage `json:"providers"`
+	}
+	if json.Unmarshal(r.Integrations, &integrations) == nil {
+		for name, provider := range integrations.Providers {
+			if string(provider) == "null" {
+				delete(integrations.Providers, name)
+			}
+		}
+		if len(integrations.Providers) > 0 {
+			out.Integrations = keysOf(integrations.Providers)
+		}
+	}
 	if out.Nodes == 0 {
 		out.Warnings = append(out.Warnings, "the tree has no nodes")
 	}

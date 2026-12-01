@@ -41,9 +41,9 @@ func TestSmartFormsCatalogAndPublicWorkflow(t *testing.T) {
 		output := ""
 		switch q.Method {
 		case "application/create", "application/operation/get":
-			output = `{"application":{"id":"app-1","ref":"test-app"},"envs":[{"id":1,"actorId":"app-1","title":"develop"},{"id":2,"actorId":"app-1","title":"production"}]}`
+			output = `{"application":{"id":"app-1","ref":"test-app"},"envs":[{"id":1,"actorId":"app-1","title":"develop","integrations":{"posthog":{"enabled":true,"projectKey":"phc_canary","region":"eu"},"acme":{"enabled":true,"writeKey":"canary"}}},{"id":2,"actorId":"app-1","title":"production","integrations":{}}]}`
 		case "application/env/list":
-			output = `{"canModify":true,"envs":[{"id":1,"actorId":"app-1","title":"develop","rootFolderId":10,"corezoidCredentials":{"apiSecret":"canary"}}]}`
+			output = `{"canModify":true,"envs":[{"id":1,"actorId":"app-1","title":"develop","rootFolderId":10,"corezoidCredentials":{"apiSecret":"canary"},"integrations":{"posthog":{"enabled":true,"projectKey":"phc_canary","region":"self-hosted","host":"https://canary.example.com"},"acme":{"enabled":true,"writeKey":"canary"}}}]}`
 		case "application/snapshot/get":
 			output = `{"environmentHash":"` + hash + `","tree":{"id":10,"objType":"folder","title":"root","children":[{"id":30,"objType":"folder","title":"pages"}]}}`
 		case "app_folder/create", "app_folder/operation/get":

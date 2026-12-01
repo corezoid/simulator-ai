@@ -6,7 +6,9 @@ import (
 	"testing"
 )
 
-// A render answers a summary unless full is sent; what the server left unresolved is a warning.
+// A render answers a summary unless full is sent; what the server left unresolved is a warning, and
+// the integrations it hands the runtime are named by provider, whichever they are, without a key or
+// the viewer.
 func TestRenderSummary(t *testing.T) {
 	render := `{"schemaVersion":"2.0","pageId":"index","title":"Leave","tree":{"id":"root","type":"Stack","children":{"header":[{"id":"h","type":"Label"}],"body":[{"id":"r","$ref":"#/definitions/row"}]}},"bindings":[{"on":"x","do":[]}],"viewModel":{"b":1,"a":2},"locale":{"en":{},"uk":{}}}`
 	send, calls := consoleServer(t, map[string]string{"page/render": `"result":` + render})
@@ -17,6 +19,17 @@ func TestRenderSummary(t *testing.T) {
 	}
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"tree":{"id":"root"`) {
 		t.Fatal(reply)
+	}
+	integrations := `"integrations":{"env":"develop","viewer":"3f9c0a7d21b84e6c95d1a0b2c7e4f816","viewerEmail":"viewer@example.com","groups":{"workspace":"w","app":"leave_form"},"providers":{"posthog":{"projectKey":"phc_test","apiHost":"https://eu.i.posthog.com"},"acme":{"writeKey":"acme_test","apiHost":"https://ingest.acme.example"}}}`
+	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"viewModel":{},"locale":{},` + integrations + `}`})
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {
+		t.Fatal(reply)
+	}
+	for _, other := range []string{`"integrations":{"env":"develop","providers":{}}`, `"integrations":{"providers":{"posthog":null}}`, `"integrations":"posthog"`} {
+		send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"viewModel":{},"locale":{},` + other + `}`})
+		if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form"}`); !strings.Contains(reply, `"ok":true`) || strings.Contains(reply, "analytics") || strings.Contains(reply, "integrations") {
+			t.Fatal(reply)
+		}
 	}
 	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":null,"viewModel":{},"locale":{}}`})
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form"}`); !strings.Contains(reply, `"warnings":["the tree has no nodes"]`) {

@@ -1,6 +1,14 @@
 {
   "source": "public sim-api OpenRPC projection",
-  "projectionSha256": "abd3323ef7977c5ca3b44e80fecd704a9cd868131184c87efe8711f3023f83ec",
+  "projectionSha256": "f6891ce3647359e03ab917cffe1b8532fb1a8fdacbb40d03d46d00058c4fcf6d",
   "methods": 13,
-  "refresh": "Select these exact public method descriptors (name, params, result, x-audience, x-scope) from the reviewed local public API artifact. Do not copy deployment metadata or private contracts. Update typed projections and contract tests together."
+  "refresh": "Select these exact public method descriptors (name, params, result, x-audience, x-scope) from the reviewed local public API artifact. Do not copy deployment metadata or private contracts. Update typed projections and contract tests together.",
+  "integrations": {
+    "documentSha256": "baebefc513595ee83a87b277907972fc2c379fbcbfeb3f7649dbffeb5d1ef2b6",
+    "methods": [
+      "application/create",
+      "application/env/list"
+    ],
+    "note": "Only envs[].integrations in these two results is spliced from this public OpenRPC document (the backend's public-only export). Every other descriptor keeps its earlier pin, including the receipt methods and parameters that document does not publish, so a refresh must not replace the projection wholesale."
+  }
 }

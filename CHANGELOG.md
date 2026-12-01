@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Smart Forms integrations (product analytics today). The `simulator-ai-smart-forms` skill teaches the invisible
+  `Integration` block without tying it to one provider: the providers and their `config` come from
+  `smart_form_components`, consent and its «Privacy settings» entry (`privacyButton`, `openPrivacySettings`),
+  `pageview` and `respectDnt` on the block, and the `integration.capture` action. It says what the agent cannot do: a
+  person sets each provider's credentials per environment in the Smart Form editor, no tool here sets them or the
+  workspace's rules, a key never goes into a page, and a workspace admin can switch integrations off.
+  `smart_form_page_render`'s summary adds `integrations` (the names of whichever providers the render hands the
+  runtime; no key, viewer pseudonym or email), absent when the environment has none enabled with its credentials or
+  the workspace's rules withhold them. The pinned `application/create` and `application/env/list` results in
+  `contracts/smartforms-openrpc.json` gain `envs[].integrations` (keyed by provider, `posthog` today) from the public
+  contract; nothing else in the projection changes, and the Smart Forms tools still return only the environment
+  fields they name (their test feeds them two providers' keys). `TestSmartFormsSourcePin` checks the projection
+  against `smartforms-source.json`, which also records the hash of the public document the property was spliced
+  from.
 - `ontology_apply` (CE-16314): a transaction or transfer of the patch takes `originalDate`, its business date in Unix
   milliseconds (2147483648…2147483647000; seconds are refused), sent to sim-api as `originalDate` on its leg in
   `transaction/atom/create` and on every leg in `transfer/create` — the field `atom_transaction_create` and
