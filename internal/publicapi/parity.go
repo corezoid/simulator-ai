@@ -58,6 +58,7 @@ var ParityMethods = map[string]ParityMethod{
 	"attachment/list": {"attachment", false}, "attachment/by-actor/list": {"attachment", false},
 	"attachment/attach": {"attachment", true}, "attachment/update": {"attachment", true}, "attachment/detach": {"attachment", true},
 	"user/list": {"user", false}, "user/get": {"user", false}, "workspace/list": {"user", false},
+	"group/list": {"user", false}, "group/actor/stats/get": {"user", false},
 	"account/delete": {"finance", true}, "account_actor/create": {"finance", true},
 	"account_actor/by-ref/create": {"finance", true}, "account_actor/list": {"finance", false}, "account_actor/count": {"finance", false},
 	"account_actor/by-ref/list": {"finance", false}, "account_actor/get": {"finance", false},

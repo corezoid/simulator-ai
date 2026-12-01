@@ -37,6 +37,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"memorySave"`
+		GroupDetails struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"groupDetails"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -45,7 +49,7 @@ func TestParitySourcePin(t *testing.T) {
 	for _, m := range doc.Methods {
 		pinned[m.Name] = true
 	}
-	if len(doc.Methods) != 165 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
+	if len(doc.Methods) != 167 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
 	for method := range ParityMethods {
@@ -80,6 +84,12 @@ func TestParitySourcePin(t *testing.T) {
 	// actor/memory/save is pinned, deliberately and only it, for memory_save's server-side merge.
 	if source.MemorySave.Source == "" || strings.Join(source.MemorySave.Methods, ",") != "actor/memory/save" || !pinned["actor/memory/save"] {
 		t.Fatalf("memory-save record: %+v", source.MemorySave)
+	}
+	// group/list (saIds) and group/actor/stats/get are pinned, deliberately and only they, from the
+	// sim-api branch that serves them first (group details, CE-16322).
+	if source.GroupDetails.Source == "" || strings.Join(source.GroupDetails.Methods, ",") != "group/list,group/actor/stats/get" ||
+		!pinned["group/actor/stats/get"] || !strings.Contains(string(contracts.Parity), `"name": "saIds"`) {
+		t.Fatalf("group-details record: %+v", source.GroupDetails)
 	}
 	if len(source.Overrides) != 0 {
 		t.Fatalf("%d methods pinned from other branches; the whole projection comes from one sim-api revision", len(source.Overrides))

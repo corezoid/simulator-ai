@@ -131,7 +131,7 @@ func TestConsoleCatalog(t *testing.T) {
 		"edge_endpoints_update,edge_exist,edge_get,edge_hole_close,edge_hole_reopen,edge_types_list,edge_update,edges_by_nodes_delete,edges_create," +
 		"entity_context_get,flowchart_blocks_list,flowchart_layout,form_account_create,form_account_delete,form_accounts_list,form_create,form_delete," +
 		"form_fields_patch,form_get,form_linked_get,form_status_update,form_update,forms_count,forms_list,forms_tree_get,graph_build,graph_build_delete," +
-		"graph_export_create,graph_file_upload,graph_get,graph_import_create,graph_list,graph_path_find,graph_traverse,graph_tree_get,history_list,hole_close," +
+		"graph_export_create,graph_file_upload,graph_get,graph_import_create,graph_list,graph_path_find,graph_traverse,graph_tree_get,group_actor_stats_get,groups_list,history_list,hole_close," +
 		"hole_conditions_get,hole_reopen,layer_actors_move,layer_actors_search,layer_clean,layer_collapse_count,layer_collapse_get,layer_collapse_update," +
 		"layer_compact,layer_create,layer_digest,layer_draw,layer_edge_settings_save,layer_edges_list,layer_element_exist,layer_get,layer_node_expand,layer_placements_all," +
 		"layer_placements_create,layer_placements_list,layer_placements_manage,layer_positions_update,layer_prune_long_edges,layer_settings_update," +
@@ -146,7 +146,7 @@ func TestConsoleCatalog(t *testing.T) {
 		"transactions_filter_count,transactions_list,transfer_by_ref_get,transfer_create,transfer_form_fields_create,transfer_get,transfers_filter," +
 		"transfers_filter_count,user_get,users_search,workspaces_list"
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != want || len(names) != 214 {
+	if got := strings.Join(names, ","); got != want || len(names) != 216 {
 		t.Fatalf("console catalog has %d tools:\n%s", len(names), got)
 	}
 	for _, name := range []string{"actor_get", "smart_form_components", "flowchart_blocks_list", "flowchart_layout", "layer_get", "smart_form_files_get", "smart_form_release_get", "access_rules_get", "attachment_read", "reactions_list", "users_search", "skills_find", "skill_get", "agents_find", "agent_get", "build_link", "bbcode_tags_get", "simulation_check", "simulation_run", "simulation_snapshot_get", "smart_form_reference_grep", "smart_form_reference_read", "chart_data_get"} {
@@ -415,12 +415,16 @@ func TestLayerGetShowsHoles(t *testing.T) {
 func TestConsolePeopleTools(t *testing.T) {
 	send, calls := consoleServer(t, map[string]string{
 		"user/list":                        `"result":{"list":[{"id":7,"nick":"Olena"}]}`,
+		"group/list":                       `"result":{"list":[{"id":9,"saId":5120,"type":"group","userCount":6}]}`,
+		"group/actor/stats/get":            `"result":{"total":7,"sign":4,"ds":0,"done":2}`,
 		"access_rule/actor/share":          `"result":{"list":[]}`,
 		"access_rule/formTemplate/list":    `"result":{"list":[]}`,
 		"access_rule/actor/request/create": `"result":{"invite":{"id":5,"hash":"invite-secret","status":"pending"}}`,
 	})
 	for _, tc := range []struct{ tool, args, method, sent string }{
 		{"users_search", `{"query":"Olena"}`, "user/list", `"query":"Olena"`},
+		{"groups_list", `{"saIds":[5120]}`, "group/list", `"saIds":[5120]`},
+		{"group_actor_stats_get", `{"actorId":"a1","groupId":5120}`, "group/actor/stats/get", `"groupId":5120`},
 		{"access_rules_save", `{"objType":"actor","objId":"a1","rules":[{"userId":7,"privs":{"view":true,"execute":true}}]}`, "access_rule/actor/share", `"actions":[{"action":"create","privs":{"execute":true,"view":true},"userId":7}]`},
 		{"access_rules_get", `{"objType":"formTemplate","objId":"42"}`, "access_rule/formTemplate/list", `"formId":42`},
 	} {
