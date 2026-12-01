@@ -380,8 +380,11 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 <details>
 <summary>long_task_* (console-full, group long_tasks)</summary>
 
-**Public calls:** `ai/long_task/prepare` (`kind` from `long_task_kinds`, `title` (≤ 200 characters), `layerId` or none for a new layer
-from the kind's template, `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
+**Public calls:** `ai/long_task/kinds` (every kind the stand runs: `targets`, `defaultTarget`, `templates` `{ref, title}`,
+`estimate` and `manifest`, the kind's long Hermes profile's own `kind.yaml`, or null), `ai/long_task/prepare` (`kind` from
+`long_task_kinds`, `title` (≤ 200 characters), `target` — one of the kind's targets: `{mode: template, template?}` (a new layer
+from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
+absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
 `{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
 statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
@@ -392,12 +395,18 @@ estimate profile the estimate is preliminary (the sources' size, `rough`) with `
 (Unix ms), and the profile's estimate rewrites the card in the background — the agent does not wait or call again for
 it, and the person may confirm meanwhile. Only an AI Console turn's run token may prepare
 (`accessDenied` otherwise, and for a run whose turn is not the caller's in this workspace). `taskId` is the decimal id the list gives. A stand without long tasks configured answers every method `notConfigured`. The reply holds one card: a second prepare in the turn replaces it. The client refuses before any
-call a kind the plugin does not describe, a source whose field does not match its kind and a status filter that is not
-`["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, layer or
-task asked for, or a list page longer than `limit`. `long_task_kinds` answers from the
-plugin, without a call.
+call an empty kind, a target whose fields do not match its mode (`layerId` only and always with `layer`, `template` only with
+`template`), a source whose field does not match its kind and a status filter that is not
+`["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, target
+(mode, template, layer) or task asked for, a list page longer than `limit`, or a kind list with a kind without id, repeated, or
+whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
+id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
+description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
+generic fields.
 
-**Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough,
+**Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
+default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
 entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
 estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
