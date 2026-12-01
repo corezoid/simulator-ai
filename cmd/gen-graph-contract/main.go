@@ -101,4 +101,4 @@ var collapseNames = []string{"graph/layer/collapse/children", "graph/layer/colla
 // longTaskNames are the public long task methods behind the long_task_* tools (sim-api CE-16314);
 // contracts.LongTaskSchemas checks the projection.
 var longTaskNames = []string{"ai/long_task/prepare", "ai/long_task/get", "ai/long_task/list", "ai/long_task/message",
-	"ai/long_task/source/add", "ai/long_task/cancel"}
+	"ai/long_task/source/add", "ai/long_task/cancel", "ai/long_task/kinds"}

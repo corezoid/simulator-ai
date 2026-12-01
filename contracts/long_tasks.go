@@ -17,10 +17,6 @@ import (
 //go:embed long-tasks-openrpc.json
 var LongTaskSource []byte
 
-// LongTaskKinds are the long task kinds this plugin teaches (long_task_kinds): prepare refuses any
-// other, so a kind sim-api adds reaches the agent only with its description here.
-var LongTaskKinds = []string{"migration"}
-
 // longTaskMethod is the reviewed shape of one method: its scope, every param (accId is the host's)
 // and the required ones, sorted.
 type longTaskMethod struct {
@@ -29,9 +25,11 @@ type longTaskMethod struct {
 }
 
 // longTaskMethods are the public methods the plugin calls. confirm is not one: only the person's
-// own session confirms a draft (a run token is refused), and count is the UI's.
+// own session confirms a draft (a run token is refused), and count is the UI's. A kind is sim-api's
+// (ai/long_task/kinds lists them, prepare refuses any other): the plugin names none.
 var longTaskMethods = map[string]longTaskMethod{
-	"ai/long_task/prepare":    {"actors.management", []string{"accId", "kind", "layerId", "sources", "title"}, []string{"accId", "kind", "sources", "title"}},
+	"ai/long_task/kinds":      {"actors.readonly", []string{"accId"}, []string{"accId"}},
+	"ai/long_task/prepare":    {"actors.management", []string{"accId", "kind", "sources", "target", "title"}, []string{"accId", "kind", "sources", "title"}},
 	"ai/long_task/get":        {"actors.readonly", []string{"accId", "taskId"}, []string{"accId", "taskId"}},
 	"ai/long_task/list":       {"actors.readonly", []string{"accId", "limit", "offset", "status"}, []string{"accId"}},
 	"ai/long_task/message":    {"actors.management", []string{"accId", "attachmentIds", "taskId", "text"}, []string{"accId", "taskId", "text"}},
@@ -57,6 +55,11 @@ var LongTaskStatuses = []string{"queued", "preparing", "running", "waiting_input
 
 // LongTaskSourceKinds are the raw source kinds prepare and source/add take, in the projection's order.
 var LongTaskSourceKinds = []string{"text", "url", "attachment"}
+
+// LongTaskTargetModes are what a task may write into (prepare's target.mode), in the projection's
+// order: a new layer from one of the kind's templates, a new empty layer, a named layer, no layer.
+// Which of them a kind takes is its targets in ai/long_task/kinds.
+var LongTaskTargetModes = []string{"template", "scratch", "layer", "none"}
 
 // LongTaskSchemas derives the long_task_* input schemas from the projection after checking it is
 // the reviewed contract: exactly these public methods, scopes, params and required params, and the
@@ -102,13 +105,6 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 		if !slices.Equal(names, want.params) || !slices.Equal(required, want.required) {
 			return nil, errors.New("long task parameter drift: " + m.Name)
 		}
-		if m.Name == "ai/long_task/prepare" {
-			kind, _ := props["kind"].(map[string]any)
-			if kind["type"] != "string" {
-				return nil, errors.New("long task kind drift")
-			}
-			kind["enum"] = LongTaskKinds
-		}
 		input, err := json.Marshal(map[string]any{"type": "object", "additionalProperties": false,
 			"required": slices.DeleteFunc(required, func(n string) bool { return n == "accId" }), "properties": props})
 		if err != nil {
@@ -134,11 +130,18 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 // own bounds on ids. raw is the param schema with its x-validation-rules, schema its copy without.
 func narrowLongTaskParam(name string, raw, schema map[string]any) error {
 	switch name {
-	case "taskId", "layerId":
+	case "taskId":
 		if schema["type"] != "string" {
 			return errors.New("not a string id")
 		}
 		schema["minLength"], schema["maxLength"] = 1, 255
+	case "kind":
+		if schema["type"] != "string" || !hasRule(raw, "min=1") {
+			return errors.New("not a non-empty string")
+		}
+		schema["minLength"], schema["maxLength"] = 1, 64
+	case "target":
+		return narrowLongTaskTarget(raw, schema)
 	case "sources":
 		item, _ := schema["items"].(map[string]any)
 		itemProps, _ := item["properties"].(map[string]any)
@@ -165,6 +168,32 @@ func narrowLongTaskParam(name string, raw, schema map[string]any) error {
 		schema["minItems"], schema["maxItems"], schema["uniqueItems"] = 1, len(LongTaskStatuses), true
 		item["enum"] = append([]string{"active", "all"}, LongTaskStatuses...)
 	}
+	return nil
+}
+
+// narrowLongTaskTarget checks target is {mode, template?, layerId?} with the modes LongTaskTargetModes
+// names and the bounds sim-api enforces, and closes it to those fields. Which field goes with which
+// mode (layerId only with layer, template only with template) is the client's check.
+func narrowLongTaskTarget(raw, schema map[string]any) error {
+	props, _ := schema["properties"].(map[string]any)
+	rawProps, _ := raw["properties"].(map[string]any)
+	mode, _ := props["mode"].(map[string]any)
+	enum, _ := mode["enum"].([]any)
+	required, _ := schema["required"].([]any)
+	if schema["type"] != "object" || !slices.Equal(slices.Sorted(maps.Keys(props)), []string{"layerId", "mode", "template"}) ||
+		len(enum) != len(LongTaskTargetModes) || !slices.EqualFunc(enum, LongTaskTargetModes, func(a any, b string) bool { return a == b }) ||
+		!slices.Equal(required, []any{"mode"}) {
+		return errors.New("target is not {mode: template|scratch|layer|none, template?, layerId?}")
+	}
+	for name, limit := range map[string]string{"layerId": "max=64", "template": "max=128"} {
+		field, _ := props[name].(map[string]any)
+		rawField, _ := rawProps[name].(map[string]any)
+		if field["type"] != "string" || !hasRule(rawField, limit) {
+			return errors.New("target." + name + " is not a string of " + limit)
+		}
+		field["minLength"] = 1
+	}
+	schema["additionalProperties"] = false
 	return nil
 }
 

@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 
-	"github.com/corezoid/simulator-ai/contracts"
 	"github.com/corezoid/simulator-ai/internal/publicapi"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -53,12 +51,15 @@ func callLongTaskTool(t *testing.T, s *server.MCPServer, name, args string) stri
 }
 
 func TestLongTaskTools(t *testing.T) {
-	task := `"result":{"id":"7","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
+	task := `"result":{"id":"7","kind":"extraction","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
 		`"layer":null,"taskActorId":"ev1","sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"building"}],` +
 		`"usage":{"costUsd":2.5},"capUsd":15,"createdAt":1,"updatedAt":2,"canCancel":true}`
 	sources := `[{"id":"s2","kind":"text","label":"notes","status":"skipped","duplicateOf":"s1"}]`
 	s, methods := longTaskServer(t, map[string]string{
-		"ai/long_task/prepare": `"result":{"draftId":"d1","kind":"migration","title":"Vodafone","layer":null,"sources":` + sources +
+		"ai/long_task/kinds": `"result":{"list":[{"id":"extraction","title":"Extraction","targets":["template","scratch"],"defaultTarget":"template",` +
+			`"templates":[{"ref":"tpl","title":"Template"}],"estimate":true,"manifest":{"id":"extraction","description":"Moves facts.",` +
+			`"inputs":{"sources":{"required":true,"description":"Files"}},"clarify":[{"id":"target","question":"Which template?"}]}}]}`,
+		"ai/long_task/prepare": `"result":{"draftId":"d1","kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":` + sources +
 			`,"estimate":{"seconds":2400,"usd":8.1,"rough":true},"capUsd":15,"expiresAt":1764500000000}`,
 		"ai/long_task/get":        task,
 		"ai/long_task/cancel":     task,
@@ -70,8 +71,8 @@ func TestLongTaskTools(t *testing.T) {
 	for _, tc := range []struct {
 		tool, args, method, want string
 	}{
-		{"long_task_kinds", `{}`, "", `"id":"migration"`},
-		{"long_task_prepare", `{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}]}`, "ai/long_task/prepare", `"draftId":"d1"`},
+		{"long_task_kinds", `{"lang":"uk"}`, "ai/long_task/kinds", `"description":"Moves facts."`},
+		{"long_task_prepare", `{"kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}]}`, "ai/long_task/prepare", `"draftId":"d1"`},
 		{"long_task_get", `{"taskId":"7"}`, "ai/long_task/get", `"status":"running"`},
 		{"long_task_list", `{"status":["running"]}`, "ai/long_task/list", `"list":[{`},
 		{"long_task_message", `{"taskId":"7","text":"Also read the price list","attachmentIds":[3]}`, "ai/long_task/message", `"delivered":"inbox"`},
@@ -83,7 +84,7 @@ func TestLongTaskTools(t *testing.T) {
 		if strings.Contains(out, `"isError":true`) || !strings.Contains(out, tc.want) {
 			t.Fatalf("%s: %s", tc.tool, out)
 		}
-		if got := (*methods)[before:]; tc.method == "" && len(got) != 0 || tc.method != "" && (len(got) != 1 || got[0] != tc.method) {
+		if got := (*methods)[before:]; len(got) != 1 || got[0] != tc.method {
 			t.Fatalf("%s called %v", tc.tool, got)
 		}
 		var envelope struct {
@@ -116,8 +117,8 @@ func TestLongTaskTools(t *testing.T) {
 	}
 	before := len(*methods)
 	for tool, args := range map[string]string{
-		"long_task_kinds":      `{"kind":"migration"}`,
-		"long_task_prepare":    `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
+		"long_task_kinds":      `{"lang":"ukr"}`,
+		"long_task_prepare":    `{"kind":"extraction","title":"T","target":{"mode":"scratch","layerId":"L"},"sources":[{"kind":"text","text":"x"}]}`,
 		"long_task_get":        `{}`,
 		"long_task_list":       `{"status":["done"]}`,
 		"long_task_message":    `{"taskId":"7"}`,
@@ -164,17 +165,48 @@ func TestLongTaskAnnotationsAndDescriptions(t *testing.T) {
 	}
 }
 
-// long_task_kinds describes exactly the kinds prepare accepts.
-func TestLongTaskKinds(t *testing.T) {
-	var ids []string
-	for _, k := range longTaskKindList {
-		ids = append(ids, k.ID)
-		if k.Title == "" || k.Does == "" || len(k.Inputs) == 0 || len(k.Clarify) == 0 {
-			t.Errorf("kind %s is not described", k.ID)
-		}
+// long_task_kinds tells each kind as its profile describes it, in the person's language where the
+// profile has it; a kind without a manifest (or with another kind's) keeps only sim-api's knobs.
+func TestDescribeLongTaskKinds(t *testing.T) {
+	list := publicapi.LongTaskKindList{List: []publicapi.LongTaskKind{
+		{ID: "extraction", Title: "Data extraction", Targets: []string{"template", "layer"}, DefaultTarget: "template",
+			Templates: []publicapi.LongTaskTemplate{{Ref: "tpl", Title: "Template"}}, Manifest: json.RawMessage(`{"id":"extraction",` +
+				`"title":"Extraction","description":"Moves facts.","i18n":{"uk":{"title":"Екстракція","description":"Переносить факти."},` +
+				`"de":{"title":"Extraktion"}},"inputs":{"sources":{"required":true,"description":"Files"}},"clarify":[{"id":"target","question":"Which?"}]}`)},
+		{ID: "probe", Title: "", Targets: []string{"none"}, DefaultTarget: "none", Manifest: json.RawMessage(`null`)},
+		{ID: "other", Title: "Other", Targets: []string{"none"}, DefaultTarget: "none", Manifest: json.RawMessage(`{"id":"extraction","description":"Not mine."}`)},
+	}}
+	en := describeLongTaskKinds(list, "")
+	if k := en.Kinds[0]; k.Title != "Data extraction" || k.Description != "Moves facts." || len(k.Inputs) != 1 || k.Inputs[0].Name != "sources" ||
+		len(k.Clarify) != 1 || k.Clarify[0].Question != "Which?" || k.DefaultTarget != "template" || k.Templates[0].Ref != "tpl" {
+		t.Fatalf("%+v", k)
 	}
-	if !slices.Equal(ids, contracts.LongTaskKinds) {
-		t.Fatalf("kinds %v, prepare accepts %v", ids, contracts.LongTaskKinds)
+	if k := en.Kinds[1]; k.Title != "probe" || k.Description != "" || k.Inputs != nil || k.Clarify != nil || k.Targets[0] != "none" {
+		t.Fatalf("no manifest: %+v", k)
+	}
+	if k := en.Kinds[2]; k.Description != "" {
+		t.Fatalf("another kind's manifest used: %+v", k)
+	}
+	if k := describeLongTaskKinds(list, "uk").Kinds[0]; k.Title != "Екстракція" || k.Description != "Переносить факти." {
+		t.Fatalf("uk: %+v", k)
+	}
+	if k := describeLongTaskKinds(list, "de").Kinds[0]; k.Title != "Extraktion" || k.Description != "Moves facts." {
+		t.Fatalf("de: %+v", k)
+	}
+	if out := describeLongTaskKinds(publicapi.LongTaskKindList{}, "uk"); out.Kinds == nil {
+		t.Fatal("no kinds must be an empty list")
+	}
+}
+
+// The long task tools name no kind, template or layer of their own: what a kind is for is its
+// profile's (long_task_kinds).
+func TestLongTaskDescriptionsNameNoKind(t *testing.T) {
+	for name, d := range longTaskDescriptions {
+		for _, word := range []string{"migration", "migrate", "extraction", "Adam", "DTO", "перенеси"} {
+			if strings.Contains(d, word) {
+				t.Errorf("%s names %q", name, word)
+			}
+		}
 	}
 }
 

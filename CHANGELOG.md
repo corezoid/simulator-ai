@@ -6,8 +6,7 @@
   an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
   `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both
   fields; the tool description and the long-tasks skill tell the agent to give the rough figures as preliminary, say
-  the card will show the exact estimate, and not wait or prepare again. Re-pinned to sim-api
-  `feature/CE-16314-ai-long-tasks` `f3661547`. The description and the skill also say the draft is short-lived
+  the card will show the exact estimate, and not wait or prepare again. The description and the skill also say the draft is short-lived
   (`expiresAt`, Unix ms, about half an hour by default, shown on the card): the agent never names its lifetime in its own
   words (a live run told the person «до кінця доби» beside a card valid for half an hour).
 - `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
@@ -18,21 +17,35 @@
   `pictureFromURL`, sim-api `feature/CE-16314-actor-picture-url` `c0bed28c`; re-pin from develop before release);
   the attachments skill teaches it.
 - AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
-  — today the kind `migration`, a company's sites, files and text into its digital twin on a DTO layer from the Adam
-  & Eve template — to a separate long-running agent. `long_task_kinds` (static, from the plugin) describes the kinds;
-  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise) makes a draft with an estimate (seconds, usd, rough;
+  — of the kinds the stand runs — to a separate long-running agent. The plugin names no kind: `long_task_kinds`
+  proxies public `ai/long_task/kinds` and tells the agent each kind's id, title, `targets`, `defaultTarget` and
+  `templates` `{ref, title}`, and from its `manifest` (the kind's long Hermes profile's own `kind.yaml`, opaque to
+  sim-api) the description, `inputs` and `clarify` — the title and description in `lang` where the manifest's `i18n`
+  has them; a kind without a manifest has only the generic fields. A new kind is a profile and a sim-api config entry,
+  no plugin release; sim-api validates the kind (the static catalog and the `migration` enum are gone).
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise)
+  takes `target` — what the task writes into, one of the kind's targets: `{mode: template, template?}` (a new layer
+  from one of its templates), `{mode: scratch}` (a new empty layer, the agent builds the structure), `{mode: layer,
+  layerId}` or `{mode: none}`; absent: the kind's `defaultTarget` — and makes a draft whose `target {mode, template?,
+  layer?}` replaces its `layer`, with an estimate (seconds, usd, rough;
   `entities [{kind, label?, total, matched}]`: what the sources hold by kind — the kind's estimate profile's own kinds,
-  in its order — in all and fitting the layer; `notes`: the profile's short remark; no fixed holes / actors / accounts /
+  in its order — in all and fitting the target; `notes`: the profile's short remark; no fixed holes / actors / accounts /
   transactions fields, which sim-api dropped when everything of a kind moved to the long Hermes profiles) and puts a card with Confirm into the reply: the person starts the task with that click (internal
   `ai/long_task/confirm`; it and `decline` are never tools), and the tool description forbids saying it runs before then.
   `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
   back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
-  `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (when a request is a long
-  task, what to clarify, the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
+  `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (read `long_task_kinds`, offer
+  the kind whose description fits, clarify what its `clarify` names and the target among its `targets` — which
+  template, from scratch, or an existing layer checked with `layer_get` — and without an answer leave the
+  `defaultTarget`; then the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
   `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
-  of sim-api `feature/CE-16314-ai-long-tasks` `f3661547` (re-pin to the develop squash before release).
-  `contracts.LongTaskSchemas` refuses a changed method set, scope, param or source kind, and adds the bounds sim-api
+  of sim-api `feature/CE-16314-ai-long-tasks` `417f0d10` (the same projection as that revision's committed public
+  baseline; re-pin to the develop squash before release).
+  `contracts.LongTaskSchemas` refuses a changed method set, scope, param, source kind or target shape (modes
+  template/scratch/layer/none, `layerId` ≤ 64, `template` ≤ 128), and adds the bounds sim-api
   keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
+  client refuses before any call a target whose fields do not match its mode and an answer whose target is not the one
+  sent; the
   list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and
   result types with the field names and JSON types of every level of the params and results. Title ≤ 200 characters, message
   ≤ 16384 bytes after trimming (as sim-api counts it), text source ≤ 200000 bytes, `taskId` a canonical decimal id, URLs without user info; a task holds at most 50 sources in all.

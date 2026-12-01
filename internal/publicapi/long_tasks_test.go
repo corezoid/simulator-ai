@@ -12,18 +12,18 @@ import (
 	"github.com/corezoid/simulator-ai/contracts"
 )
 
-const longTaskJSON = `{"id":"7","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
+const longTaskJSON = `{"id":"7","kind":"extraction","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
 	`"layer":{"id":"L","title":"DTO"},"taskActorId":"ev1","sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"building"}],` +
 	`"usage":{"costUsd":2.5},"capUsd":15,"createdAt":1,"updatedAt":2,"canCancel":true}`
 
 func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string {
-		return `{"draftId":"d1","kind":"migration","title":"Vodafone","layer":null,"sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"ready"},` +
+		return `{"draftId":"d1","kind":"extraction","title":"Vodafone","target":{"mode":"template","template":{"ref":"tpl","title":"Template"}},"sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"ready"},` +
 			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"usd":8.1,"rough":false,` +
 			`"entities":[{"kind":"holes","label":"Template holes","total":104,"matched":98},{"kind":"actors","total":18,"matched":15}],` +
 			`"notes":"the price list repeats the site"},"capUsd":15,"expiresAt":1764500000000,"estimating":true,"estimateUntil":1764498395000}`
 	})
-	got, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "Vodafone", Sources: []LongTaskSourceInput{
+	got, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "extraction", Title: "Vodafone", Sources: []LongTaskSourceInput{
 		{Kind: "url", URL: " https://www.vodafone.ua/\n"}, {Kind: "text", Text: "notes"}}}) // sim-api trims a url: sent trimmed
 	if err != nil {
 		t.Fatal(err)
@@ -34,14 +34,14 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	params := (*calls)[0].Params
 	sources, _ := params["sources"].([]any)
 	first, _ := sources[0].(map[string]any)
-	if len(params) != 4 || params["accId"] != "ws" || params["kind"] != "migration" || params["title"] != "Vodafone" || len(sources) != 2 ||
+	if len(params) != 4 || params["accId"] != "ws" || params["kind"] != "extraction" || params["title"] != "Vodafone" || len(sources) != 2 ||
 		len(first) != 2 || first["url"] != "https://www.vodafone.ua/" {
 		t.Fatalf("params %v", params)
 	}
-	if _, sent := params["layerId"]; sent {
-		t.Fatal("layerId sent without one: a new layer from the template is the backend's default")
+	if _, sent := params["target"]; sent {
+		t.Fatal("target sent without one: the kind's defaultTarget is the backend's")
 	}
-	if got.DraftID != "d1" || got.Layer != nil || got.Estimate.USD != 8.1 || got.CapUSD != 15 ||
+	if got.DraftID != "d1" || got.Target.Mode != "template" || got.Target.Template == nil || got.Target.Template.Title != "Template" || got.Target.Layer != nil || got.Estimate.USD != 8.1 || got.CapUSD != 15 ||
 		len(got.Estimate.Entities) != 2 || got.Estimate.Entities[0] != (LongTaskEstimateEntity{Kind: "holes", Label: "Template holes", Total: 104, Matched: 98}) ||
 		got.Estimate.Entities[1] != (LongTaskEstimateEntity{Kind: "actors", Total: 18, Matched: 15}) || got.Estimate.Notes != "the price list repeats the site" ||
 		!got.Estimating || got.EstimateUntil != 1764498395000 {
@@ -57,17 +57,25 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 		many[i] = LongTaskSourceInput{Kind: "text", Text: "x"}
 	}
 	for _, in := range []LongTaskPrepareInput{
-		{Kind: "audit", Title: "T", Sources: url}, {Kind: "migration", Sources: url}, {Kind: "migration", Title: "T"},
-		{Kind: "migration", Title: strings.Repeat("t", 201), Sources: url},
-		{Kind: "migration", Title: "T", LayerID: " ", Sources: url}, {Kind: "migration", Title: "T", LayerID: " L", Sources: url}, {Kind: "migration", Title: "T", Sources: many},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "file:///etc/passwd"}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "vodafone.ua"}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://user:pw@a.example"}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: strings.Repeat("ї", 100001)}}}, // 200002 bytes
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "  "}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "x", URL: "https://a.example"}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "attachment"}}},
-		{Kind: "migration", Title: "T", Sources: []LongTaskSourceInput{{Kind: "file", Text: "x"}}},
+		{Title: "T", Sources: url}, {Kind: " extraction", Title: "T", Sources: url}, {Kind: strings.Repeat("k", 65), Title: "T", Sources: url},
+		{Kind: "extraction", Sources: url}, {Kind: "extraction", Title: "T"},
+		{Kind: "extraction", Title: strings.Repeat("t", 201), Sources: url}, {Kind: "extraction", Title: "T", Sources: many},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{}}, {Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "copy"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "layer"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "layer", LayerID: " L"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "layer", LayerID: strings.Repeat("l", 65)}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "layer", LayerID: "L", Template: "tpl"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "scratch", LayerID: "L"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "none", Template: "tpl"}},
+		{Kind: "k", Title: "T", Sources: url, Target: &LongTaskTargetIn{Mode: "template", Template: strings.Repeat("t", 129)}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "file:///etc/passwd"}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "vodafone.ua"}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://user:pw@a.example"}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: strings.Repeat("ї", 100001)}}}, // 200002 bytes
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "  "}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "x", URL: "https://a.example"}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "attachment"}}},
+		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "file", Text: "x"}}},
 	} {
 		if _, err := c.PrepareLongTask(context.Background(), in); err == nil {
 			t.Errorf("%+v accepted", in)
@@ -80,25 +88,58 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = read.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T", Sources: url}); err == nil {
+	if _, err = read.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "extraction", Title: "T", Sources: url}); err == nil {
 		t.Fatal("prepared outside the console profiles")
 	}
 }
 
 func TestPrepareLongTaskChecksTheResult(t *testing.T) {
-	for _, answer := range []string{`{"kind":"migration","sources":[{"id":"s"}]}`, `{"draftId":"d","kind":"other","sources":[{"id":"s"}]}`,
-		`{"draftId":"d","kind":"migration","sources":[]}`, `{"draftId":"d","kind":"migration","layer":null,"sources":[{"id":"s"}]}`,
-		`{"draftId":"d","kind":"migration","layer":{"id":"L2","title":"x"},"sources":[{"id":"s"}]}`} {
-		c, _ := rpcBackend(t, func(string) string { return answer })
-		if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T", LayerID: "L",
-			Sources: []LongTaskSourceInput{{Kind: "attachment", AttachmentID: 7}}}); err == nil {
-			t.Errorf("%s accepted", answer)
+	layer := &LongTaskTargetIn{Mode: "layer", LayerID: "L"}
+	template := &LongTaskTargetIn{Mode: "template", Template: "tpl"}
+	for _, tc := range []struct {
+		target *LongTaskTargetIn
+		answer string
+	}{
+		{layer, `{"kind":"extraction","target":{"mode":"layer","layer":{"id":"L"}},"sources":[{"id":"s"}]}`},
+		{layer, `{"draftId":"d","kind":"other","target":{"mode":"layer","layer":{"id":"L"}},"sources":[{"id":"s"}]}`},
+		{layer, `{"draftId":"d","kind":"extraction","target":{"mode":"layer","layer":{"id":"L"}},"sources":[]}`},
+		{layer, `{"draftId":"d","kind":"extraction","target":{"mode":"layer"},"sources":[{"id":"s"}]}`},
+		{layer, `{"draftId":"d","kind":"extraction","target":{"mode":"layer","layer":{"id":"L2"}},"sources":[{"id":"s"}]}`},
+		{layer, `{"draftId":"d","kind":"extraction","target":{"mode":"scratch"},"sources":[{"id":"s"}]}`},
+		{template, `{"draftId":"d","kind":"extraction","target":{"mode":"template","template":{"ref":"other"}},"sources":[{"id":"s"}]}`},
+		{template, `{"draftId":"d","kind":"extraction","target":{"mode":"template"},"sources":[{"id":"s"}]}`},
+		{nil, `{"draftId":"d","kind":"extraction","sources":[{"id":"s"}]}`},
+		{nil, `{"draftId":"d","kind":"extraction","target":{"mode":"copy"},"sources":[{"id":"s"}]}`},
+	} {
+		c, _ := rpcBackend(t, func(string) string { return tc.answer })
+		if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "extraction", Title: "T", Target: tc.target,
+			Sources: []LongTaskSourceInput{{Kind: "attachment", AttachmentID: 7}}}); err == nil || !strings.Contains(err.Error(), "not to confirm") {
+			t.Errorf("%s accepted: %v", tc.answer, err)
+		}
+	}
+	for _, tc := range []struct {
+		target *LongTaskTargetIn
+		answer string
+	}{
+		{layer, `{"draftId":"d","kind":"extraction","target":{"mode":"layer","layer":{"id":"L","title":"Market"}},"sources":[{"id":"s"}]}`},
+		{template, `{"draftId":"d","kind":"extraction","target":{"mode":"template","template":{"ref":"tpl","title":"tpl"}},"sources":[{"id":"s"}]}`},
+		{&LongTaskTargetIn{Mode: "template"}, `{"draftId":"d","kind":"extraction","target":{"mode":"template","template":{"ref":"first","title":"First"}},"sources":[{"id":"s"}]}`},
+		{&LongTaskTargetIn{Mode: "scratch"}, `{"draftId":"d","kind":"extraction","target":{"mode":"scratch"},"sources":[{"id":"s"}]}`},
+		{nil, `{"draftId":"d","kind":"extraction","target":{"mode":"none"},"sources":[{"id":"s"}]}`},
+	} {
+		c, calls := rpcBackend(t, func(string) string { return tc.answer })
+		if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "extraction", Title: "T", Target: tc.target,
+			Sources: []LongTaskSourceInput{{Kind: "attachment", AttachmentID: 7}}}); err != nil {
+			t.Errorf("%s refused: %v", tc.answer, err)
+		}
+		if sent, _ := (*calls)[0].Params["target"].(map[string]any); tc.target != nil && (sent["mode"] != tc.target.Mode || len(sent) != 1+min(len(tc.target.Template), 1)+min(len(tc.target.LayerID), 1)) {
+			t.Errorf("target sent %v", sent)
 		}
 	}
 	c, _ := rpcBackend(t, func(string) string {
 		return `"error":{"code":-32003,"message":"access denied: a long task is prepared only by an AI Console turn; the person confirms it","data":{"reason":"accessDenied"}}`
 	})
-	if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "T",
+	if _, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "extraction", Title: "T",
 		Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}}); err == nil || !strings.Contains(err.Error(), "only by an AI Console turn") {
 		t.Fatalf("backend refusal: %v", err)
 	}
@@ -269,6 +310,7 @@ func TestLongTaskTypesMatchTheContract(t *testing.T) {
 	}
 	for method, types := range map[string][2]any{
 		"ai/long_task/prepare":    {LongTaskPrepareInput{}, LongTaskDraft{}},
+		"ai/long_task/kinds":      {struct{}{}, LongTaskKindList{}},
 		"ai/long_task/get":        {LongTaskIDInput{}, LongTask{}},
 		"ai/long_task/cancel":     {LongTaskIDInput{}, LongTask{}},
 		"ai/long_task/list":       {LongTaskListInput{}, LongTaskList{}},
@@ -308,6 +350,13 @@ func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []stri
 			s, _ := x.(string)
 			types[s] = true
 		}
+	}
+	if typ == reflect.TypeFor[json.RawMessage]() {
+		// An explicit passthrough (a kind's manifest): the contract types it an object (or null).
+		if !types["object"] {
+			return []string{fmt.Sprintf("%s: schema %v, Go json.RawMessage (an object passed through)", path, schema["type"])}
+		}
+		return nil
 	}
 	want := map[reflect.Kind]string{reflect.String: "string", reflect.Bool: "boolean", reflect.Float64: "number",
 		reflect.Int: "integer", reflect.Int64: "integer", reflect.Slice: "array", reflect.Struct: "object"}[typ.Kind()]

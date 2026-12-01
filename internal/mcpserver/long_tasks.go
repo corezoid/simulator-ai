@@ -1,8 +1,10 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/corezoid/simulator-ai/contracts"
 	"github.com/corezoid/simulator-ai/internal/publicapi"
@@ -11,35 +13,43 @@ import (
 )
 
 // AI Console long tasks (sim-api ai/long_task/*, CE-16314), console-full only, group long_tasks:
-// the console agent recognises work for hours (a migration of raw company sources into the digital
-// twin), prepares a draft and leaves the start to the person's Confirm in the card. Skill
-// simulator-ai-long-tasks.
+// the console agent recognises work for hours among the kinds the stand runs (long_task_kinds: what
+// each is for is its profile's own description), prepares a draft and leaves the start to the
+// person's Confirm in the card. Skill simulator-ai-long-tasks.
 
 const longTaskNotStarted = " Nothing runs and nothing is paid until the PERSON clicks Confirm («Підтвердити») in the card " +
 	"of your reply: never say the task is started, running or queued before long_task_list or long_task_get shows it."
 
 var longTaskDescriptions = map[string]string{
-	"long_task_kinds": "The long task kinds an AI Console can delegate to the long-running agent (hours, the internet, many sources), " +
-		"each with what it does, its inputs and what to clarify first. Read before long_task_prepare. Skill simulator-ai-long-tasks.",
-	"long_task_prepare": "Prepare a long task for the person to start (\"migrate the company from its site and these files\", \"перенеси " +
-		"компанію\"): kind from long_task_kinds, a short title, layerId (an existing DTO layer from the context) or none (a new layer " +
-		"from the kind's template), sources (1..50; a task has at most 50 in all): {kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
+	"long_task_kinds": "The kinds of long task an AI Console can delegate to the long-running agent (hours, the internet, many sources) " +
+		"on this stand, each as its profile describes it: id, title, description (what it is for: offer a kind only when the request " +
+		"matches it), inputs, clarify (what to ask the person before prepare, when, and what stands without an answer), targets (what a " +
+		"task of it may write into: template — a new layer from one of its templates; scratch — a new empty layer, the agent builds the " +
+		"structure; layer — an existing layer the person names; none — no layer), defaultTarget and templates ({ref, title}, the default " +
+		"first). lang (the person's language, a two-letter code) gives the title and description in it where the profile has them. " +
+		"Read before long_task_prepare; an empty list: no long tasks here. Skill simulator-ai-long-tasks.",
+	"long_task_prepare": "Prepare a long task for the person to start: kind (an id of long_task_kinds whose description fits the " +
+		"request), a short title, target — one of the kind's targets: {mode: template, template: a ref of its templates} | " +
+		"{mode: scratch} | {mode: layer, layerId: an existing layer the person named (check it with layer_get)} | {mode: none}; " +
+		"leave target out when the person did not choose: the kind's defaultTarget — and sources (1..50; a task has at most 50 in all): " +
+		"{kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
 		"text as a file) | " +
 		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a guess; entities by kind — {kind, label?, total, matched}: what the sources " +
-		"hold, in all and fitting the layer, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
-		"Confirm and Cancel into your reply; the draft expires at expiresAt (Unix ms; short-lived — about half an hour by default — " +
+		"hold, in all and fitting the target, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
+		"Confirm and Cancel into your reply; the draft's target names the mode, the template and the layer. The draft expires at expiresAt (Unix ms; short-lived — about half an hour by default — " +
 		"and the card shows that time to the person: never name the draft's lifetime yourself, such as \"until the end of the day\"). It answers at once: with estimating true the estimate " +
 		"is preliminary (rough, by the sources' size) — the estimator reads the sources in the background and its estimate " +
 		"appears on the card by itself (until estimateUntil); do not wait or call again for it: give the person the rough " +
 		"figures as preliminary and say the card will show the exact estimate. ONE prepare per turn: the reply holds one card and a second " +
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
-		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
+		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); invalidParams: a kind, " +
+		"target or template the stand does not take — read long_task_kinds again; notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
 		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, usage.costUsd against capUsd, report, " +
-		"error and taskActorId (the task's thread). For \"how is the migration going\".",
+		"error and taskActorId (the task's thread). For \"how is the task going\".",
 	"long_task_list": "The person's long tasks, newest first: status [\"active\"] (default: queued, preparing, running, " +
 		"waiting_input — NOT completed), [\"all\"], or distinct statuses; limit 1..50 (20), offset. Find the task a request is about before get, message, " +
 		"add_source or cancel; include completed when looking for a task on a layer or asking how one went.",
@@ -60,57 +70,78 @@ var longTaskDescriptions = map[string]string{
 		"(its run stops within seconds: long_task_get shows canceled).",
 }
 
-// longTaskKind is one kind as long_task_kinds describes it.
+// longTaskKind is one kind as long_task_kinds tells the agent of it: sim-api's knobs and what its
+// profile's manifest says (description, inputs, clarify; none without a manifest).
 type longTaskKind struct {
-	ID      string          `json:"id"`
-	Title   string          `json:"title"`
-	Does    string          `json:"does"`
-	Inputs  []longTaskInput `json:"inputs"`
-	Clarify []string        `json:"clarify"`
-}
-
-type longTaskInput struct {
-	Name        string `json:"name"`
-	Required    bool   `json:"required"`
-	Description string `json:"description"`
+	ID            string                            `json:"id"`
+	Title         string                            `json:"title"`
+	Description   string                            `json:"description,omitempty"`
+	Inputs        []publicapi.LongTaskManifestInput `json:"inputs,omitempty"`
+	Clarify       []publicapi.LongTaskClarification `json:"clarify,omitempty"`
+	Targets       []string                          `json:"targets"`
+	DefaultTarget string                            `json:"defaultTarget"`
+	Templates     []publicapi.LongTaskTemplate      `json:"templates,omitempty"`
 }
 
 type longTaskKinds struct {
 	Kinds []longTaskKind `json:"kinds"`
 }
 
-// longTaskKindList describes contracts.LongTaskKinds, in that order (TestLongTaskKinds).
-var longTaskKindList = []longTaskKind{{
-	ID:    "migration",
-	Title: "Migration into the digital twin",
-	Does: "Reads a company's raw sources (its site, documents, pasted text) and builds its digital twin on a DTO layer made from " +
-		"the Adam & Eve template: closes the template's holes, creates actors, accounts and transactions, and reports source " +
-		"coverage, holes closed or unresolvable and spending. Tens of minutes to hours; uses the internet.",
-	Inputs: []longTaskInput{
-		{"title", true, "Short title (≤ 200 characters), e.g. the company's name"},
-		{"layerId", false, "An existing DTO layer to fill (the layer in the context); none: a new layer from the Adam & Eve template"},
-		{"sources", true, "1..50 raw sources: url (a site or page), text (pasted), attachment (a file the person attached, by its id)"},
-	},
-	Clarify: []string{
-		"Target: the DTO layer in the context, or a new one from the Adam & Eve template",
-		"Sources: every site, file and text the person wants read (more can be added later)",
-	},
-}}
+type longTaskKindsInput struct {
+	Lang string `json:"lang"`
+}
+
+const longTaskKindsInputSchema = `{"type":"object","additionalProperties":false,"properties":{"lang":{"type":"string",` +
+	`"pattern":"^[a-z]{2}$","description":"The person's language, a two-letter code (uk, en): the title and description in it where the kind's profile has them"}}}`
+
+// describeLongTaskKinds tells the agent of each kind: its title and description in lang where the
+// manifest has them, else sim-api's title and the manifest's own description. A manifest of another
+// kind's id is not this kind's and is left out.
+func describeLongTaskKinds(list publicapi.LongTaskKindList, lang string) longTaskKinds {
+	out := longTaskKinds{Kinds: make([]longTaskKind, 0, len(list.List))}
+	for _, k := range list.List {
+		v := longTaskKind{ID: k.ID, Title: k.Title, Targets: k.Targets, DefaultTarget: k.DefaultTarget, Templates: k.Templates}
+		if m, ok := publicapi.ReadLongTaskManifest(k.Manifest); ok && (m.ID == "" || m.ID == k.ID) {
+			v.Description, v.Inputs, v.Clarify = m.Description, m.Inputs, m.Clarify
+			if v.Title == "" {
+				v.Title = m.Title
+			}
+			if local, ok := m.I18n[lang]; ok && lang != "" {
+				v.Title = cmp.Or(local.Title, v.Title)
+				v.Description = cmp.Or(local.Description, v.Description)
+			}
+		}
+		v.Title = cmp.Or(v.Title, k.ID)
+		out.Kinds = append(out.Kinds, v)
+	}
+	return out
+}
 
 func addLongTasks(s *server.MCPServer, c *publicapi.Client) {
 	schemas, err := contracts.LongTaskSchemas()
 	if err != nil {
 		panic(err)
 	}
+	if _, ok := schemas["ai/long_task/kinds"]; !ok {
+		panic("long task contract lacks ai/long_task/kinds")
+	}
 	kinds := mcp.NewTool("long_task_kinds", mcp.WithDescription(longTaskDescriptions["long_task_kinds"]),
-		mcp.WithRawInputSchema(json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)),
+		mcp.WithRawInputSchema(json.RawMessage(longTaskKindsInputSchema)),
 		mcp.WithOutputSchema[longTaskKinds](), mcp.WithReadOnlyHintAnnotation(true), mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithIdempotentHintAnnotation(true))
-	s.AddTool(kinds, func(_ context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		if _, err := decode[struct{}](r); err != nil {
+	s.AddTool(kinds, func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		in, err := decode[longTaskKindsInput](r)
+		if err != nil {
 			return failure(err), nil
 		}
-		return mcp.NewToolResultStructuredOnly(longTaskKinds{longTaskKindList}), nil
+		if in.Lang != "" && !validLang(in.Lang) {
+			return failure(errors.New("lang: a two-letter language code such as uk or en")), nil
+		}
+		list, err := c.LongTaskKinds(ctx)
+		if err != nil {
+			return result(list, err), nil
+		}
+		return mcp.NewToolResultStructuredOnly(describeLongTaskKinds(list, in.Lang)), nil
 	})
 	// Sources may carry pasted text: those inputs get the console's request-sized bound.
 	addLongTaskTool(s, "long_task_prepare", schemas["ai/long_task/prepare"], longTaskHints{}, maxConsoleInput, c.PrepareLongTask)
@@ -120,6 +151,10 @@ func addLongTasks(s *server.MCPServer, c *publicapi.Client) {
 	addLongTaskTool(s, "long_task_add_source", schemas["ai/long_task/source/add"], longTaskHints{}, maxConsoleInput, c.AddLongTaskSources)
 	// Cancelling twice leaves the task canceled as once did.
 	addLongTaskTool(s, "long_task_cancel", schemas["ai/long_task/cancel"], longTaskHints{destructive: true, idempotent: true}, 4096, c.CancelLongTask)
+}
+
+func validLang(lang string) bool {
+	return len(lang) == 2 && lang[0] >= 'a' && lang[0] <= 'z' && lang[1] >= 'a' && lang[1] <= 'z'
 }
 
 type longTaskHints struct{ read, destructive, idempotent bool }

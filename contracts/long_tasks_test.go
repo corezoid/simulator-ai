@@ -26,8 +26,8 @@ func TestLongTaskSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "f36615479065f9d13c65e47339c2a7925e05e431" || strings.Contains(source.Source, "PENDING") ||
-		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 6 {
+	if source.Revision != "417f0d108afb3217075443bf345d7f907fe4f217" || strings.Contains(source.Source, "PENDING") ||
+		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 7 {
 		t.Fatal("long task contract source pin drift")
 	}
 }
@@ -52,19 +52,29 @@ func TestLongTaskSchemas(t *testing.T) {
 	fifty := strings.TrimSuffix(strings.Repeat(`{"kind":"text","text":"x"},`, 51), ",")
 	for method, tc := range map[string]struct{ valid, invalid []string }{
 		"ai/long_task/prepare": {[]string{
-			`{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"}]}`,
-			`{"kind":"migration","title":"T","layerId":"L","sources":[{"kind":"text","text":"x"},{"kind":"attachment","attachmentId":7}]}`,
+			`{"kind":"extraction","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"layer","layerId":"L"},"sources":[{"kind":"text","text":"x"},{"kind":"attachment","attachmentId":7}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"template","template":"tpl"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"scratch"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"none"},"sources":[{"kind":"text","text":"x"}]}`,
 		}, []string{
-			`{}`, `{"kind":"migration","title":"T"}`, `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
-			`{"kind":"migration","title":"","sources":[{"kind":"text","text":"x"}]}`, `{"kind":"migration","title":"T","sources":[]}`,
-			`{"kind":"migration","title":"T","sources":[{"kind":"file","text":"x"}]}`,
-			`{"kind":"migration","title":"T","sources":[{"kind":"attachment","attachmentId":0}]}`,
-			`{"kind":"migration","title":"T","sources":[{"kind":"url","url":"https://a","path":"/x"}]}`,
-			`{"kind":"migration","title":"T","layerId":"` + long + `","sources":[{"kind":"text","text":"x"}]}`,
-			`{"kind":"migration","title":"` + long[:201] + `","sources":[{"kind":"text","text":"x"}]}`,
-			`{"kind":"migration","title":"T","sources":[` + fifty + `]}`,
-			`{"kind":"migration","title":"T","sources":[{"kind":"text","text":"x"}],"accId":"other"}`,
+			`{}`, `{"kind":"k","title":"T"}`, `{"kind":"","title":"T","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"","sources":[{"kind":"text","text":"x"}]}`, `{"kind":"k","title":"T","sources":[]}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"file","text":"x"}]}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"attachment","attachmentId":0}]}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"url","url":"https://a","path":"/x"}]}`,
+			`{"kind":"k","title":"T","layerId":"L","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"copy"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"layer","layerId":""},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"layer","layerId":"` + long[:65] + `"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"template","template":"` + long[:129] + `"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","target":{"mode":"none","graphId":"G"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"` + long[:201] + `","sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","sources":[` + fifty + `]}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"accId":"other"}`,
 		}},
+		"ai/long_task/kinds":  {[]string{`{}`}, []string{`{"kind":"k"}`, `{"accId":"other"}`}},
 		"ai/long_task/get":    {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":""}`, `{"taskId":7}`, `{"taskId":"t","full":true}`}},
 		"ai/long_task/cancel": {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":"` + long + `"}`}},
 		"ai/long_task/list": {[]string{`{}`, `{"status":["all"],"limit":50,"offset":0}`, `{"status":["running","waiting_input","completed"]}`},
@@ -109,7 +119,17 @@ func TestLongTaskSchemasRefuseDrift(t *testing.T) {
 		{`"name": "ai/long_task/cancel"`, `"name": "ai/long_task/confirm"`},
 		{`"x-scope": "actors.readonly"`, `"x-scope": "actors.management"`},
 		{`"x-audience": "public"`, `"x-audience": "internal"`},
-		{`"name": "layerId"`, `"name": "parentLayerId"`},
+		{`"name": "target"`, `"name": "destination"`},
+		{`"name": "ai/long_task/kinds"`, `"name": "ai/long_task/kinds/list"`},
+		{`"enum": [
+                  "template",
+                  "scratch",`, `"enum": [
+                  "template",
+                  "copy",`},
+		{`"max=64"`, `"max=255"`},
+		{`"required": [
+              "mode"
+            ]`, `"required": []`},
 		{`"max=50",
               "dive"`, `"max=100",
               "dive"`},

@@ -26,12 +26,40 @@ type LongTaskSourceInput struct {
 	AttachmentID int64  `json:"attachmentId,omitempty"`
 }
 
-// LongTaskPrepareInput is the long_task_prepare input; LayerID empty: a new layer from the template.
+// LongTaskPrepareInput is the long_task_prepare input; Target nil: the kind's defaultTarget.
 type LongTaskPrepareInput struct {
 	Kind    string                `json:"kind"`
 	Title   string                `json:"title"`
-	LayerID string                `json:"layerId,omitempty"`
+	Target  *LongTaskTargetIn     `json:"target,omitempty"`
 	Sources []LongTaskSourceInput `json:"sources"`
+}
+
+// LongTaskTargetIn is what a task writes into, one of its kind's targets (ai/long_task/kinds):
+// template (a new layer from Template, a ref of the kind's templates; "" — its first), scratch (a new
+// empty layer), layer (the layer LayerID) or none (no layer).
+type LongTaskTargetIn struct {
+	Mode     string `json:"mode"`
+	Template string `json:"template,omitempty"`
+	LayerID  string `json:"layerId,omitempty"`
+}
+
+// check refuses what sim-api refuses before any call: an unknown mode, layerId with any mode but
+// layer (and layer without one), template with any mode but template, and ids past their bounds.
+func (t *LongTaskTargetIn) check() error {
+	if t == nil {
+		return nil
+	}
+	ok := slices.Contains(contracts.LongTaskTargetModes, t.Mode) && (t.Mode == "layer") == (t.LayerID != "") &&
+		(t.Template == "" || t.Mode == "template") && len(t.Template) <= 128 && strings.TrimSpace(t.Template) == t.Template
+	if ok && t.LayerID != "" {
+		ok = validID(t.LayerID) && len(t.LayerID) <= 64 && strings.TrimSpace(t.LayerID) == t.LayerID
+	}
+	if !ok {
+		return errors.New("target: {mode: template, template?: a ref of the kind's templates} | {mode: scratch} | " +
+			"{mode: layer, layerId: an existing layer's id} | {mode: none}, one of the kind's targets (long_task_kinds); " +
+			"leave it out for the kind's defaultTarget")
+	}
+	return nil
 }
 
 // LongTaskIDInput names one task (long_task_get, long_task_cancel).
@@ -76,7 +104,7 @@ type LongTaskSourcesInput struct {
 	Sources []LongTaskSourceInput `json:"sources"`
 }
 
-// LongTaskLayer is the target layer; nil (absent) on a draft: a new layer from the kind's template.
+// LongTaskLayer is the layer a task works on.
 type LongTaskLayer struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -134,12 +162,27 @@ type LongTaskEstimateEntity struct {
 	Matched int64  `json:"matched"`
 }
 
+// LongTaskTemplate is a graph-installer template of a kind: its ref and title (the ref while
+// graph-installer has not named it).
+type LongTaskTemplate struct {
+	Ref   string `json:"ref"`
+	Title string `json:"title"`
+}
+
+// LongTaskTarget is what a draft writes into: the mode, the template (mode template) and the layer
+// (the named one, or the new one once it is made; absent until then and for mode none).
+type LongTaskTarget struct {
+	Mode     string            `json:"mode"`
+	Template *LongTaskTemplate `json:"template,omitempty"`
+	Layer    *LongTaskLayer    `json:"layer,omitempty"`
+}
+
 // LongTaskDraft follows the brief's LongTaskDraft: nothing runs until the person confirms it.
 type LongTaskDraft struct {
 	DraftID   string           `json:"draftId"`
 	Kind      string           `json:"kind"`
 	Title     string           `json:"title"`
-	Layer     *LongTaskLayer   `json:"layer,omitempty"`
+	Target    LongTaskTarget   `json:"target"`
 	Sources   []LongTaskSource `json:"sources"`
 	Estimate  LongTaskEstimate `json:"estimate"`
 	CapUSD    float64          `json:"capUsd"`
@@ -268,14 +311,14 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	if e := consoleOnly(c); e != nil {
 		return LongTaskDraft{}, e
 	}
-	if !slices.Contains(contracts.LongTaskKinds, in.Kind) {
-		return LongTaskDraft{}, errors.New("kind must be one of long_task_kinds: " + strings.Join(contracts.LongTaskKinds, ", "))
+	if in.Kind == "" || len(in.Kind) > 64 || strings.TrimSpace(in.Kind) != in.Kind {
+		return LongTaskDraft{}, errors.New("kind: the id of one of long_task_kinds")
 	}
 	if strings.TrimSpace(in.Title) == "" || utf8.RuneCountInString(in.Title) > 200 {
 		return LongTaskDraft{}, errors.New("title: 1..200 characters required")
 	}
-	if in.LayerID != "" && (!validID(in.LayerID) || strings.TrimSpace(in.LayerID) != in.LayerID) {
-		return LongTaskDraft{}, errors.New("layerId: an existing layer's id, or leave it out for a new layer from the template")
+	if e := in.Target.check(); e != nil {
+		return LongTaskDraft{}, e
 	}
 	if e := longTaskSources(in.Sources); e != nil {
 		return LongTaskDraft{}, e
@@ -291,10 +334,31 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	if out.DraftID == "" || out.Kind != in.Kind || len(out.Sources) == 0 {
 		return LongTaskDraft{}, errors.New(longTaskBadDraft + "no draft for the kind sent")
 	}
-	if in.LayerID != "" && (out.Layer == nil || out.Layer.ID != in.LayerID) {
-		return LongTaskDraft{}, errors.New(longTaskBadDraft + "not the layer sent")
+	if e := draftTarget(in.Target, out.Target); e != "" {
+		return LongTaskDraft{}, errors.New(longTaskBadDraft + e)
 	}
 	return out, nil
+}
+
+// draftTarget says how a draft's target is not the one sent ("" when it is): its mode, its template
+// and its layer. Without one sent it is the kind's default, of a known mode.
+func draftTarget(sent *LongTaskTargetIn, got LongTaskTarget) string {
+	if !slices.Contains(contracts.LongTaskTargetModes, got.Mode) {
+		return "no target of a known mode"
+	}
+	if sent == nil {
+		return ""
+	}
+	if got.Mode != sent.Mode {
+		return "not the target sent"
+	}
+	if sent.Template != "" && (got.Template == nil || got.Template.Ref != sent.Template) {
+		return "not the template sent"
+	}
+	if sent.LayerID != "" && (got.Layer == nil || got.Layer.ID != sent.LayerID) {
+		return "not the layer sent"
+	}
+	return ""
 }
 
 // GetLongTask reads one of the caller's tasks through public ai/long_task/get.

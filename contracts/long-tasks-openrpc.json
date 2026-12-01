@@ -45,10 +45,45 @@
           }
         },
         {
-          "name": "layerId",
+          "name": "target",
           "schema": {
-            "type": "string",
-            "description": "The layer to work on; absent — a new layer from the kind's template"
+            "type": "object",
+            "properties": {
+              "layerId": {
+                "type": "string",
+                "description": "Mode layer (required there, refused with any other mode): the layer to work on — a Layers actor the person may view",
+                "maxLength": 64,
+                "x-validation-rules": [
+                  "max=64"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "description": "template — a new layer from one of the kind's templates (template; default: the kind's first); scratch — a new empty layer and its graph, the agent makes the structure; layer — the layer layerId; none — no layer. One of the kind's targets (ai/long_task/kinds)",
+                "enum": [
+                  "template",
+                  "scratch",
+                  "layer",
+                  "none"
+                ],
+                "x-validation-rules": [
+                  "required",
+                  "oneof=template scratch layer none"
+                ]
+              },
+              "template": {
+                "type": "string",
+                "description": "Mode template: the template's ref, one of the kind's templates (ai/long_task/kinds); absent — the kind's first",
+                "maxLength": 128,
+                "x-validation-rules": [
+                  "max=128"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "description": "What the task writes into: a new layer from one of the kind's templates, a new empty layer, a layer of the workspace, or no layer — one of the kind's targets (ai/long_task/kinds); absent — the kind's defaultTarget"
           }
         },
         {
@@ -187,24 +222,6 @@
               "type": "string",
               "description": "Task kind (ai.long.kinds[].id)"
             },
-            "layer": {
-              "type": "object",
-              "properties": {
-                "graphId": {
-                  "type": "string",
-                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
-                },
-                "id": {
-                  "type": "string",
-                  "description": "Layer actor id"
-                },
-                "title": {
-                  "type": "string",
-                  "description": "Layer title"
-                }
-              },
-              "description": "The layer the task works on; null — a new layer from the kind's template"
-            },
             "sources": {
               "type": "array",
               "items": {
@@ -233,6 +250,48 @@
                 }
               },
               "description": "The task's sources"
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on: the one named (mode layer), or the new one once it is made (template, scratch); absent until then and for mode none"
+                },
+                "mode": {
+                  "type": "string",
+                  "description": "template — a new layer from the kind's template (template); scratch — a new empty layer and its graph, the agent makes the structure; layer — the layer the person named; none — no layer"
+                },
+                "template": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "description": "The template's graph-installer ref (ai.long.kinds[].templates)"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The template's title as graph-installer names it; its ref while that is not known"
+                    }
+                  },
+                  "description": "Mode template: the template the new layer is made from"
+                }
+              },
+              "description": "What the task writes into: a new layer from a template, a new empty layer, a named layer, or no layer"
             },
             "title": {
               "type": "string",
@@ -1139,6 +1198,90 @@
       },
       "x-audience": "public",
       "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/kinds",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "defaultTarget": {
+                    "type": "string",
+                    "description": "The target of a task whose prepare names none (a template target: the first of templates)"
+                  },
+                  "estimate": {
+                    "type": "boolean",
+                    "description": "The kind has an estimate profile: a draft's estimate comes from it in the background (Draft.estimating); false — the sources' size heuristic is final"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Kind id: what ai/long_task/prepare takes as kind"
+                  },
+                  "manifest": {
+                    "description": "The kind's long Hermes profile's own description of it (its kind.yaml: what the kind is for, its inputs, what to ask the person), passed through as the profile wrote it; null — the profile has none or its pod did not answer",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "What a task of the kind may write into, the person's choice per task (prepare's target.mode): template — a new layer from one of templates; scratch — a new empty layer, the agent makes the structure; layer — a layer the person names; none — no layer"
+                  },
+                  "templates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "description": "The template's graph-installer ref (ai.long.kinds[].templates)"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The template's title as graph-installer names it; its ref while that is not known"
+                        }
+                      }
+                    },
+                    "description": "The templates a template target may start its layer from, the default first; empty without the template target"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Kind title, as the person sees it (ai.long.kinds[].title)"
+                  }
+                }
+              },
+              "description": "The configured kinds, in the server's order"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
     }
   ]
 }
