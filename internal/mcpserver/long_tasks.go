@@ -28,7 +28,10 @@ var longTaskDescriptions = map[string]string{
 		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a guess; entities by kind — {kind, label?, total, matched}: what the sources " +
 		"hold, in all and fitting the layer, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
-		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
+		"Confirm and Cancel into your reply; the draft expires at expiresAt. It answers at once: with estimating true the estimate " +
+		"is preliminary (rough, by the sources' size) — the estimator reads the sources in the background and its estimate " +
+		"appears on the card by itself (until estimateUntil); do not wait or call again for it: give the person the rough " +
+		"figures as preliminary and say the card will show the exact estimate. ONE prepare per turn: the reply holds one card and a second " +
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
 		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +

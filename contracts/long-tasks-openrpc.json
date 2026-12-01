@@ -171,6 +171,14 @@
               },
               "description": "What the task is expected to take"
             },
+            "estimateUntil": {
+              "type": "integer",
+              "description": "With estimating: until when the background estimate may still come, Unix ms. Past it, a card still estimating shows its estimate as final (rough) — the estimate is not coming"
+            },
+            "estimating": {
+              "type": "boolean",
+              "description": "The estimate is preliminary (rough, by the sources' size): the kind's estimate profile is estimating the sources in the background, and its estimate replaces this one on the card (treeInfo.extra.aiLongTask) with estimating false. Absent — the estimate is final. The draft may be confirmed meanwhile: the task starts with the estimate it has"
+            },
             "expiresAt": {
               "type": "integer",
               "description": "When the draft expires unconfirmed, Unix ms"

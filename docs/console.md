@@ -387,7 +387,10 @@ statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/mess
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
 it and writes a card (`treeInfo.extra.aiLongTask`) into the turn's reply; the person starts the task with Confirm,
-which calls the internal `ai/long_task/confirm` under their own session. Only an AI Console turn's run token may prepare
+which calls the internal `ai/long_task/confirm` under their own session. prepare answers at once: for a kind with an
+estimate profile the estimate is preliminary (the sources' size, `rough`) with `estimating: true` until `estimateUntil`
+(Unix ms), and the profile's estimate rewrites the card in the background — the agent does not wait or call again for
+it, and the person may confirm meanwhile. Only an AI Console turn's run token may prepare
 (`accessDenied` otherwise, and for a run whose turn is not the caller's in this workspace). `taskId` is the decimal id the list gives. A stand without long tasks configured answers every method `notConfigured`. The reply holds one card: a second prepare in the turn replaces it. The client refuses before any
 call a kind the plugin does not describe, a source whose field does not match its kind and a status filter that is not
 `["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, layer or
@@ -395,7 +398,8 @@ task asked for, or a list page longer than `limit`. `long_task_kinds` answers fr
 plugin, without a call.
 
 **Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough,
-entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt}`; get and cancel `LongTask {id, kind, title, status, stage,
+entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
+estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
 usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
 old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is

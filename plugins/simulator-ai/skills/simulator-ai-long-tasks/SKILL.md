@@ -56,8 +56,13 @@ anything else answer in the turn and do not mention long tasks. Status questions
    matched}` — what the sources hold by kind (call it by `label`, else by `kind`), in all and how
    many fit the layer; name the few that matter, e.g. «у джерелах 18 акторів, 15 лягають у шар».
    `estimate.notes`, when present, is the estimator's short remark: pass it on if it matters. A
-   rough estimate may have no entities. The draft lasts until `expiresAt`; after that, prepare again
-   if the person still wants it.
+   rough estimate may have no entities. With `estimating: true` the estimate is preliminary — the
+   sources' size, `rough` — and the estimator is still reading them: its estimate appears on the
+   card by itself (until `estimateUntil`). Do not wait, poll or prepare again for it; say so, e.g.
+   «Попередньо ≈ 1 год · ≈ $12 (груба оцінка за розміром джерел); точна оцінка з'явиться в картці
+   за хвилину-дві. Підтвердити можна й зараз.» The person may confirm before it comes: the task
+   starts all the same. The draft lasts until `expiresAt`; after that, prepare again if the person
+   still wants it.
 
 Never say the task is started, running or queued after `long_task_prepare`: it is a draft until
 the person confirms. If they ask you to start it, tell them only they can, with Confirm in the card.

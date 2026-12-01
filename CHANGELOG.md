@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
+  an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
+  `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both
+  fields; the tool description and the long-tasks skill tell the agent to give the rough figures as preliminary, say
+  the card will show the exact estimate, and not wait or prepare again. Re-pinned to sim-api
+  `feature/CE-16314-ai-long-tasks` `f3661547`.
 - `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
   avatar on the web (the long-task agent has only `web_extract` text, no bytes) sets an actor's picture from the
   image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
@@ -22,7 +28,7 @@
   `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (when a request is a long
   task, what to clarify, the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
   `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
-  of sim-api `feature/CE-16314-ai-long-tasks` `ccc1db21` (re-pin to the develop squash before release).
+  of sim-api `feature/CE-16314-ai-long-tasks` `f3661547` (re-pin to the develop squash before release).
   `contracts.LongTaskSchemas` refuses a changed method set, scope, param or source kind, and adds the bounds sim-api
   keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
   list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and

@@ -144,6 +144,11 @@ type LongTaskDraft struct {
 	Estimate  LongTaskEstimate `json:"estimate"`
 	CapUSD    float64          `json:"capUsd"`
 	ExpiresAt int64            `json:"expiresAt"`
+	// Estimating: Estimate is preliminary (the sources' size heuristic) while the kind's estimate
+	// profile works on them in the background; its estimate comes to the card, not to this answer.
+	// EstimateUntil (Unix ms) is how long the card waits for it.
+	Estimating    bool  `json:"estimating,omitempty"`
+	EstimateUntil int64 `json:"estimateUntil,omitempty"`
 }
 
 // LongTaskUsage is what the task has spent so far.
