@@ -25,6 +25,11 @@ A long task is right when the request needs reading a site or several documents 
 of a graph from them. One record, one link or one small file you can read now with
 `attachment_read` is not a long task: do it in the turn.
 
+The `long_task_*` tools come with every console turn, whatever was asked: their presence is not a
+hint to use them. Offer a long task only when the request fits a kind `long_task_kinds` lists; for
+anything else answer in the turn and do not mention long tasks. Status questions («як там
+міграція?») and adding sources to a task the person already has are fine at any time.
+
 ## Prepare: clarify → prepare → hand over to the person
 
 1. **Clarify** what `long_task_kinds` names, briefly and only what is missing:
