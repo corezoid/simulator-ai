@@ -21,7 +21,7 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "Task kind (ai.long.kinds[].id), e.g. migration",
+            "description": "Task kind (ai.long.kinds[].id)",
             "minLength": 1,
             "x-validation-rules": [
               "required",
@@ -48,7 +48,7 @@
           "name": "layerId",
           "schema": {
             "type": "string",
-            "description": "The layer to work on; absent — a new layer from the kind's template (migration: the Adam \u0026 Eve DTO)"
+            "description": "The layer to work on; absent — a new layer from the kind's template"
           }
         },
         {
@@ -127,14 +127,6 @@
             "estimate": {
               "type": "object",
               "properties": {
-                "accounts": {
-                  "type": "integer",
-                  "description": "Accounts expected to be created"
-                },
-                "actors": {
-                  "type": "integer",
-                  "description": "Actors expected to be created"
-                },
                 "entities": {
                   "type": "array",
                   "items": {
@@ -142,11 +134,15 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "description": "Kind of entity the estimation run names, e.g. forms, actors, accounts, transactions"
+                        "description": "Kind of entity, as the kind's estimate profile names it (e.g. forms, actors, accounts, transactions, holes)"
+                      },
+                      "label": {
+                        "type": "string",
+                        "description": "The kind's name for the person, as the estimate profile gives it; absent — show kind"
                       },
                       "matched": {
                         "type": "integer",
-                        "description": "How many of them fit the task's layer (its templates and branches)"
+                        "description": "How many of them fit the task's layer"
                       },
                       "total": {
                         "type": "integer",
@@ -154,23 +150,19 @@
                       }
                     }
                   },
-                  "description": "Entities the sources hold by kind: how many in all and how many fit the task's layer; absent for a rough estimate"
+                  "description": "Entities the sources hold by kind, in the estimate profile's order: how many in all and how many fit the task's layer; absent when a source was estimated by the heuristic"
                 },
-                "holes": {
-                  "type": "integer",
-                  "description": "Template holes the sources are expected to close"
+                "notes": {
+                  "type": "string",
+                  "description": "What the estimate profile says of its estimate (short, its own words)"
                 },
                 "rough": {
                   "type": "boolean",
-                  "description": "A heuristic by the sources' size: the estimation run was not available"
+                  "description": "A guess: a heuristic by the sources' size (the estimate profile was not available), or the profile's own rough estimate"
                 },
                 "seconds": {
                   "type": "integer",
                   "description": "Expected duration, seconds"
-                },
-                "transactions": {
-                  "type": "integer",
-                  "description": "Transactions expected to be written"
                 },
                 "usd": {
                   "type": "number",

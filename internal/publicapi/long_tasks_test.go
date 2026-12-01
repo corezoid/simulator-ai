@@ -19,7 +19,9 @@ const longTaskJSON = `{"id":"7","kind":"migration","title":"Vodafone","status":"
 func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string {
 		return `{"draftId":"d1","kind":"migration","title":"Vodafone","layer":null,"sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"ready"},` +
-			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"usd":8.1,"rough":false,"holes":104},"capUsd":15,"expiresAt":1764500000000}`
+			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"usd":8.1,"rough":false,` +
+			`"entities":[{"kind":"holes","label":"Template holes","total":104,"matched":98},{"kind":"actors","total":18,"matched":15}],` +
+			`"notes":"the price list repeats the site"},"capUsd":15,"expiresAt":1764500000000}`
 	})
 	got, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "Vodafone", Sources: []LongTaskSourceInput{
 		{Kind: "url", URL: " https://www.vodafone.ua/\n"}, {Kind: "text", Text: "notes"}}}) // sim-api trims a url: sent trimmed
@@ -39,7 +41,9 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	if _, sent := params["layerId"]; sent {
 		t.Fatal("layerId sent without one: a new layer from the template is the backend's default")
 	}
-	if got.DraftID != "d1" || got.Layer != nil || got.Estimate.USD != 8.1 || got.Estimate.Holes == nil || *got.Estimate.Holes != 104 || got.CapUSD != 15 {
+	if got.DraftID != "d1" || got.Layer != nil || got.Estimate.USD != 8.1 || got.CapUSD != 15 ||
+		len(got.Estimate.Entities) != 2 || got.Estimate.Entities[0] != (LongTaskEstimateEntity{Kind: "holes", Label: "Template holes", Total: 104, Matched: 98}) ||
+		got.Estimate.Entities[1] != (LongTaskEstimateEntity{Kind: "actors", Total: 18, Matched: 15}) || got.Estimate.Notes != "the price list repeats the site" {
 		t.Fatalf("draft %+v", got)
 	}
 }

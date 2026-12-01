@@ -12,15 +12,17 @@
 - AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
   — today the kind `migration`, a company's sites, files and text into its digital twin on a DTO layer from the Adam
   & Eve template — to a separate long-running agent. `long_task_kinds` (static, from the plugin) describes the kinds;
-  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise) makes a draft with an estimate (optional
-  `entities [{kind, total, matched}]`: what the sources hold by kind, in all and fitting the layer) and puts a card with Confirm into the reply: the person starts the task with that click (internal
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise) makes a draft with an estimate (seconds, usd, rough;
+  `entities [{kind, label?, total, matched}]`: what the sources hold by kind — the kind's estimate profile's own kinds,
+  in its order — in all and fitting the layer; `notes`: the profile's short remark; no fixed holes / actors / accounts /
+  transactions fields, which sim-api dropped when everything of a kind moved to the long Hermes profiles) and puts a card with Confirm into the reply: the person starts the task with that click (internal
   `ai/long_task/confirm`; it and `decline` are never tools), and the tool description forbids saying it runs before then.
   `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
   back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
   `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (when a request is a long
   task, what to clarify, the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
   `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
-  of sim-api `feature/CE-16314-ai-long-tasks` `dde481d9` (re-pin to the develop squash before release).
+  of sim-api `feature/CE-16314-ai-long-tasks` `ccc1db21` (re-pin to the develop squash before release).
   `contracts.LongTaskSchemas` refuses a changed method set, scope, param or source kind, and adds the bounds sim-api
   keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
   list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and

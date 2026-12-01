@@ -46,8 +46,13 @@ of a graph from them. One record, one link or one small file you can read now wi
    the request go into this one draft; a second company is a second request after this one.
 4. **Hand over.** Say what will happen, the estimate and the cap, and ask for the click, e.g.
    «Міграція · 2 джерела · ≈ 40 хв · ≈ $8, стеля $15. Натисніть «Підтвердити» в картці, щоб
-   запустити.» When `estimate.rough` is true, call it a rough estimate. The draft lasts until
-   `expiresAt`; after that, prepare again if the person still wants it.
+   запустити.» When `estimate.rough` is true, call it a rough estimate. What the work covers is
+   `estimate.entities`, the kind's own counts (no fixed fields): each `{kind, label?, total,
+   matched}` — what the sources hold by kind (call it by `label`, else by `kind`), in all and how
+   many fit the layer; name the few that matter, e.g. «у джерелах 18 акторів, 15 лягають у шар».
+   `estimate.notes`, when present, is the estimator's short remark: pass it on if it matters. A
+   rough estimate may have no entities. The draft lasts until `expiresAt`; after that, prepare again
+   if the person still wants it.
 
 Never say the task is started, running or queued after `long_task_prepare`: it is a draft until
 the person confirms. If they ask you to start it, tell them only they can, with Confirm in the card.

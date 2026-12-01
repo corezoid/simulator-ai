@@ -110,23 +110,26 @@ type LongTaskSource struct {
 	DuplicateOf string `json:"duplicateOf,omitempty"`
 }
 
-// LongTaskEstimate is the draft's estimate; Rough: a size heuristic, not an estimation run.
+// LongTaskEstimate is the draft's estimate. sim-api knows no kind: what is counted is the kind's
+// estimate profile's. Rough: a guess — a size heuristic (the profile was not available) or the
+// profile's own rough estimate.
 type LongTaskEstimate struct {
-	Seconds      int64   `json:"seconds"`
-	USD          float64 `json:"usd"`
-	Rough        bool    `json:"rough"`
-	Holes        *int64  `json:"holes,omitempty"`
-	Actors       *int64  `json:"actors,omitempty"`
-	Accounts     *int64  `json:"accounts,omitempty"`
-	Transactions *int64  `json:"transactions,omitempty"`
-	// Entities: what the sources hold by kind, in all and fitting the layer; absent for a rough estimate.
+	Seconds int64   `json:"seconds"`
+	USD     float64 `json:"usd"`
+	Rough   bool    `json:"rough"`
+	// Entities: what the sources hold by kind, in the profile's order, in all and fitting the layer;
+	// absent when a source was estimated by the heuristic.
 	Entities []LongTaskEstimateEntity `json:"entities,omitempty"`
+	// Notes: what the estimate profile says of its estimate, short.
+	Notes string `json:"notes,omitempty"`
 }
 
-// LongTaskEstimateEntity is one kind of entity in a task's sources (forms, actors, accounts,
-// transactions, or a kind the estimation run names): how many there are, how many fit the layer.
+// LongTaskEstimateEntity is one kind of entity in a task's sources, as the kind's estimate profile
+// names it (e.g. holes, forms, actors, accounts, transactions) with an optional Label for the
+// person: how many there are and how many fit the layer.
 type LongTaskEstimateEntity struct {
 	Kind    string `json:"kind"`
+	Label   string `json:"label,omitempty"`
 	Total   int64  `json:"total"`
 	Matched int64  `json:"matched"`
 }
