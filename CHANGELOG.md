@@ -41,6 +41,15 @@
   The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
   prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
   and the Hermes relay need the group name too.
+- `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
+  of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
+  100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
+  spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw
+  order, which ran columns together or put a statement on one line. The text goes as its own text block with its
+  line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
+  line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
+  262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
+  way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
 
 - `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
   CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
@@ -57,6 +66,14 @@
   repeats, pending, close and who may drive whose console. Pinned as its own projection
   (`contracts/console-command-openrpc.json`, sim-api develop `e333d9c5`) by
   `cmd/gen-graph-contract -profile console-command`.
+
+- `reactions_list` with `view: "tree"` is bounded on big actors, as the legacy API was (sim-api
+  develop c002b5b3): on an actor with more than 100 reactions, a tree read without
+  `childrenLimit` answers `view: "thread"`. Each top-level reaction comes with its 3 newest direct replies, and
+  every row carries `childrenCount`. Up to 100 reactions keep the full tree. The tool description and the
+  reactions skill say how to read the rest (`view: "tree"`, `parentId`, cursor paging).
+  `contracts/parity-openrpc.json` re-projects `reaction/list` only: two param descriptions change, and
+  `parity-source.json` records it under `treeBound`.
 
 - `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
   the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last

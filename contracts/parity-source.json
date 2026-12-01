@@ -50,5 +50,13 @@
    "actor/picture/set_from_url"
   ],
   "note": "actor_picture_set_from_url; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
+  },
+ "treeBound": {
+  "source": "sim-api develop c002b5b3 (legacy 100-reaction tree bound), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "649bc6f4ffeb0373712bdd6bd7ee988c83f79388698f0f772f155377fdd0fa15",
+  "methods": [
+   "reaction/list"
+  ],
+  "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
  }
 }

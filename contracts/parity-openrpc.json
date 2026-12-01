@@ -4966,7 +4966,7 @@
      "required": false,
      "schema": {
       "default": "tree",
-      "description": "List projection: tree (top-level reactions with replies), flat (all in time order) or thread (one thread; cursor pagination only)",
+      "description": "List projection: tree (top-level reactions with replies; served bounded and reported as thread on an actor with more than 100 reactions when childrenLimit is omitted), flat (all in time order) or thread (one thread; cursor pagination only)",
       "enum": [
        "tree",
        "flat",
@@ -5138,7 +5138,7 @@
      "name": "childrenLimit",
      "required": false,
      "schema": {
-      "description": "Direct replies returned per root in tree view",
+      "description": "Direct replies returned per parent in tree view (cursor pagination). Omitted: every descendant, or the 3 newest per parent on an actor with more than 100 reactions",
       "maximum": 100,
       "minimum": 1,
       "type": "integer"
