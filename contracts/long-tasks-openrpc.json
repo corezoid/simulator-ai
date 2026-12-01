@@ -169,6 +169,10 @@
             "layer": {
               "type": "object",
               "properties": {
+                "graphId": {
+                  "type": "string",
+                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                },
                 "id": {
                   "type": "string",
                   "description": "Layer actor id"
@@ -281,6 +285,10 @@
             "layer": {
               "type": "object",
               "properties": {
+                "graphId": {
+                  "type": "string",
+                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                },
                 "id": {
                   "type": "string",
                   "description": "Layer actor id"
@@ -303,6 +311,63 @@
             "report": {
               "type": "string",
               "description": "The agent's latest report (Markdown)"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "description": "created — the task made it; updated — the task changed an actor that was there"
+                      },
+                      "formId": {
+                        "type": "integer",
+                        "description": "The actor's template (form) id"
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Actor id: open it with the host's actor opener"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Actor title, as it was when the task read it"
+                      }
+                    }
+                  },
+                  "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                },
+                "actorsTotal": {
+                  "type": "integer",
+                  "description": "How many actors the task created or changed in all"
+                },
+                "createdTotal": {
+                  "type": "integer",
+                  "description": "How many of them the task created"
+                },
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on"
+                }
+              },
+              "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
             },
             "sources": {
               "type": "array",
@@ -457,6 +522,10 @@
                   "layer": {
                     "type": "object",
                     "properties": {
+                      "graphId": {
+                        "type": "string",
+                        "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                      },
                       "id": {
                         "type": "string",
                         "description": "Layer actor id"
@@ -479,6 +548,63 @@
                   "report": {
                     "type": "string",
                     "description": "The agent's latest report (Markdown)"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "actors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "change": {
+                              "type": "string",
+                              "description": "created — the task made it; updated — the task changed an actor that was there"
+                            },
+                            "formId": {
+                              "type": "integer",
+                              "description": "The actor's template (form) id"
+                            },
+                            "id": {
+                              "type": "string",
+                              "description": "Actor id: open it with the host's actor opener"
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "Actor title, as it was when the task read it"
+                            }
+                          }
+                        },
+                        "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                      },
+                      "actorsTotal": {
+                        "type": "integer",
+                        "description": "How many actors the task created or changed in all"
+                      },
+                      "createdTotal": {
+                        "type": "integer",
+                        "description": "How many of them the task created"
+                      },
+                      "layer": {
+                        "type": "object",
+                        "properties": {
+                          "graphId": {
+                            "type": "string",
+                            "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                          },
+                          "id": {
+                            "type": "string",
+                            "description": "Layer actor id"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Layer title"
+                          }
+                        },
+                        "description": "The layer the task works on"
+                      }
+                    },
+                    "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
                   },
                   "sources": {
                     "type": "array",
@@ -616,7 +742,7 @@
           "properties": {
             "delivered": {
               "type": "string",
-              "description": "steer — handed to the running segment now; inbox — kept for the task's next segment (a waiting task wakes up)"
+              "description": "steer — handed to the running iteration now; inbox — kept for the task's next iteration (a waiting task wakes up)"
             },
             "sources": {
               "type": "array",
@@ -844,6 +970,10 @@
             "layer": {
               "type": "object",
               "properties": {
+                "graphId": {
+                  "type": "string",
+                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                },
                 "id": {
                   "type": "string",
                   "description": "Layer actor id"
@@ -866,6 +996,63 @@
             "report": {
               "type": "string",
               "description": "The agent's latest report (Markdown)"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "description": "created — the task made it; updated — the task changed an actor that was there"
+                      },
+                      "formId": {
+                        "type": "integer",
+                        "description": "The actor's template (form) id"
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Actor id: open it with the host's actor opener"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Actor title, as it was when the task read it"
+                      }
+                    }
+                  },
+                  "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                },
+                "actorsTotal": {
+                  "type": "integer",
+                  "description": "How many actors the task created or changed in all"
+                },
+                "createdTotal": {
+                  "type": "integer",
+                  "description": "How many of them the task created"
+                },
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on"
+                }
+              },
+              "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
             },
             "sources": {
               "type": "array",

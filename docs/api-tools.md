@@ -146,11 +146,11 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `long_task_kinds` (the kinds the plugin teaches, with inputs and what to clarify; no call) | — |
 | `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `layerId`, `sources`) |
 | `long_task_get` · `long_task_list` · `long_task_cancel` (destructive) | `ai/long_task/get` · `ai/long_task/list` · `ai/long_task/cancel` |
-| `long_task_message` (steer the running step or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
+| `long_task_message` (steer the running iteration or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
 
 `ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
 UI's, as is `ai/long_task/decline`; none is a tool. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api `feature/CE-16314-ai-long-tasks` `23033bc6` (`long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api `feature/CE-16314-ai-long-tasks` `b5c5767d` (`long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`.
 
 The connected backend must expose the public methods listed above. Missing methods fail

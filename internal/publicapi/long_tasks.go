@@ -79,6 +79,25 @@ type LongTaskSourcesInput struct {
 type LongTaskLayer struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// GraphID is the graph the layer belongs to (open the layer under it); "" for a layer of no graph.
+	GraphID string `json:"graphId,omitempty"`
+}
+
+// LongTaskResult is what a task produced so far: its layer and the actors it created or changed
+// (newest first, at most 20; the totals count all).
+type LongTaskResult struct {
+	Layer        *LongTaskLayer        `json:"layer,omitempty"`
+	Actors       []LongTaskResultActor `json:"actors,omitempty"`
+	ActorsTotal  int64                 `json:"actorsTotal,omitempty"`
+	CreatedTotal int64                 `json:"createdTotal,omitempty"`
+}
+
+// LongTaskResultActor is one actor a task created (change created) or changed (updated).
+type LongTaskResultActor struct {
+	ID     string `json:"id"`
+	Title  string `json:"title,omitempty"`
+	FormID int64  `json:"formId,omitempty"`
+	Change string `json:"change,omitempty"`
 }
 
 // LongTaskSource is one source of a draft or task as sim-api tracks it.
@@ -127,6 +146,7 @@ type LongTask struct {
 	Stage       string           `json:"stage"`
 	Percent     int64            `json:"percent"`
 	Layer       *LongTaskLayer   `json:"layer,omitempty"`
+	Result      *LongTaskResult  `json:"result,omitempty"`
 	TaskActorID string           `json:"taskActorId"`
 	Sources     []LongTaskSource `json:"sources"`
 	Question    string           `json:"question,omitempty"`
@@ -144,7 +164,7 @@ type LongTaskList struct {
 	List []LongTask `json:"list"`
 }
 
-// LongTaskMessageResult says how the message reached the task: steer (into the running segment) or
+// LongTaskMessageResult says how the message reached the task: steer (into the running iteration) or
 // inbox (at the next one); Sources are the task's sources after the message's files.
 type LongTaskMessageResult struct {
 	Delivered string           `json:"delivered"`
@@ -313,7 +333,7 @@ func (c *Client) ListLongTasks(ctx context.Context, in LongTaskListInput) (LongT
 }
 
 // MessageLongTask sends the task agent a message through public ai/long_task/message: into the
-// running segment (steer) or at the next one (inbox); attached files become sources.
+// running iteration (steer) or at the next one (inbox); attached files become sources.
 func (c *Client) MessageLongTask(ctx context.Context, in LongTaskMessageInput) (LongTaskMessageResult, error) {
 	if e := consoleOnly(c); e != nil {
 		return LongTaskMessageResult{}, e

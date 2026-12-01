@@ -1,6 +1,6 @@
 {
   "source": "sim-api feature/CE-16314-ai-long-tasks public OpenRPC (go run ./cmd/api-contract -public on a clean archive of the revision), projected by cmd/gen-graph-contract -profile long-tasks",
-  "revision": "23033bc6d0e0bc67498ba571b4badb3e6c72894b",
-  "projectionSha256": "eeb1bcd1e77aafe41f8d97f3795747ae23d236cf9bd65da3daacd0a05044307b",
+  "revision": "b5c5767dba01a2f3615ba03349af51d5a52d1426",
+  "projectionSha256": "366899898dbfe1961c39efb35b3147a1fa5855b8b741b3b3222dd858aa432f2a",
   "methods": 6
 }
