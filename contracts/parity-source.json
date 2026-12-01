@@ -52,12 +52,12 @@
   "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
  },
  "groupDetails": {
-  "source": "sim-api feature/CE-16322-group-details ad2035ad (group details: group/actor/stats/get, group/list saIds), internal/server/testdata/public-openrpc.json",
+  "source": "sim-api develop SQUASH_SHA (group details: group/actor/stats/get, group/list saIds; pong/sim-api!620), internal/server/testdata/public-openrpc.json",
   "documentSha256": "763154efae7c57b27fa5ed822acf2fb9cb5f9e7af0f0c7b729964afeb7a6a329",
   "methods": [
    "group/list",
    "group/actor/stats/get"
   ],
-  "note": "Only these two are projected from this document, from the sim-api branch that serves them first; re-pin to the develop squash before release. The next whole-projection re-pin from develop drops this record."
+  "note": "Only these two are projected from this document; the next whole-projection re-pin from develop drops this record."
  }
 }

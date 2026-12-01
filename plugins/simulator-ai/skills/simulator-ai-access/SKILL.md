@@ -78,12 +78,17 @@ Both put a `sign` or `reject` reaction on the request's event unless `mirrorSign
 A group is a subject like a person: a rule for its `id` covers every member.
 
 - `groups_list {query?}` finds a group by name: `id` (the `userId` of rules), `saId`, `userCount`
-  and `apiCount`. These counts are as of your sign-in; `groups_list {saIds: [saId]}` with at most
-  20 ids reads them fresh and finds a group created since (more ids: neither).
-- "Who of the group signed it?": `group_actor_stats_get {actorId, groupId: saId}` answers
-  `total`, `sign`, `ds` and `done` (members counted once per type, over the whole group). Pass
-  the group's `saId`, never its `id`. `accessDenied` means the group is not on the actor's rules
-  or its template's default access (`access_rules_get` shows them), or you lack `view` on the
-  actor or the workspace's `viewUsers` permission: report it, never as zero.
+  and `apiCount`. These counts are as of your sign-in. `groups_list {saIds: [saId]}` naming at most
+  20 groups also finds one created since sign-in (unless renamed before the platform saw it);
+  when that page holds at most 20 groups, their counts are re-read from SuperAdmin where it
+  answers, otherwise they stay as of sign-in.
+- "How many of the group signed it?": `group_actor_stats_get {actorId, groupId: saId}` answers
+  `total`, `sign`, `ds` and `done` (members counted once per type, over the whole group) — numbers
+  only. Names come only from `reactions_list` (`types: [sign]` with cursor paging, `with: [user]`), which cannot tell
+  which of those people are in the group. Pass the group's `saId`, never its `id`.
+  `accessDenied` means the group is not on the actor's rules or its template's default access
+  (`access_rules_get` shows them), or you lack `view` on the actor or the workspace's `viewUsers`
+  permission: report it, never as zero. `notFound` means no such group in the workspace: check
+  that you passed its `saId`, not its `id`; otherwise it was deleted since sign-in.
   With `capped: true` the counts cover only the members read (a very large group, or a failed
   page): say so.

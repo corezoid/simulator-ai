@@ -257,6 +257,13 @@ func TestConsoleFailures(t *testing.T) {
 		{"develop release is not ready production", "smart_form_release_get", `{"appId":"app1","releaseId":9}`,
 			map[string]string{"release/get": `"result":{"id":9,"actorId":"app1","envId":1,"sourceEnvId":2,"releaseNumber":2,"status":"active"}`}, "not a production release"},
 		{"catalog page must be well formed", "flowchart_blocks_list", `{}`, map[string]string{"form/flowchart-block/search": `"result":{"list":[]}`}, "invalid native block catalog page"},
+		{"a group off the actor's rules is refused", "group_actor_stats_get", `{"actorId":"a1","groupId":5120}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":1,"message":"the group is not a subject of the actor's access rules","data":{"reason":"accessDenied"}}`},
+			"reason=accessDenied"},
+		{"a group's id passed as its saId is not found", "group_actor_stats_get", `{"actorId":"a1","groupId":9}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":1,"message":"group 9","data":{"reason":"notFound"}}`}, "reason=notFound"},
+		{"an older backend without the method says so", "group_actor_stats_get", `{"actorId":"a1","groupId":5120}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":-32601,"message":"Method not found","data":{"reason":"methodNotFound"}}`}, "reason=methodNotFound"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -416,7 +423,7 @@ func TestConsolePeopleTools(t *testing.T) {
 	send, calls := consoleServer(t, map[string]string{
 		"user/list":                        `"result":{"list":[{"id":7,"nick":"Olena"}]}`,
 		"group/list":                       `"result":{"list":[{"id":9,"saId":5120,"type":"group","userCount":6}]}`,
-		"group/actor/stats/get":            `"result":{"total":7,"sign":4,"ds":0,"done":2}`,
+		"group/actor/stats/get":            `"result":{"total":7,"sign":4,"ds":0,"done":2,"capped":true}`,
 		"access_rule/actor/share":          `"result":{"list":[]}`,
 		"access_rule/formTemplate/list":    `"result":{"list":[]}`,
 		"access_rule/actor/request/create": `"result":{"invite":{"id":5,"hash":"invite-secret","status":"pending"}}`,
@@ -434,6 +441,10 @@ func TestConsolePeopleTools(t *testing.T) {
 		if strings.Contains(reply, `"isError":true`) || last.Method != tc.method || !strings.Contains(string(sent), tc.sent) {
 			t.Errorf("%s: %s called %s %s", tc.tool, reply, last.Method, sent)
 		}
+	}
+	// A partly read group says so: the model must not report the counts as the whole group's.
+	if reply := send(`"method":"tools/call","params":{"name":"group_actor_stats_get","arguments":{"actorId":"a1","groupId":5120}}`); !strings.Contains(reply, `\"capped\":true`) {
+		t.Error("group_actor_stats_get dropped capped:", reply)
 	}
 	// The invite's hash accepts it in legacy: it never reaches the model.
 	if reply := send(`"method":"tools/call","params":{"name":"access_request_create","arguments":{"actorId":"a9"}}`); strings.Contains(reply, "invite-secret") || !strings.Contains(reply, `\"id\":5`) {
