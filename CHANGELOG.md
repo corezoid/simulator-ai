@@ -7,7 +7,9 @@
   `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both
   fields; the tool description and the long-tasks skill tell the agent to give the rough figures as preliminary, say
   the card will show the exact estimate, and not wait or prepare again. Re-pinned to sim-api
-  `feature/CE-16314-ai-long-tasks` `f3661547`.
+  `feature/CE-16314-ai-long-tasks` `f3661547`. The description and the skill also say the draft is short-lived
+  (`expiresAt`, Unix ms, about half an hour by default, shown on the card): the agent never names its lifetime in its own
+  words (a live run told the person «до кінця доби» beside a card valid for half an hour).
 - `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
   avatar on the web (the long-task agent has only `web_extract` text, no bytes) sets an actor's picture from the
   image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
