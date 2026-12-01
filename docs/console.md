@@ -394,8 +394,8 @@ call a kind the plugin does not describe, a source whose field does not match it
 task asked for, or a list page longer than `limit`. `long_task_kinds` answers from the
 plugin, without a call.
 
-**Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough, holes?,
-actors?, accounts?, transactions?, entities? [{kind, total, matched}]}, capUsd, expiresAt}`; get and cancel `LongTask {id, kind, title, status, stage,
+**Results:** prepare `LongTaskDraft {draftId, kind, title, layer?, sources, estimate {seconds, usd, rough,
+entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
 usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
 old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is
