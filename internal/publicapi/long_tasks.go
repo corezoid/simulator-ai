@@ -118,6 +118,16 @@ type LongTaskEstimate struct {
 	Actors       *int64  `json:"actors,omitempty"`
 	Accounts     *int64  `json:"accounts,omitempty"`
 	Transactions *int64  `json:"transactions,omitempty"`
+	// Entities: what the sources hold by kind, in all and fitting the layer; absent for a rough estimate.
+	Entities []LongTaskEstimateEntity `json:"entities,omitempty"`
+}
+
+// LongTaskEstimateEntity is one kind of entity in a task's sources (forms, actors, accounts,
+// transactions, or a kind the estimation run names): how many there are, how many fit the layer.
+type LongTaskEstimateEntity struct {
+	Kind    string `json:"kind"`
+	Total   int64  `json:"total"`
+	Matched int64  `json:"matched"`
 }
 
 // LongTaskDraft follows the brief's LongTaskDraft: nothing runs until the person confirms it.

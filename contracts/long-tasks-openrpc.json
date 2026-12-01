@@ -135,6 +135,27 @@
                   "type": "integer",
                   "description": "Actors expected to be created"
                 },
+                "entities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "Kind of entity the estimation run names, e.g. forms, actors, accounts, transactions"
+                      },
+                      "matched": {
+                        "type": "integer",
+                        "description": "How many of them fit the task's layer (its templates and branches)"
+                      },
+                      "total": {
+                        "type": "integer",
+                        "description": "How many the sources hold"
+                      }
+                    }
+                  },
+                  "description": "Entities the sources hold by kind: how many in all and how many fit the task's layer; absent for a rough estimate"
+                },
                 "holes": {
                   "type": "integer",
                   "description": "Template holes the sources are expected to close"
