@@ -73,16 +73,17 @@ workspace, tell the user whom to ask.
 
 Both put a `sign` or `reject` reaction on the request's event unless `mirrorSign: false`.
 
-## Groups
+## Groups (`console-full` only)
 
 A group is a subject like a person: a rule for its `id` covers every member.
 
 - `groups_list {query?}` finds a group by name: `id` (the `userId` of rules), `saId`, `userCount`
-  and `apiCount`. These counts are as of your sign-in; `groups_list {saIds: [saId]}` reads them
-  fresh (up to 20 groups) and finds a group created since.
+  and `apiCount`. These counts are as of your sign-in; `groups_list {saIds: [saId]}` with at most
+  20 ids reads them fresh and finds a group created since (more ids: neither).
 - "Who of the group signed it?": `group_actor_stats_get {actorId, groupId: saId}` answers
   `total`, `sign`, `ds` and `done` (members counted once per type, over the whole group). Pass
-  the group's `saId`, never its `id`. The group must be on the actor's rules or its template's
-  default access (`access_rules_get` shows them); it needs your `view` on the actor and the
-  workspace's `viewUsers` permission, so `accessDenied` is a missing permission, not zero.
-  With `capped: true` the counts cover only part of a very large group: say so.
+  the group's `saId`, never its `id`. `accessDenied` means the group is not on the actor's rules
+  or its template's default access (`access_rules_get` shows them), or you lack `view` on the
+  actor or the workspace's `viewUsers` permission: report it, never as zero.
+  With `capped: true` the counts cover only the members read (a very large group, or a failed
+  page): say so.
