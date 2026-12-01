@@ -65,6 +65,9 @@ func TestUploadActorPicture(t *testing.T) {
 func TestSetActorPictureFromURL(t *testing.T) {
 	var calls []map[string]any
 	var methods []string
+	// Answers that are not the picture set for the actor asked for.
+	odd := map[string]string{"https://example.com/empty.png": `{}`,
+		"https://example.com/other.png": `{"actorId":"a2","picture":"2026/11/x.png","fileId":1}`}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			ID     string         `json:"id"`
@@ -73,6 +76,10 @@ func TestSetActorPictureFromURL(t *testing.T) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&q)
 		methods, calls = append(methods, r.URL.Path+" "+q.Method), append(calls, q.Params)
+		if answer, ok := odd[q.Params["url"].(string)]; ok {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, answer)
+			return
+		}
 		if q.Params["url"] == "https://example.com/missing.png" {
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"error":{"code":1,"message":"entity not found: image at url (answered 404)","data":{"reason":"notFound"}}}`, q.ID)
 			return
@@ -110,6 +117,11 @@ func TestSetActorPictureFromURL(t *testing.T) {
 	}
 	if _, err = c.SetActorPictureFromURL(context.Background(), ActorPictureURLInput{ActorID: "a1", URL: "https://example.com/missing.png"}); err == nil || !strings.Contains(err.Error(), "answered 404") {
 		t.Fatal("a refused download must reach the agent:", err)
+	}
+	for url := range odd {
+		if p, err = c.SetActorPictureFromURL(context.Background(), ActorPictureURLInput{ActorID: "a1", URL: url}); err == nil {
+			t.Fatal("an answer without the actor's picture accepted:", url, p)
+		}
 	}
 	methods = nil
 	for _, in := range []ActorPictureURLInput{{ActorID: "a1", URL: "logo.png"}, {ActorID: "a1", URL: "ftp://example.com/logo.png"},

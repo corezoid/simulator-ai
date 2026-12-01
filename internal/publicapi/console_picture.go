@@ -92,5 +92,12 @@ func (c *Client) SetActorPictureFromURL(ctx context.Context, in ActorPictureURLI
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || len(raw) > maxPictureURL {
 		return ActorPicture{}, errors.New("url must be an absolute http or https address of the image (at most 2048 characters)")
 	}
-	return call[pictureFromURL, ActorPicture](ctx, c, "actor/picture/set_from_url", pictureFromURL{AccID: c.workspace(), ActorID: in.ActorID, URL: raw})
+	out, err := call[pictureFromURL, ActorPicture](ctx, c, "actor/picture/set_from_url", pictureFromURL{AccID: c.workspace(), ActorID: in.ActorID, URL: raw})
+	if err != nil {
+		return ActorPicture{}, err
+	}
+	if out.ActorID != in.ActorID || out.Picture == "" {
+		return ActorPicture{}, errors.New("invalid actor/picture/set_from_url result: no picture for the actor sent")
+	}
+	return out, nil
 }

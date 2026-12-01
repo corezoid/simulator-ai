@@ -53,7 +53,7 @@ func callLongTaskTool(t *testing.T, s *server.MCPServer, name, args string) stri
 }
 
 func TestLongTaskTools(t *testing.T) {
-	task := `"result":{"id":"t1","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
+	task := `"result":{"id":"7","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
 		`"layer":null,"taskActorId":"ev1","sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"building"}],` +
 		`"usage":{"costUsd":2.5},"capUsd":15,"createdAt":1,"updatedAt":2,"canCancel":true}`
 	sources := `[{"id":"s2","kind":"text","label":"notes","status":"skipped","duplicateOf":"s1"}]`
@@ -72,11 +72,11 @@ func TestLongTaskTools(t *testing.T) {
 	}{
 		{"long_task_kinds", `{}`, "", `"id":"migration"`},
 		{"long_task_prepare", `{"kind":"migration","title":"Vodafone","sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}]}`, "ai/long_task/prepare", `"draftId":"d1"`},
-		{"long_task_get", `{"taskId":"t1"}`, "ai/long_task/get", `"status":"running"`},
+		{"long_task_get", `{"taskId":"7"}`, "ai/long_task/get", `"status":"running"`},
 		{"long_task_list", `{"status":["running"]}`, "ai/long_task/list", `"list":[{`},
-		{"long_task_message", `{"taskId":"t1","text":"Also read the price list","attachmentIds":[3]}`, "ai/long_task/message", `"delivered":"inbox"`},
-		{"long_task_add_source", `{"taskId":"t1","sources":[{"kind":"attachment","attachmentId":3}]}`, "ai/long_task/source/add", `"duplicateOf":"s1"`},
-		{"long_task_cancel", `{"taskId":"t1"}`, "ai/long_task/cancel", `"canCancel":true`},
+		{"long_task_message", `{"taskId":"7","text":"Also read the price list","attachmentIds":[3]}`, "ai/long_task/message", `"delivered":"inbox"`},
+		{"long_task_add_source", `{"taskId":"7","sources":[{"kind":"attachment","attachmentId":3}]}`, "ai/long_task/source/add", `"duplicateOf":"s1"`},
+		{"long_task_cancel", `{"taskId":"7"}`, "ai/long_task/cancel", `"canCancel":true`},
 	} {
 		before := len(*methods)
 		out := callLongTaskTool(t, s, tc.tool, tc.args)
@@ -120,9 +120,9 @@ func TestLongTaskTools(t *testing.T) {
 		"long_task_prepare":    `{"kind":"audit","title":"T","sources":[{"kind":"text","text":"x"}]}`,
 		"long_task_get":        `{}`,
 		"long_task_list":       `{"status":["done"]}`,
-		"long_task_message":    `{"taskId":"t1"}`,
-		"long_task_add_source": `{"taskId":"t1","sources":[{"kind":"url","url":"ftp://a.example"}]}`,
-		"long_task_cancel":     `{"taskId":"t1","accId":"other"}`,
+		"long_task_message":    `{"taskId":"7"}`,
+		"long_task_add_source": `{"taskId":"7","sources":[{"kind":"url","url":"ftp://a.example"}]}`,
+		"long_task_cancel":     `{"taskId":"7","accId":"other"}`,
 	} {
 		if out := callLongTaskTool(t, s, tool, args); !strings.Contains(out, `"isError":true`) && !strings.Contains(out, `"error":`) {
 			t.Errorf("%s accepted %s: %s", tool, args, out)

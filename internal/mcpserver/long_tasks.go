@@ -31,7 +31,7 @@ var longTaskDescriptions = map[string]string{
 		"Confirm and Cancel into your reply; the draft expires at expiresAt. ONE prepare per turn: the reply holds one card and a second " +
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
-		"the request came from elsewhere (other accessDenied: the layer); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
+		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
 		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, usage.costUsd against capUsd, report, " +
@@ -40,7 +40,10 @@ var longTaskDescriptions = map[string]string{
 		"waiting_input — NOT completed), [\"all\"], or distinct statuses; limit 1..50 (20), offset. Find the task a request is about before get, message, " +
 		"add_source or cancel; include completed when looking for a task on a layer or asking how one went.",
 	"long_task_message": "Send the long task's agent a message from the person (\"also look at the price list\", an answer to its " +
-		"question): text (≤ 16384 characters) and attachmentIds (files the person attached, by their ids; they become sources). delivered steer: into the running step; inbox: at the next step. " +
+		"question): text (≤ 16384 bytes: about 8000 Cyrillic letters) and attachmentIds (files the person attached, by their ids). Every " +
+		"http(s) link in the text and every file becomes a new source (sources: those the message added), refused whole past the task's " +
+		"50; a completed task wakes up for a paid follow-up step. So, like long_task_add_source, unless the person asked for this very " +
+		"task, name it and its capUsd and get their yes first. delivered steer: into the running step; inbox: at the next step. " +
 		"Only for the task's agent, not a question to you.",
 	"long_task_add_source": "Add raw sources to an existing long task (\"додай ще файл / сайт\"): sources as in long_task_prepare; a task holds at most 50 " +
 		"sources in all, so an add over that total is refused. " +
@@ -48,7 +51,9 @@ var longTaskDescriptions = map[string]string{
 		"task, name it and its capUsd and get their yes first. A source with the same content as one the task has comes back skipped " +
 		"with duplicateOf; a completed task wakes up for new sources. Use this rather than a second task on the same layer.",
 	"long_task_cancel": "Cancel one of the person's long tasks: its run stops and its credentials are revoked; what it already wrote " +
-		"stays. Destructive: only when the person asked to stop that task, after naming it back to them; canCancel false: it has ended.",
+		"stays. Destructive: only when the person asked to stop that task, after naming it back to them. Judge the outcome by status: " +
+		"canceled (or failed, expired) has ended; a running or preparing status with canCancel false means the cancel is under way " +
+		"(its run stops within seconds: long_task_get shows canceled).",
 }
 
 // longTaskKind is one kind as long_task_kinds describes it.
@@ -117,9 +122,14 @@ type longTaskHints struct{ read, destructive, idempotent bool }
 
 func addLongTaskTool[In, Out any](s *server.MCPServer, name string, schema contracts.LongTaskSchema, h longTaskHints, limit int,
 	run func(context.Context, In) (Out, error)) {
+	// As addConsoleTool: AddTool silently replaces a tool of the same name, so a second registration is a bug.
+	if s.GetTool(name) != nil {
+		panic("long task tool registered twice: " + name)
+	}
 	t := mcp.NewTool(name, mcp.WithDescription(longTaskDescriptions[name]), mcp.WithRawInputSchema(schema.Input),
 		mcp.WithOutputSchema[Out](), mcp.WithReadOnlyHintAnnotation(h.read), mcp.WithDestructiveHintAnnotation(h.destructive),
 		mcp.WithIdempotentHintAnnotation(h.read || h.idempotent))
+	looseOutput(&t)
 	s.AddTool(t, func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		in, err := decodeLimit[In](r, limit)
 		if err != nil {

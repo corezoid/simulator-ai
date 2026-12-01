@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -175,7 +176,7 @@ type LongTaskList struct {
 }
 
 // LongTaskMessageResult says how the message reached the task: steer (into the running iteration) or
-// inbox (at the next one); Sources are the task's sources after the message's files.
+// inbox (at the next one); Sources are only the sources this message added (its links and files).
 type LongTaskMessageResult struct {
 	Delivered string           `json:"delivered"`
 	Sources   []LongTaskSource `json:"sources"`
@@ -193,16 +194,23 @@ const (
 	maxLongTaskText    = 200000
 )
 
-// maxLongTaskAttachments bounds a message's files.
-const maxLongTaskAttachments = 20
+// maxLongTaskAttachments bounds a message's files; maxLongTaskMessage is sim-api's bound on a
+// message's bytes after trimming (service_ai_longtask Message).
+const (
+	maxLongTaskAttachments = 20
+	maxLongTaskMessage     = 16 << 10
+)
 
 // longTaskSources checks the raw sources before any call, as sim-api does: 1..50 of them, each with
-// exactly the field its kind names.
+// exactly the field its kind names. It trims a text or url in place, as sim-api does, so the value
+// sent is the one checked.
 func longTaskSources(in []LongTaskSourceInput) error {
 	if len(in) == 0 || len(in) > maxLongTaskSources {
 		return errors.New("sources: 1..50 raw sources required (text, url or attachment)")
 	}
-	for _, s := range in {
+	for i := range in {
+		s := &in[i]
+		s.Text, s.URL = strings.TrimSpace(s.Text), strings.TrimSpace(s.URL)
 		set := 0
 		for _, v := range []bool{s.Text != "", s.URL != "", s.AttachmentID != 0} {
 			if v {
@@ -212,8 +220,7 @@ func longTaskSources(in []LongTaskSourceInput) error {
 		ok := set == 1
 		switch s.Kind {
 		case "text":
-			text := strings.TrimSpace(s.Text)
-			ok = ok && text != "" && len(text) <= maxLongTaskText && utf8.ValidString(text)
+			ok = ok && s.Text != "" && len(s.Text) <= maxLongTaskText && utf8.ValidString(s.Text)
 		case "url":
 			u, err := url.Parse(s.URL)
 			ok = ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Hostname() != "" && u.User == nil && len(s.URL) <= 2048
@@ -223,7 +230,7 @@ func longTaskSources(in []LongTaskSourceInput) error {
 			ok = false
 		}
 		if !ok {
-			return errors.New("each source is {kind: text, text} (at most 200000 bytes; all of a call under ~900 KiB: a longer text goes as a file the person attaches), {kind: url, url} " +
+			return errors.New("sources[" + strconv.Itoa(i) + "]: each source is {kind: text, text} (at most 200000 bytes; all of a call under ~900 KiB: a longer text goes as a file the person attaches), {kind: url, url} " +
 				"(http or https, no user info) or {kind: attachment, attachmentId} (a file of the request: its id from the request's " +
 				"attachments), with only that field")
 		}
@@ -231,9 +238,12 @@ func longTaskSources(in []LongTaskSourceInput) error {
 	return nil
 }
 
+// longTaskID accepts only a task id as sim-api writes it (a positive decimal, no sign or leading
+// zero): sim-api reads the id as a number and answers with its canonical form, so "07" would act on
+// task 7 and then fail the answer's identity check.
 func longTaskID(id string) error {
-	if !validID(id) || strings.TrimSpace(id) != id {
-		return errors.New("taskId required, without surrounding spaces: long_task_list gives it")
+	if n, err := strconv.ParseInt(id, 10, 64); err != nil || n < 1 || strconv.FormatInt(n, 10) != id {
+		return errors.New("taskId required, exactly as long_task_list gives it (a number such as 7)")
 	}
 	return nil
 }
@@ -351,8 +361,9 @@ func (c *Client) MessageLongTask(ctx context.Context, in LongTaskMessageInput) (
 	if e := longTaskID(in.TaskID); e != nil {
 		return LongTaskMessageResult{}, e
 	}
-	if strings.TrimSpace(in.Text) == "" || utf8.RuneCountInString(in.Text) > 16384 {
-		return LongTaskMessageResult{}, errors.New("text: the message, 1..16384 characters")
+	// sim-api counts the trimmed text's bytes (a Cyrillic letter is two): send it trimmed, checked so.
+	if in.Text = strings.TrimSpace(in.Text); in.Text == "" || len(in.Text) > maxLongTaskMessage {
+		return LongTaskMessageResult{}, errors.New("text: the message, 1..16384 bytes (UTF-8: about 8000 Cyrillic letters)")
 	}
 	if len(in.AttachmentIDs) > maxLongTaskAttachments || slices.ContainsFunc(in.AttachmentIDs, func(id int64) bool { return id < 1 }) {
 		return LongTaskMessageResult{}, errors.New("attachmentIds: at most 20 uploaded file ids")

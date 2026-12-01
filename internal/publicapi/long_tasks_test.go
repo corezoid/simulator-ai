@@ -12,7 +12,7 @@ import (
 	"github.com/corezoid/simulator-ai/contracts"
 )
 
-const longTaskJSON = `{"id":"t1","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
+const longTaskJSON = `{"id":"7","kind":"migration","title":"Vodafone","status":"running","stage":"source 1 of 2","percent":35,` +
 	`"layer":{"id":"L","title":"DTO"},"taskActorId":"ev1","sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"building"}],` +
 	`"usage":{"costUsd":2.5},"capUsd":15,"createdAt":1,"updatedAt":2,"canCancel":true}`
 
@@ -22,7 +22,7 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"usd":8.1,"rough":false,"holes":104},"capUsd":15,"expiresAt":1764500000000}`
 	})
 	got, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "migration", Title: "Vodafone", Sources: []LongTaskSourceInput{
-		{Kind: "url", URL: "https://www.vodafone.ua/"}, {Kind: "text", Text: "notes"}}})
+		{Kind: "url", URL: " https://www.vodafone.ua/\n"}, {Kind: "text", Text: "notes"}}}) // sim-api trims a url: sent trimmed
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,14 +107,14 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 		return longTaskJSON
 	})
 	ctx := context.Background()
-	got, err := c.GetLongTask(ctx, LongTaskIDInput{TaskID: "t1"})
+	got, err := c.GetLongTask(ctx, LongTaskIDInput{TaskID: "7"})
 	if err != nil || got.Status != "running" || got.Percent != 35 || got.Usage.CostUSD != 2.5 || got.Layer == nil || got.Layer.ID != "L" {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if _, err = c.CancelLongTask(ctx, LongTaskIDInput{TaskID: "t1"}); err != nil {
+	if _, err = c.CancelLongTask(ctx, LongTaskIDInput{TaskID: "7"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: "t2"}); err == nil {
+	if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: "8"}); err == nil {
 		t.Fatal("another task's answer accepted")
 	}
 	list, err := c.ListLongTasks(ctx, LongTaskListInput{Status: []string{"running", "waiting_input"}})
@@ -147,7 +147,7 @@ func TestLongTaskReadsAndCancel(t *testing.T) {
 			t.Errorf("%+v accepted", in)
 		}
 	}
-	for _, id := range []string{"", " ", " t1", "t1 ", strings.Repeat("t", 256)} {
+	for _, id := range []string{"", " ", " 7", "7 ", "07", "+7", "0", "-7", "t1", strings.Repeat("7", 256)} {
 		if _, err = c.GetLongTask(ctx, LongTaskIDInput{TaskID: id}); err == nil {
 			t.Errorf("taskId %q accepted", id)
 		}
@@ -220,11 +220,11 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 		return answer
 	})
 	ctx := context.Background()
-	got, err := c.MessageLongTask(ctx, LongTaskMessageInput{TaskID: "t1", Text: "Also read the price list", AttachmentIDs: []int64{3}})
+	got, err := c.MessageLongTask(ctx, LongTaskMessageInput{TaskID: "7", Text: " Also read the price list\n", AttachmentIDs: []int64{3}})
 	if err != nil || got.Delivered != "steer" || len(got.Sources) != 1 {
 		t.Fatalf("%+v %v", got, err)
 	}
-	added, err := c.AddLongTaskSources(ctx, LongTaskSourcesInput{TaskID: "t1", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}})
+	added, err := c.AddLongTaskSources(ctx, LongTaskSourcesInput{TaskID: "7", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}})
 	if err != nil || added.Sources[0].DuplicateOf != "s1" {
 		t.Fatalf("%+v %v", added, err)
 	}
@@ -234,20 +234,21 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 	if (*calls)[1].Method != "ai/long_task/source/add" || len((*calls)[1].Params) != 3 {
 		t.Fatalf("source/add %v", (*calls)[1])
 	}
-	for _, in := range []LongTaskMessageInput{{Text: "x"}, {TaskID: "t1"}, {TaskID: "t1", Text: " "}, {TaskID: "t1", Text: strings.Repeat("x", 16385)},
-		{TaskID: "t1", Text: "x", AttachmentIDs: []int64{0}}} {
+	for _, in := range []LongTaskMessageInput{{Text: "x"}, {TaskID: "7"}, {TaskID: "7", Text: " "}, {TaskID: "7", Text: strings.Repeat("x", 16385)},
+		{TaskID: "7", Text: strings.Repeat("ї", 8193)}, // 16386 bytes: sim-api counts bytes
+		{TaskID: "7", Text: "x", AttachmentIDs: []int64{0}}} {
 		if _, err = c.MessageLongTask(ctx, in); err == nil {
 			t.Errorf("%+v accepted", in)
 		}
 	}
-	if _, err = c.AddLongTaskSources(ctx, LongTaskSourcesInput{TaskID: "t1"}); err == nil {
+	if _, err = c.AddLongTaskSources(ctx, LongTaskSourcesInput{TaskID: "7"}); err == nil {
 		t.Error("no sources accepted")
 	}
 	if len(*calls) != 2 {
 		t.Fatalf("refused inputs reached the backend: %d calls", len(*calls))
 	}
 	answer = `{"delivered":"lost","sources":[]}`
-	if _, err = c.MessageLongTask(ctx, LongTaskMessageInput{TaskID: "t1", Text: "x"}); err == nil {
+	if _, err = c.MessageLongTask(ctx, LongTaskMessageInput{TaskID: "7", Text: "x"}); err == nil {
 		t.Fatal("an unknown delivery accepted")
 	}
 }
