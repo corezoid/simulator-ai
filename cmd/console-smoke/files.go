@@ -15,7 +15,7 @@ import (
 
 type fileRead struct {
 	Kind     string `json:"kind"`
-	Text     string `json:"text"`
+	Text     string `json:"-"` // the text block after the answer
 	Inline   bool   `json:"inline"`
 	TooLarge bool   `json:"tooLarge"`
 	Scanned  bool   `json:"scanned"`
@@ -38,7 +38,7 @@ func coreFiles(c *client, actor, stamp string) error {
 		name  string
 		body  []byte
 		kind  string
-		block string // the content block after the structured answer, none for text only
+		block string // the content block after the structured answer and its text, none for text only
 	}{
 		{"smoke-" + stamp + ".png", pic.Bytes(), "image", "image"},
 		{"smoke-" + stamp + ".pdf", smokePDF(phrase), "pdf", ""},
@@ -70,6 +70,9 @@ func readScanned(c *client, fileName string) (fileRead, error) {
 	var read fileRead
 	for try := 0; ; try++ {
 		err := c.tool("attachment_read", map[string]any{"fileName": fileName}, &read)
+		if err == nil {
+			read.Text = strings.Join(c.texts, "\n")
+		}
 		if err == nil || try == 5 || !strings.Contains(err.Error(), "scan has not finished") {
 			return read, err
 		}

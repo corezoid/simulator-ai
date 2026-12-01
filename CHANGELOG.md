@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
+  of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
+  100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
+  spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw
+  order, which ran columns together or put a statement on one line. The text goes as its own text block with its
+  line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
+  line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
+  262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
+  way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
+
 - `groups_list` and `group_actor_stats_get` read user groups through public `group/list` and the new
   `group/actor/stats/get` (sim-api CE-16322, group details). `groups_list` pages the workspace's groups (`query`
   by name); `saIds` (up to 200) keeps those groups, and naming at most 20 also finds a group created since sign-in

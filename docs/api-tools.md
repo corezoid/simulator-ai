@@ -188,12 +188,18 @@ by form.
 `attachment_read` fetches authorized files from `GET /api/1.0/download/<fileName>`.
 It returns text, an MCP image block, or type/size information for unsupported content.
 
-- Text: up to 100 KiB. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
-- PDF: text from at most 200 pages, up to 100 KiB returned. Textless scans may return up
+- Text of any kind is answered 100 KiB at a time as its own text block (its line breaks kept; the
+  JSON answer has no copy): `hasMore`/`nextOffset` read on with `offset` (bytes; a part ends at a line
+  end when one is in its second half, else between characters), `textLength` is the whole text.
+  `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their
+  CRLF/CR line ends made LF. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
+- PDF: text from at most 200 pages, up to 16 MiB, laid out from each glyph's position (one printed
+  line per line, cells at their columns, like `pdftotext -layout`; rotated text along its own
+  baseline; at most 262,144 characters a page). Textless scans may return up
   to four embedded JPEG page images. Parsing limits include a 10-second deadline,
   bounded cross-reference/predictor structures, 10 MiB text input and a 32 MiB aggregate
   decoded-stream budget. A PDF block is not sent to the host.
-- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, five seconds, and
+- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, 16 MiB of text, five seconds, and
   at most 32 sheets/512 columns for spreadsheets.
 - Downloads retry 425 for about 15 seconds and 404 for about three seconds while a file
   may still be scanned. Permission and quarantine failures are surfaced to the caller.

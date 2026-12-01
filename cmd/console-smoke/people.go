@@ -64,9 +64,13 @@ func people(c *client, stamp string) error {
 		return fmt.Errorf("actor %s lists %v, want attachment %d", actor.ID, files.List, file.ID)
 	}
 	var read struct {
-		Text string `json:"text"`
+		Text string `json:"-"` // the text block after the answer
 	}
-	if err := c.tool("attachment_read", map[string]any{"fileName": file.FileName}, &read); err != nil {
+	err := c.tool("attachment_read", map[string]any{"fileName": file.FileName}, &read)
+	if err == nil {
+		read.Text = strings.Join(c.texts, "\n")
+	}
+	if err != nil {
 		// A stand whose antivirus is still scanning answers "not finished": the route was reached.
 		if !strings.Contains(err.Error(), "scan has not finished") {
 			return err
