@@ -54,6 +54,9 @@
   The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
   prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
   and the Hermes relay need the group name too.
+- `attachment_read` reads a PDF inside a signature envelope (bytes before `%PDF-` and after `%%EOF`) and a PDF
+  whose writer puts a space after the header or `startxref` (CE-16314: two bank statements of the eval corpus read as
+  no text at all).
 - `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
   of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
   100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two

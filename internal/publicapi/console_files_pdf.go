@@ -38,6 +38,11 @@ func pdfText(body []byte) (text string, cut bool, unread string) {
 	if len(body) > maxPDFTextBytes {
 		return "", false, "the PDF is larger than 10 MiB, so its text is not read"
 	}
+	if i := bytes.Index(body[:min(len(body), 1024)], []byte("%PDF-")); i > 0 {
+		if j := bytes.LastIndex(body, []byte("%%EOF")); j > i {
+			body = body[i : j+5] // a PDF inside a signature envelope (CMS): the PDF itself
+		}
+	}
 	limits := &pdf.Limits{Bytes: maxPDFInflate, Deadline: time.Now().Add(pdfTimeout)}
 	r, pages, err := openPDF(body, limits)
 	if err != nil {

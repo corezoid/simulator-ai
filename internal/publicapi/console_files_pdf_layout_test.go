@@ -470,3 +470,27 @@ func TestPDFFallbackTextIsCutAndSaid(t *testing.T) {
 		t.Fatalf("cut: %q %q %v", text, short, err)
 	}
 }
+
+// Statements in the eval corpus that read as no text at all (CE-16314): a PDF inside a signature
+// envelope (bytes before %PDF- and after %%EOF), and a writer that puts a space after the header and
+// after startxref («%PDF-1.2 », «startxref »).
+func TestPDFTextOfAnEnvelopedOrSpacedPDF(t *testing.T) {
+	rows := statementRows(1, 12)
+	page := statementPage(rows[0], 1, false, pdfLiteral, simpleWidth)
+	plain := buildPDF(simpleFont(), []string{page})
+	cases := map[string][]byte{
+		"signature envelope": append(append([]byte("0\x82\x05\x01\x06\t*\x86H\x86\xf7\r\x01\x07\x02 signed data "), plain...),
+			[]byte("\n\x00\x01trailing signature bytes")...),
+		"spaces after the header and startxref": bytes.Replace(bytes.Replace(plain, []byte("%PDF-1.4\n"), []byte("%PDF-1.2 \n"), 1),
+			[]byte("startxref\n"), []byte("startxref \n"), 1),
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			text, cut, unread := pdfText(body)
+			if cut || unread != "" {
+				t.Fatal(cut, unread)
+			}
+			checkStatement(t, text, rows[:1])
+		})
+	}
+}
