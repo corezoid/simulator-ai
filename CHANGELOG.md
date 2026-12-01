@@ -12,6 +12,20 @@
   262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
   way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
 
+- `groups_list` and `group_actor_stats_get` read user groups through public `group/list` and the new
+  `group/actor/stats/get` (sim-api CE-16322, group details). `groups_list` pages the workspace's groups (`query`
+  by name); `saIds` (up to 200) keeps those groups, and naming at most 20 also finds a group created since sign-in
+  (matched by name). When that page holds at most 20 groups, their `userCount`/`apiCount` are re-read from SuperAdmin
+  where it answers; otherwise they are as of sign-in. A group's `id` is the `userId` of access rules, its `saId` what
+  `group_actor_stats_get {actorId, groupId}` takes: how many members signed (`sign`), signed digitally (`ds`) and
+  did (`done`) the actor, out of `total` (numbers only), with `capped` when a very large group was read only in part.
+  It needs view on the actor and `viewUsers`, and the group must be on the actor's (or its template's default) access
+  rules; `notFound` most often means the group's `id` was passed instead of its `saId`.
+  Both are reads in the `console-full` catalog (`people` group); the access skill teaches them. `contracts/parity-openrpc.json`
+  adds the two methods only, from sim-api develop (pong/sim-api!620), recorded under `groupDetails` in
+  `parity-source.json`; `TestParitySourcePin` now refuses any record not pinned to a sim-api develop commit. The
+  people console smoke calls both tools.
+
 - `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
   CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
   `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only

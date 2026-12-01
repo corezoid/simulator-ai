@@ -63,6 +63,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `ai_console_command` (open or close a person's AI Console on a layer or Smart Form; `open` answers their dialog's `dialogId` for `reaction_create`; `console-full` only) | `ai/console/command` (`parentActorId`, `command` `open` / `close`, `userId`; `actors.management`) |
 | `actor_attach` (actor card, Smart Form or pinned form card on an actor) | `actor/update` (`cardActorId` / `appId`) · `edge_type/get` + `edge/create` (`pinned`), with a new form actor in one atomic `batch` |
 | `users_search` [searchUsers, getUsers] (without query a page of members) · `user_get` [getUser] · `workspaces_list` [getWorkspaces] | `user/list` · `user/get` · `workspace/list` |
+| `groups_list` (`query`; `saIds`, up to 200: naming at most 20 also finds groups created since sign-in, and a page of at most 20 re-reads member counts from SuperAdmin where it answers) · `group_actor_stats_get` (how many of a group's members signed, ds'd or did an actor, numbers only; `groupId` is the group's `saId`, `notFound` usually means its `id` was passed); `console-full` only | `group/list` (`workspaces.readonly`, any member) · `group/actor/stats/get` (`actors.readonly`, view on the actor + `viewUsers`) |
 
 ## Files
 
