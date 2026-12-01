@@ -180,9 +180,9 @@ func TestOfficeTextIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cut, truncated := cutText(text)
-	if !truncated || len(cut) != maxReadText || !strings.HasPrefix(cut, "line 0\nline 1\n") {
-		t.Fatal(len(cut), truncated)
+	var a AttachmentContent
+	if err := a.part(text, 0); err != nil || !a.HasMore || len(a.Text) > maxReadText || !strings.HasSuffix(a.Text, "\n") || !strings.HasPrefix(a.Text, "line 0\nline 1\n") {
+		t.Fatal(len(a.Text), a.HasMore, err)
 	}
 	if columnIndex("C7") != 2 || columnIndex("AA1") != 26 || columnIndex("7") != -1 {
 		t.Fatal("column index")

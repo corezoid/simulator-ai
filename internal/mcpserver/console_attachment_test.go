@@ -28,7 +28,7 @@ func TestAttachmentReadSendsContentBlocks(t *testing.T) {
 		"pic":  {"image/png", "\x89PNG\r\n\x1a\nfake"},
 		"doc":  {"application/pdf", "%PDF-1.4 no text layer, no pages"},
 		"scan": {"application/pdf", fmt.Sprintf("%%PDF-1.4\n2 0 obj\n<< /Subtype /Image /Filter /DCTDecode /Length %d >>\nstream\n%s\nendstream\nendobj\n", page.Len(), page.String())},
-		"note": {"text/plain", "hello"},
+		"note": {"text/plain", "row 1\r\nrow 2\rrow 3\n"},
 	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f := files[strings.TrimPrefix(r.URL.Path, "/api/1.0/download/")]
@@ -71,8 +71,50 @@ func TestAttachmentReadSendsContentBlocks(t *testing.T) {
 	if scan := read("scan"); len(scan) != 3 || scan[2]["type"] != "image" || scan[2]["mimeType"] != "image/jpeg" || scan[2]["data"] != base64.StdEncoding.EncodeToString(page.Bytes()) {
 		t.Fatalf("a scan's JPEG page: %v", scan)
 	}
-	if note := read("note"); len(note) != 1 || !strings.Contains(note[0]["text"].(string), `"text":"hello"`) {
+	// The text is a block of its own with its lines; the JSON answer carries no copy of it.
+	if note := read("note"); len(note) != 2 || strings.Contains(note[0]["text"].(string), "row") || note[1]["text"] != "row 1\nrow 2\nrow 3\n" {
 		t.Fatalf("text: %v", note)
+	}
+}
+
+// Hermes forwards a structuredContent next to text blocks unless one block is that JSON: the
+// answer's first block is, so the model sees the answer and the text once each. offset reads on.
+func TestAttachmentReadSendsTheTextOnce(t *testing.T) {
+	text := strings.Repeat("a row of a statement\n", 6000) // past one answer's 100 KiB
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, text)
+	}))
+	defer api.Close()
+	c, err := publicapi.New(publicapi.Config{Origin: api.URL, Workspace: "ws", Profile: "console", Authorization: "Simulator user-jwt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(c)
+	var read strings.Builder
+	for offset := 0; ; {
+		raw, _ := json.Marshal(s.HandleMessage(context.Background(), json.RawMessage(fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"attachment_read","arguments":{"fileName":"f.txt","offset":%d}}}`, offset))))
+		var reply struct {
+			Result struct {
+				Content    []struct{ Text string } `json:"content"`
+				Structured map[string]any          `json:"structuredContent"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal(raw, &reply); err != nil || len(reply.Result.Content) != 2 {
+			t.Fatal(string(raw))
+		}
+		var first map[string]any
+		if err := json.Unmarshal([]byte(reply.Result.Content[0].Text), &first); err != nil || fmt.Sprint(first) != fmt.Sprint(reply.Result.Structured) || first["text"] != nil {
+			t.Fatalf("first block %s, structured %v", reply.Result.Content[0].Text, reply.Result.Structured)
+		}
+		read.WriteString(reply.Result.Content[1].Text)
+		if first["hasMore"] != true {
+			break
+		}
+		offset = int(first["nextOffset"].(float64))
+	}
+	if read.String() != text {
+		t.Fatalf("read %d bytes of %d", read.Len(), len(text))
 	}
 }
 
@@ -86,7 +128,7 @@ func TestAttachmentReadRegisteredOnce(t *testing.T) {
 		}
 		tool := New(c).GetTool("attachment_read").Tool
 		schema := string(tool.RawInputSchema)
-		if !strings.Contains(tool.Description, "Attachments of the request") || strings.Contains(tool.Description, "embedded") || strings.Contains(schema, `"content"`) || !strings.Contains(schema, `"required":["fileName"]`) {
+		if !strings.Contains(tool.Description, "Attachments of the request") || strings.Contains(tool.Description, "embedded") || strings.Contains(schema, `"content"`) || !strings.Contains(schema, `"required":["fileName"]`) || !strings.Contains(schema, `"offset"`) {
 			t.Fatalf("%s: %s / %s", profile, tool.Description, schema)
 		}
 	}
