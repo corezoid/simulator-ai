@@ -87,6 +87,7 @@ func build(c *publicapi.Client) *server.MCPServer {
 		addConsoleCharts(s, c)
 		addDashboard(s, c)
 		addLayerCollapse(s, c)
+		addConsoleCommand(s, c)
 		tagGroups(s)
 		if c.ConsoleCore() {
 			keepConsoleCore(s)

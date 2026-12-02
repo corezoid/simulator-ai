@@ -60,8 +60,10 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `reactions_list` [getReactions] · `reactions_count` · `reactions_mark_read` [markReactionsRead] | `reaction/list` · `reaction/count` · `reaction/read/update` |
 | `reaction_create` · `reaction_update` · `reaction_delete` [createReaction, updateReaction, deleteReaction] | `reaction/create` · `reaction/update` · `reaction/delete` |
 | `chat_open` (p2p reused by its exact ref as the web UI does, you are the user a `Simulator` JWT names (its `sub`, matched to a member's `saId`), else `selfUserId` checked against the chat's rules; or a new group chat) | `form/system/get` (`Events`) + `actor/by-ref/get` + `user/get`, then one atomic `batch` of `actor/create` (ref, title) + `access_rule/actor/share` (`$0.id`) |
+| `ai_console_command` (open or close a person's AI Console on a layer or Smart Form; `open` answers their dialog's `dialogId` for `reaction_create`; `console-full` only) | `ai/console/command` (`parentActorId`, `command` `open` / `close`, `userId`; `actors.management`) |
 | `actor_attach` (actor card, Smart Form or pinned form card on an actor) | `actor/update` (`cardActorId` / `appId`) · `edge_type/get` + `edge/create` (`pinned`), with a new form actor in one atomic `batch` |
 | `users_search` [searchUsers, getUsers] (without query a page of members) · `user_get` [getUser] · `workspaces_list` [getWorkspaces] | `user/list` · `user/get` · `workspace/list` |
+| `groups_list` (`query`; `saIds`, up to 200: naming at most 20 also finds groups created since sign-in, and a page of at most 20 re-reads member counts from SuperAdmin where it answers) · `group_actor_stats_get` (how many of a group's members signed, ds'd or did an actor, numbers only; `groupId` is the group's `saId`, `notFound` usually means its `id` was passed); `console-full` only | `group/list` (`workspaces.readonly`, any member) · `group/actor/stats/get` (`actors.readonly`, view on the actor + `viewUsers`) |
 
 ## Files
 
@@ -186,12 +188,18 @@ by form.
 `attachment_read` fetches authorized files from `GET /api/1.0/download/<fileName>`.
 It returns text, an MCP image block, or type/size information for unsupported content.
 
-- Text: up to 100 KiB. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
-- PDF: text from at most 200 pages, up to 100 KiB returned. Textless scans may return up
+- Text of any kind is answered 100 KiB at a time as its own text block (its line breaks kept; the
+  JSON answer has no copy): `hasMore`/`nextOffset` read on with `offset` (bytes; a part ends at a line
+  end when one is in its second half, else between characters), `textLength` is the whole text.
+  `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their
+  CRLF/CR line ends made LF. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
+- PDF: text from at most 200 pages, up to 16 MiB, laid out from each glyph's position (one printed
+  line per line, cells at their columns, like `pdftotext -layout`; rotated text along its own
+  baseline; at most 262,144 characters a page). Textless scans may return up
   to four embedded JPEG page images. Parsing limits include a 10-second deadline,
   bounded cross-reference/predictor structures, 10 MiB text input and a 32 MiB aggregate
   decoded-stream budget. A PDF block is not sent to the host.
-- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, five seconds, and
+- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, 16 MiB of text, five seconds, and
   at most 32 sheets/512 columns for spreadsheets.
 - Downloads retry 425 for about 15 seconds and 404 for about three seconds while a file
   may still be scanned. Permission and quarantine failures are surfaced to the caller.
