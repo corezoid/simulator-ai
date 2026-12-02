@@ -175,7 +175,7 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api `feature/CE-16314-ai-long-tasks` `417f0d10` (`long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api develop `f232b934` (`long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`.
 
 The connected backend must expose the public methods listed above. Missing methods fail

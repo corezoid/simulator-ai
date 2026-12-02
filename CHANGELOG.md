@@ -20,7 +20,7 @@
   image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
   only, ≤ 3 redirects, 10 s, 5 MiB), takes only a png/jpeg/gif/webp by content (no SVG), stores it as an upload of
   the workspace and sets `picture` as `actor/update` does. Pinned in `contracts/parity-openrpc.json` (record
-  `pictureFromURL`, sim-api `feature/CE-16314-actor-picture-url` `c0bed28c`; re-pin from develop before release);
+  `pictureFromURL`, sim-api develop `f232b934`);
   the attachments skill teaches it.
 - AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
   — of the kinds the stand runs — to a separate long-running agent. The plugin names no kind: `long_task_kinds`
@@ -45,8 +45,7 @@
   template, from scratch, or an existing layer checked with `layer_get` — and without an answer leave the
   `defaultTarget`; then the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
   `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
-  of sim-api `feature/CE-16314-ai-long-tasks` `417f0d10` (the same projection as that revision's committed public
-  baseline; re-pin to the develop squash before release).
+  of sim-api develop `f232b934` (the same projection as that revision's committed public baseline).
   `contracts.LongTaskSchemas` refuses a changed method set, scope, param, source kind or target shape (modes
   template/scratch/layer/none, `layerId` ≤ 64, `template` ≤ 128), and adds the bounds sim-api
   keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
