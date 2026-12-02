@@ -157,10 +157,10 @@ How the plugin's side works (details and the result shapes: [console.md](console
   `long_tasks` to every AI Console turn's groups, a fallback turn's too — no words of a kind select it, so its presence
   is no hint to use it; the skill `simulator-ai-long-tasks` offers a long task only for a kind `long_task_kinds` lists.
   A stand without `ai.long` drops the group and answers every `ai/long_task/*` `notConfigured`.
-- **The plugin names no kind.** `long_task_kinds` reads sim-api's catalog: per kind `targets`, `defaultTarget`,
-  `templates {ref, title}` from sim-api's config, and the title, description, inputs and `clarify` from the kind's
-  `manifest` — the long Hermes profile's own `kind.yaml` (repository `pong/long-hermes-profiles`), in `lang` where its
-  `i18n` has it. A new kind needs no plugin release.
+- **The plugin names no kind.** `long_task_kinds` reads sim-api's catalog: per kind `title`, `targets`,
+  `defaultTarget`, `templates {ref, title}` from sim-api's config, and the description, inputs and `clarify` from the
+  kind's `manifest` — the long Hermes profile's own `kind.yaml` (repository `pong/long-hermes-profiles`); the title and
+  description come in `lang` where the manifest's `i18n` has them. A new kind needs no plugin release.
 - **`long_task_prepare` takes a `target`** — `{mode: template, template?}`, `{mode: scratch}`, `{mode: layer, layerId}`,
   `{mode: none}`, one of the kind's `targets`; left out, the kind's `defaultTarget`.
 - **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
