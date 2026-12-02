@@ -216,7 +216,13 @@ func TestOntologyApplyCloseHoldLegsUnread(t *testing.T) {
 	mustApply(t, c, `{"operationId":"kb-test-unread",`+actors+`"transfers":[{"key":"h","type":"authorized","originalDate":1748865600000,`+legs+`}]}`)
 	f.Set(func(s *simfake.Server) { s.KB.NoTransferLegs = true })
 	out := mustApply(t, c, `{"operationId":"kb-test-unread",`+actors+`"transfers":[{"key":"done","hold":"h","type":"completed",`+legs+`}]}`)
-	if d := out.Postings[0]; d.Status != "posted" || !strings.Contains(d.Detail, "its hold's date is not read back") {
+	if d := out.Postings[0]; d.Status != "posted" || d.OriginalDate != 0 || !strings.Contains(d.Detail, "its hold's date is not read back: dated at posting") {
 		t.Fatalf("close: %+v", d)
+	}
+	// A hold this run posts itself needs no read back: its close takes its date, untold.
+	actors2 := `"actors":[{"key":"a","form":"Counterparty","title":"Unread C"},{"key":"b","form":"Counterparty","title":"Unread D"}],`
+	same := mustApply(t, c, `{"operationId":"kb-test-unread-2",`+actors2+`"transfers":[{"key":"h","type":"authorized","originalDate":1749124800000,`+legs+`},{"key":"done","hold":"h","type":"completed"}]}`)
+	if d := same.Postings[1]; d.Status != "posted" || d.OriginalDate != 1749124800000 || strings.Contains(d.Detail, "read back") {
+		t.Fatalf("close of a hold posted now: %+v", d)
 	}
 }

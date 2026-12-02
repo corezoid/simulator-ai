@@ -275,9 +275,11 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 			// posting); the dry run, which reads no ledger, showed the patch's view, so a change is told.
 			legs := hold.legsOf(postingRef(r.p.in.OperationID, t.Hold))
 			switch {
-			case own != 0 || hold.ID == "":
+			case own != 0 || hold.ID == "" || len(legs) == 0 && r.postedNow(t.Hold):
+			case len(legs) == 0 && t.OriginalDate == 0:
+				closeNote = "its hold's date is not read back: dated at posting"
 			case len(legs) == 0:
-				closeNote = "its hold's date is not read back: dated as the patch says"
+				closeNote = fmt.Sprintf("its hold's date is not read back: dated %d as the patch gives the hold", t.OriginalDate)
 			case setDate(legs) != t.OriginalDate:
 				t.OriginalDate = setDate(legs)
 				closeNote = closeDateNote(t.OriginalDate)
@@ -307,15 +309,25 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 		if err != nil {
 			return r.refused(err, []int{base + i})
 		}
-		o.Status, o.ID, o.OriginalDate = "posted", made.Transfer.ID, t.OriginalDate
-		if closeNote != "" && made.Transfer.Type != "declined" {
-			o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + closeNote
-		}
+		o.Status, o.ID = "posted", made.Transfer.ID
 		if made.Transfer.Type == "declined" {
 			o.Status, o.Error = "failed", "declined: a leg is past its account's limits; nothing moved"
+		} else if o.OriginalDate = t.OriginalDate; closeNote != "" {
+			o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + closeNote
 		}
 	}
 	return nil
+}
+
+// postedNow says this run posted the patch's transfer key (with the date the patch gives it).
+func (r *ledgerRun) postedNow(key string) bool {
+	base := len(r.p.in.Transactions)
+	for j, h := range r.p.in.Transfers {
+		if h.Key == key {
+			return r.out[base+j].Status == "posted"
+		}
+	}
+	return false
 }
 
 // isNotFound says a by-ref read found nothing (rather than failing).

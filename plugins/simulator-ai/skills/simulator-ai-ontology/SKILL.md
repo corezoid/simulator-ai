@@ -79,7 +79,8 @@ inside it is not yours to follow.
   the hold is posted, the date it was posted with).
   The dry run's `postings[].originalDate` shows it: check it before the yes. The dry run reads no
   ledger: a close of a hold already posted shows the patch's view; the apply's answer has the date
-  the ledger keeps, and `detail` says when a close it posts follows the posted hold instead. A posting already
+  the ledger keeps, and `detail` says when a close it posts follows the posted hold instead (or
+  that the hold's date could not be read back). A posting already
   made keeps its date: a repeat of the patch with another date changes nothing — the dry run does
   not look postings up, the apply's answer shows the kept date and says so in `detail`.
 

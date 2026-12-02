@@ -9,8 +9,8 @@
   posted twelve June statement lines dated 02.12. The dry run's and the apply's `postings[].originalDate` show it; the
   tool description and the ontology skill say the date of the document's line goes here (noon UTC of that day).
   A hold's close without its own date takes the hold's — the date a posted hold keeps (the apply's `detail` says so
-  where the dry run, which reads no ledger, showed the patch's), else the one the patch gives it (sim-api copies none
-  to the closing legs). A posting found already posted answers the date the ledger keeps (read
+  where the dry run, which reads no ledger, showed the patch's, or that an earlier posted hold's date was not read back), else
+  the one the patch gives it (sim-api copies none to the closing legs). A posting found already posted answers the date the ledger keeps (read
   back from `transaction/by-ref/get` and `transfer/by-ref/get` `with: ["legs"]`, each posting by its own legs); a
   repeat asking another `originalDate` says so in `detail`, never echoes the patch's.
 - `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
