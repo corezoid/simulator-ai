@@ -149,7 +149,31 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `long_task_message` (steer the running iteration or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
 
 `ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
-UI's, as is `ai/long_task/decline`; none is a tool. The projection `contracts/long-tasks-openrpc.json` is the public
+UI's, as is `ai/long_task/decline`; none is a tool.
+
+How the plugin's side works (details and the result shapes: [console.md](console.md), `long_task_*`):
+
+- **The group comes with every console turn.** Where sim-api has long tasks configured (`ai.long`), its router adds
+  `long_tasks` to every AI Console turn's groups, a fallback turn's too — no words of a kind select it, so its presence
+  is no hint to use it; the skill `simulator-ai-long-tasks` offers a long task only for a kind `long_task_kinds` lists.
+  A stand without `ai.long` drops the group and answers every `ai/long_task/*` `notConfigured`.
+- **The plugin names no kind.** `long_task_kinds` reads sim-api's catalog: per kind `targets`, `defaultTarget`,
+  `templates {ref, title}` from sim-api's config, and the title, description, inputs and `clarify` from the kind's
+  `manifest` — the long Hermes profile's own `kind.yaml` (repository `pong/long-hermes-profiles`), in `lang` where its
+  `i18n` has it. A new kind needs no plugin release.
+- **`long_task_prepare` takes a `target`** — `{mode: template, template?}`, `{mode: scratch}`, `{mode: layer, layerId}`,
+  `{mode: none}`, one of the kind's `targets`; left out, the kind's `defaultTarget`.
+- **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
+  `estimating: true`, a preliminary `rough` estimate from the sources' size and `estimateUntil`; the profile's estimate
+  (`entities` `{kind, label?, total, matched}` and `notes`) rewrites the card by itself. The agent neither waits nor
+  prepares again, and the person may confirm meanwhile.
+- **The draft is short-lived.** `expiresAt` (Unix ms, about half an hour by default) is shown on the card in the
+  person's time; the agent never names the lifetime in its own words.
+
+What sim-api and the long Hermes say to each other (envelopes, life cycle, money) is not the plugin's: it is sim-api's
+normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
+`pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
+(below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
 OpenRPC of sim-api `feature/CE-16314-ai-long-tasks` `417f0d10` (`long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`.
 
@@ -212,7 +236,9 @@ It returns text, an MCP image block, or type/size information for unsupported co
   baseline; at most 262,144 characters a page). Textless scans may return up
   to four embedded JPEG page images. Parsing limits include a 10-second deadline,
   bounded cross-reference/predictor structures, 10 MiB text input and a 32 MiB aggregate
-  decoded-stream budget. A PDF block is not sent to the host.
+  decoded-stream budget. A PDF block is not sent to the host. A PDF inside a signature envelope (bytes before
+  `%PDF-` and after `%%EOF`) and one whose writer puts a space after the header or `startxref` are read as any
+  other PDF.
 - DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, 16 MiB of text, five seconds, and
   at most 32 sheets/512 columns for spreadsheets.
 - Downloads retry 425 for about 15 seconds and 404 for about three seconds while a file

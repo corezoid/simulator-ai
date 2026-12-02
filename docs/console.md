@@ -405,7 +405,12 @@ call an empty kind, a target whose fields do not match its mode (`layerId` only 
 whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
 id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
 description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
-generic fields.
+generic fields. Where sim-api has long tasks configured, its router adds the group `long_tasks` to **every** AI Console
+turn (a fallback turn's too; no words of a kind select it): its presence is no hint to use it, and the skill offers a long
+task only for a listed kind. Each source of a confirmed task runs as iterations of the kind's long Hermes profile
+(repository `pong/long-hermes-profiles`), which writes through this plugin's tools — `attachment_read` part by part,
+`ontology_apply` / `atom_transaction_create` with each row's `originalDate`; the envelopes between sim-api and that
+agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), not the plugin's.
 
 **Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
 default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
