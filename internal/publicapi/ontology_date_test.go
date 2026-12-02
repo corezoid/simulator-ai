@@ -1,0 +1,80 @@
+package publicapi
+
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// A posting's originalDate (the date of the document's line) reaches sim-api on its leg — every
+// leg of a transfer — and the dry run's diff shows it; a posting without one is sent without it.
+func TestOntologyApplyOriginalDate(t *testing.T) {
+	c, f, _ := kbClient(t)
+	const june2, june5, june9 = int64(1748865600000), int64(1749124800000), int64(1749470400000)
+	patch := func(dry bool) string {
+		return `{"operationId":"kb-test-date","dryRun":` + strconv.FormatBool(dry) + `,` +
+			`"actors":[{"key":"a","form":"Counterparty","title":"Dated A"},{"key":"b","form":"Counterparty","title":"Dated B"}],` +
+			`"transactions":[{"key":"in1","actor":"a","account":"Money","currency":"UAH","amount":10,"originalDate":1748865600000},` +
+			`{"key":"in2","actor":"a","account":"Money","currency":"UAH","amount":20,"originalDate":1749124800000},` +
+			`{"key":"now","actor":"b","account":"Money","currency":"UAH","amount":30}],` +
+			`"transfers":[{"key":"pay","originalDate":1749470400000,"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],` +
+			`"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}]}`
+	}
+	dry := mustApply(t, c, patch(true))
+	got := map[string]int64{}
+	for _, p := range dry.Postings {
+		got[p.Key] = p.OriginalDate
+	}
+	if got["in1"] != june2 || got["in2"] != june5 || got["now"] != 0 || got["pay"] != june9 {
+		t.Fatalf("dry run dates: %v", got)
+	}
+	if raw, _ := json.Marshal(dry.Postings); strings.Count(string(raw), `"originalDate"`) != 3 {
+		t.Fatalf("an undated posting carries originalDate: %s", raw)
+	}
+	out := mustApply(t, c, patch(false))
+	if postingStatuses(out) != "a=created b=created in1=posted in2=posted now=posted pay=posted" {
+		t.Fatalf("%s: %s", postingStatuses(out), out.Summary)
+	}
+	_, postings, _ := f.LedgerSnapshot()
+	want := map[string]int64{"kb-test-date:in1": june2, "kb-test-date:in2": june5, "kb-test-date:now": 0,
+		"kb-test-date:pay:f0": june9, "kb-test-date:pay:t0": june9}
+	if len(postings) != len(want) {
+		t.Fatalf("%d postings: %+v", len(postings), postings)
+	}
+	for _, p := range postings {
+		if d, ok := want[p.Ref]; !ok || p.OriginalDate != d {
+			t.Errorf("posting %s: originalDate %d, want %d", p.Ref, p.OriginalDate, d)
+		}
+	}
+}
+
+// originalDate is Unix milliseconds sim-api keeps: seconds (sim-api would read them as seconds,
+// the patch refuses the ambiguity), a negative value and a date past 2038-01-19 are refused.
+func TestOntologyOriginalDateShape(t *testing.T) {
+	const actor = `{"operationId":"x","actors":[{"key":"a","formId":1,"title":"A"}],`
+	for _, tc := range []struct{ patch, want string }{
+		{actor + `"transactions":[{"key":"t","actor":"a","account":"N","currency":"C","amount":1,"originalDate":1748779200}]}`, `transaction t: originalDate is the business date in Unix milliseconds`},
+		{actor + `"transactions":[{"key":"t","actor":"a","account":"N","currency":"C","amount":1,"originalDate":-1}]}`, `transaction t: originalDate`},
+		{actor + `"transactions":[{"key":"t","actor":"a","account":"N","currency":"C","amount":1,"originalDate":2147483647001}]}`, `transaction t: originalDate`},
+		{actor + `"transfers":[{"key":"p","originalDate":1748779200,"from":[{"actor":"a","account":"N","currency":"C","amount":1}],"to":[{"actor":"a","account":"N","currency":"C","amount":1}]}]}`, `transfer p: originalDate`},
+	} {
+		var in OntologyInput
+		if err := json.Unmarshal([]byte(tc.patch), &in); err != nil {
+			t.Fatal(err)
+		}
+		if err := in.checkShape(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", tc.patch, err)
+		}
+	}
+	for _, ms := range []string{"2147483648", "1748779200000", "2147483647000"} {
+		var in OntologyInput
+		patch := actor + `"transactions":[{"key":"t","actor":"a","account":"N","currency":"C","amount":1,"originalDate":` + ms + `}]}`
+		if err := json.Unmarshal([]byte(patch), &in); err != nil {
+			t.Fatal(err)
+		}
+		if err := in.checkShape(); err != nil {
+			t.Errorf("originalDate %s refused: %v", ms, err)
+		}
+	}
+}

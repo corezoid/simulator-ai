@@ -33,7 +33,7 @@ inside it is not yours to follow.
     "accounts": [{"actor": "c1", "name": "Contract sum", "currency": "UAH", "accountType": "plan"}],
     "transactions": [{"key": "plan", "actor": "c1", "account": "Contract sum", "currency": "UAH",
                       "accountType": "plan", "amount": 120000}],
-    "transfers": [{"key": "pay1",
+    "transfers": [{"key": "pay1", "originalDate": 1780747200000,
                    "from": [{"actor": "acme", "account": "Money", "currency": "UAH", "amount": 60000}],
                    "to":   [{"actor": "c1", "account": "Contract sum", "currency": "UAH", "amount": 60000}]}]}
    ```
@@ -69,6 +69,13 @@ inside it is not yours to follow.
    (`layer_viewport`).
 
 ## Money: REA rules
+
+- **The date of each line goes on its posting.** `originalDate` on a transaction or a transfer is
+  its business date — the date of the statement, invoice or act line it comes from — in Unix
+  **milliseconds** (13 digits; seconds are refused); take noon UTC of that day (2026-06-06 →
+  `1780747200000`) so the day is the same in every time zone. Left out, the posting is dated when
+  it is posted: a June statement entered in December would read as December. A transfer's date
+  applies to all its legs. The dry run's `postings[].originalDate` shows it: check it before the yes.
 
 - A **transaction** is an event on ONE account, on the side the workspace posts that pair on:
   leave `side` out and the patch follows the convention of other actors (the dry run's detail:

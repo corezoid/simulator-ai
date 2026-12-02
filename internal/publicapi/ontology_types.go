@@ -26,6 +26,11 @@ const (
 	maxOntologyPostings = 20
 	maxOntologyLegs     = 20
 	ontologyBatchItems  = 100
+	// ontologyDateMin..ontologyDateMax bound a posting's originalDate in Unix MILLISECONDS:
+	// sim-api (e_transaction.NormalizeOriginalDate) reads a value up to INT32_MAX as seconds and
+	// refuses one past INT32_MAX*1000 (2038-01-19); the patch takes milliseconds only.
+	ontologyDateMin int64 = 2147483648
+	ontologyDateMax int64 = 2147483647000
 	// ontologyBulkObjects is the Console's bulk rule (sim-api HERMES_BULK_WARN_OBJECTS default):
 	// a patch above it is a mass operation the person confirms knowingly.
 	ontologyBulkObjects = 50
@@ -90,24 +95,28 @@ type OntologyLeg struct {
 }
 
 // OntologyTransaction is a one-sided event on one account: income on its credit row (default) or
-// spending on its debit row (side debit).
+// spending on its debit row (side debit). OriginalDate is its business date (Unix ms, sim-api
+// originalDate): the date of the document's line; left out, sim-api stamps the time of posting.
 type OntologyTransaction struct {
 	Key string `json:"key"`
 	OntologyLeg
-	Side    string `json:"side,omitempty"`
-	Comment string `json:"comment,omitempty"`
+	Side         string `json:"side,omitempty"`
+	Comment      string `json:"comment,omitempty"`
+	OriginalDate int64  `json:"originalDate,omitempty"`
 }
 
 // OntologyTransfer is an exchange: from legs (debit rows) to legs (credit rows), one currency,
 // balanced. Type completed (default) or authorized (a hold); Hold names the key of an authorized
-// transfer of this operationId to close with type completed or canceled.
+// transfer of this operationId to close with type completed or canceled. OriginalDate is the
+// business date (Unix ms) of every leg it posts, as on a transaction.
 type OntologyTransfer struct {
-	Key     string        `json:"key"`
-	Type    string        `json:"type,omitempty"`
-	Hold    string        `json:"hold,omitempty"`
-	From    []OntologyLeg `json:"from,omitempty"`
-	To      []OntologyLeg `json:"to,omitempty"`
-	Comment string        `json:"comment,omitempty"`
+	Key          string        `json:"key"`
+	Type         string        `json:"type,omitempty"`
+	Hold         string        `json:"hold,omitempty"`
+	From         []OntologyLeg `json:"from,omitempty"`
+	To           []OntologyLeg `json:"to,omitempty"`
+	Comment      string        `json:"comment,omitempty"`
+	OriginalDate int64         `json:"originalDate,omitempty"`
 }
 
 // OntologyLayer places the new actors on a layer; it is optional.
@@ -146,8 +155,10 @@ type OntologyPostingOut struct {
 	Currency string  `json:"currency"`
 	Detail   string  `json:"detail,omitempty"`
 	Ref      string  `json:"ref"`
-	ID       string  `json:"id,omitempty"`
-	Error    string  `json:"error,omitempty"`
+	// OriginalDate is the business date the patch gives it (Unix ms); absent: the time of posting.
+	OriginalDate int64  `json:"originalDate,omitempty"`
+	ID           string `json:"id,omitempty"`
+	Error        string `json:"error,omitempty"`
 }
 
 // OntologyResult is the diff of a dry run or what an apply did.
@@ -246,6 +257,9 @@ func (in OntologyInput) checkPostingShape(keys map[string]bool) error {
 		if t.Side != "" && t.Side != "credit" && t.Side != "debit" {
 			return fmt.Errorf("transaction %q: side is credit (income, default) or debit (spending)", t.Key)
 		}
+		if err := checkOriginalDate("transaction "+t.Key, t.OriginalDate); err != nil {
+			return err
+		}
 		if err := leg("transaction "+t.Key, t.OntologyLeg); err != nil {
 			return err
 		}
@@ -265,6 +279,9 @@ func (in OntologyInput) checkPostingShape(keys map[string]bool) error {
 		case len(t.From) > maxOntologyLegs || len(t.To) > maxOntologyLegs:
 			return fmt.Errorf("transfer %q: at most %d legs per side", t.Key, maxOntologyLegs)
 		}
+		if err := checkOriginalDate("transfer "+t.Key, t.OriginalDate); err != nil {
+			return err
+		}
 		for i, l := range t.From {
 			if err := leg(fmt.Sprintf("transfer %s from[%d]", t.Key, i), l); err != nil {
 				return err
@@ -275,6 +292,15 @@ func (in OntologyInput) checkPostingShape(keys map[string]bool) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// checkOriginalDate refuses a business date that is not Unix milliseconds sim-api keeps; 0 is
+// none (the time of posting).
+func checkOriginalDate(what string, ms int64) error {
+	if ms != 0 && (ms < ontologyDateMin || ms > ontologyDateMax) {
+		return fmt.Errorf("%s: originalDate is the business date in Unix milliseconds (13 digits, e.g. 1748779200000 = 2025-06-01 12:00 UTC), up to %d", what, ontologyDateMax)
 	}
 	return nil
 }

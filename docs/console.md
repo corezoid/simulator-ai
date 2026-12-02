@@ -156,13 +156,16 @@ with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
 items; edges between actors already on the layer are drawn after it only when the layer does not show them. Then
 `transaction/by-ref/get` + `transaction/atom/create`, and `transfer/by-ref/get` + `transfer/create` per transfer, refs
-`<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). With a layer
+`<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
+transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
+would read as seconds) is sent as `originalDate` on its leg — on every leg of a transfer; without it sim-api dates the
+leg at posting time. With a layer
 and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its
 `data.accounts` after the ones it has (as `layer_settings_update` writes them, the old `accountName`/`currency` keys
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.
 
 **Result:** `done`, `actors [{key, status create|created|exists|existing, actorId, candidates}]`, `edges`, `accounts`,
-`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, id}]`, `ledger simapi|legacy|unknown`,
+`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|unknown`,
 `layerAccounts` (the pairs added to the layer, or on a dry run to add),
 `bulk`, `warnings`, `summary`. Problems (all of them) come back as one error before any write. The data key
 `aliases` (a list of strings) holds an actor's other names; it is not a template field and not in full-text search.

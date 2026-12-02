@@ -114,6 +114,9 @@ func (r *ledgerRun) transactions(ctx context.Context) error {
 		if t.Comment != "" {
 			leg["comment"] = t.Comment
 		}
+		if t.OriginalDate != 0 {
+			leg["originalDate"] = t.OriginalDate
+		}
 		legs, pending = append(legs, leg), append(pending, base+i)
 	}
 	if len(legs) == 0 {
@@ -299,6 +302,9 @@ func (r *ledgerRun) transferParams(ctx context.Context, t OntologyTransfer, ref 
 			}
 			if hold != "" {
 				leg["parentRef"] = hold + ":" + side + strconv.Itoa(i)
+			}
+			if t.OriginalDate != 0 {
+				leg["originalDate"] = t.OriginalDate // sim-api dates a transfer by its legs
 			}
 			out[i] = leg
 		}

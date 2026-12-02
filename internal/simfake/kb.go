@@ -73,6 +73,7 @@ type Posting struct {
 	AccountID, Ref  string
 	Amount          float64
 	TransferID, Typ string
+	OriginalDate    int64 // as sent; 0: none
 }
 
 // Transfer is a stored transfer.
@@ -460,10 +461,11 @@ func wrongLedger() *rpcError {
 }
 
 type legIn struct {
-	AccountID string   `json:"accountId"`
-	Amount    *float64 `json:"amount"`
-	Ref       string   `json:"ref"`
-	ParentRef string   `json:"parentRef"`
+	AccountID    string   `json:"accountId"`
+	Amount       *float64 `json:"amount"`
+	Ref          string   `json:"ref"`
+	ParentRef    string   `json:"parentRef"`
+	OriginalDate int64    `json:"originalDate"`
 }
 
 // post stores legs, refusing a repeated (account, ref) as sim-api does (trs005).
@@ -480,7 +482,7 @@ func (s *Server) post(legs []legIn, transfer, typ string) ([]any, *rpcError) {
 			amount = *l.Amount
 		}
 		s.Seq++
-		p := Posting{ID: s.Seq, AccountID: l.AccountID, Ref: l.Ref, Amount: amount, TransferID: transfer, Typ: typ}
+		p := Posting{ID: s.Seq, AccountID: l.AccountID, Ref: l.Ref, Amount: amount, TransferID: transfer, Typ: typ, OriginalDate: l.OriginalDate}
 		s.Ledger.Postings = append(s.Ledger.Postings, p)
 		out = append(out, map[string]any{"id": p.ID, "ref": p.Ref, "type": "completed", "accountId": p.AccountID})
 	}

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `ontology_apply` (CE-16314): a transaction or transfer of the patch takes `originalDate`, its business date in Unix
+  milliseconds (2147483648…2147483647000; seconds are refused), sent to sim-api as `originalDate` on its leg in
+  `transaction/atom/create` and on every leg in `transfer/create` — the field `atom_transaction_create` and
+  `transfer_create` already take. Without it a posting is dated when it is posted, as before: an eval (CE-16314)
+  posted twelve June statement lines dated 02.12. The dry run's and the apply's `postings[].originalDate` show it; the
+  tool description and the ontology skill say the date of the document's line goes here (noon UTC of that day).
 - `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
   an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
   `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both

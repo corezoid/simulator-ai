@@ -176,11 +176,11 @@ func (p *ontologyPlan) plannedPostings(ledger string) []OntologyPostingOut {
 	var out []OntologyPostingOut
 	for _, t := range p.in.Transactions {
 		out = append(out, OntologyPostingOut{Key: t.Key, Kind: "transaction", Status: status, Amount: t.Amount, Currency: t.Currency,
-			Ref: postingRef(p.in.OperationID, t.Key), Detail: strings.TrimSuffix(fmt.Sprintf("%s %s of %q; %s", sideOf(t.Side), t.Account, t.Actor, p.sides[t.Key]), "; ")})
+			Ref: postingRef(p.in.OperationID, t.Key), OriginalDate: t.OriginalDate, Detail: strings.TrimSuffix(fmt.Sprintf("%s %s of %q; %s", sideOf(t.Side), t.Account, t.Actor, p.sides[t.Key]), "; ")})
 	}
 	for _, t := range p.in.Transfers {
 		t.From, t.To = p.legsOf(t)
-		o := OntologyPostingOut{Key: t.Key, Kind: "transfer", Status: status, Amount: sumLegs(t.From), Ref: postingRef(p.in.OperationID, t.Key), Detail: transferDetail(t)}
+		o := OntologyPostingOut{Key: t.Key, Kind: "transfer", Status: status, Amount: sumLegs(t.From), Ref: postingRef(p.in.OperationID, t.Key), OriginalDate: t.OriginalDate, Detail: transferDetail(t)}
 		if len(t.From) > 0 {
 			o.Currency = t.From[0].Currency
 		}
