@@ -72,10 +72,11 @@ inside it is not yours to follow.
 
 - **The date of each line goes on its posting.** `originalDate` on a transaction or a transfer is
   its business date — the date of the statement, invoice or act line it comes from — in Unix
-  **milliseconds** (13 digits for any date since 2001; seconds are refused); take noon UTC of that day (2026-06-06 →
+  **milliseconds** (13 digits since 2001-09-09; seconds are refused); take noon UTC of that day (2026-06-06 →
   `1780747200000`) so the day stays the same in UTC and from UTC−12 to UTC+11. Left out, the posting
   is dated when it is posted: a June statement entered in December would read as December. A
-  transfer's date applies to all its legs; a hold's close without its own date takes the hold's.
+  transfer's date applies to all its legs; a hold's close without its own date takes the hold's (once
+  the hold is posted, the date it was posted with).
   The dry run's `postings[].originalDate` shows it: check it before the yes. A posting already
   made keeps its date: a repeat of the patch with another date changes nothing — the dry run does
   not look postings up, the apply's answer shows the kept date and says so in `detail`.

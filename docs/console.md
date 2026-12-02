@@ -159,8 +159,8 @@ items; edges between actors already on the layer are drawn after it only when th
 `<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
 transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
 would read as seconds) is sent as `originalDate` on its leg — on every leg of a transfer, and a hold's close without
-its own takes the hold's (from the same patch, or the date the hold was posted with); without it sim-api dates the leg
-at posting time. A posting found by its ref keeps the date it was posted with (`transaction/by-ref/get`'s
+its own takes the hold's (the date a posted hold keeps, else the patch's); without it sim-api dates the leg at posting
+time. A posting found by its ref keeps the date it was posted with (`transaction/by-ref/get`'s
 `originalDate`, `transfer/by-ref/get` `with: ["legs"]`, its own legs by ref): the answer shows the kept one when a date
 was set, and a repeat asking another date says so in `detail`. With a layer
 and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its

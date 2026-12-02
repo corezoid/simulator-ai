@@ -103,12 +103,13 @@ func TestOntologyApplyRepeatKeepsDate(t *testing.T) {
 	for _, p := range again.Postings {
 		got[p.Key] = p
 	}
-	if in := got["in"]; in.Status != "exists" || in.OriginalDate == june2 || !strings.Contains(in.Detail, "posted earlier dated") {
+	if in := got["in"]; in.Status != "exists" || in.OriginalDate != 0 || !strings.Contains(in.Detail, "posted earlier without a date") {
 		t.Fatalf("an undated posting re-dated by a repeat: %+v", in)
 	}
 	if pay := got["pay"]; pay.Status != "exists" || pay.OriginalDate != june9 || !strings.Contains(pay.Detail, "not 1748865600000") {
 		t.Fatalf("a dated transfer re-dated by a repeat: %+v", pay)
-	}	// A repeat naming no date shows the date the ledger keeps, if one was set.
+	}
+	// A repeat naming no date shows the date the ledger keeps, if one was set.
 	plain := mustApply(t, c, patch("", ""))
 	for _, p := range plain.Postings {
 		if want := map[string]int64{"in": 0, "pay": june9}[p.Key]; p.Status != "exists" || p.OriginalDate != want || strings.Contains(p.Detail, "posted earlier dated") {
@@ -176,5 +177,28 @@ func TestOntologyApplyHoldCloseDate(t *testing.T) {
 		if p.Status != "exists" || strings.Contains(p.Detail, "posted earlier dated") {
 			t.Errorf("a repeat: %+v", p)
 		}
+	}
+}
+
+// A close without its own date follows its posted hold, not the patch's new date for it: an
+// undated hold gives an undated close, and a repeat does not blame the close for the hold's date.
+func TestOntologyApplyCloseFollowsPostedHold(t *testing.T) {
+	c, f, _ := kbClient(t)
+	actors := `"actors":[{"key":"a","form":"Counterparty","title":"Posted A"},{"key":"b","form":"Counterparty","title":"Posted B"}],`
+	legs := `"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]`
+	mustApply(t, c, `{"operationId":"kb-test-posted",`+actors+`"transfers":[{"key":"h","type":"authorized",`+legs+`}]}`)
+	patch := `{"operationId":"kb-test-posted",` + actors + `"transfers":[{"key":"h","type":"authorized","originalDate":1749124800000,` + legs + `},{"key":"done","hold":"h","type":"completed"}]}`
+	out := mustApply(t, c, patch)
+	if h, d := out.Postings[0], out.Postings[1]; h.Status != "exists" || h.OriginalDate != 0 || d.Status != "posted" || d.OriginalDate != 0 {
+		t.Fatalf("hold %+v, close %+v", h, d)
+	}
+	_, postings, _ := f.LedgerSnapshot()
+	for _, p := range postings {
+		if p.OriginalDate != 0 {
+			t.Errorf("leg %s dated %d: the hold was posted undated", p.Ref, p.OriginalDate)
+		}
+	}
+	if d := mustApply(t, c, patch).Postings[1]; d.Status != "exists" || strings.Contains(d.Detail, "posted earlier") {
+		t.Fatalf("a repeat blames the close: %+v", d)
 	}
 }

@@ -182,13 +182,17 @@ type legDate struct {
 	CreatedAt int64  `json:"createdAt"`
 }
 
-// transferByRef reads a transfer and its legs by its ref: transfer/by-ref/get answers
-// {transfer: {...}, legs} (legs only when asked for).
-func (c *Client) transferByRef(ctx context.Context, ref string) (transferWire, error) {
+// transferByRef reads a transfer by its ref, with its legs when asked: transfer/by-ref/get
+// answers {transfer: {...}, legs} (legs only for with: ["legs"]).
+func (c *Client) transferByRef(ctx context.Context, ref string, legs bool) (transferWire, error) {
+	params := map[string]any{"accId": c.workspace(), "ref": ref}
+	if legs {
+		params["with"] = []string{"legs"}
+	}
 	got, err := call[map[string]any, struct {
 		Transfer transferWire `json:"transfer"`
 		Legs     []legDate    `json:"legs"`
-	}](ctx, c, "transfer/by-ref/get", map[string]any{"accId": c.workspace(), "ref": ref, "with": []string{"legs"}})
+	}](ctx, c, "transfer/by-ref/get", params)
 	got.Transfer.legs = got.Legs
 	return got.Transfer, err
 }
@@ -218,23 +222,27 @@ func setDate(legs []legDate) int64 {
 // keptDate answers, for a posting found already posted, the business date the ledger keeps: a ref
 // posts once, so the patch's own originalDate changes nothing when it is another.
 func keptDate(o *OntologyPostingOut, asked int64, kept []legDate) {
+	note := func(s string) { o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + s }
 	if len(kept) == 0 {
+		if o.OriginalDate != 0 {
+			o.OriginalDate = 0
+			note("posted earlier; its date is not read back")
+		}
 		return
 	}
-	if asked == 0 {
-		o.OriginalDate = setDate(kept) // 0 when dated at posting, as the patch asks
-		return
-	}
-	latest := kept[0].Date
+	set := setDate(kept) // 0 when dated at posting
+	o.OriginalDate = set
 	same := true
 	for _, l := range kept {
-		latest, same = max(latest, l.Date), same && l.Date == asked
+		same = same && l.Date == asked
 	}
-	if same {
-		return
+	switch {
+	case asked == 0 || same:
+	case set == 0:
+		note(fmt.Sprintf("posted earlier without a date (dated at posting), not %d: its ref is spent, the date stays", asked))
+	default:
+		note(fmt.Sprintf("posted earlier dated %d, not %d: its ref is spent, the date stays", set, asked))
 	}
-	o.OriginalDate = latest
-	o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + fmt.Sprintf("posted earlier dated %d, not %d: its ref is spent, the date stays", latest, asked)
 }
 
 // transfers posts each exchange not posted yet, in patch order; a failure stops the rest.
@@ -247,19 +255,20 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 		if t.Hold != "" {
 			// sim-api closes a hold in place: step 2 updates the step-1 transfer's type and keeps
 			// no ref of its own, so a close is done once its hold is no longer authorized.
-			done, hold, err := r.closedHold(ctx, t, base+i)
+			done, hold, err := r.closedHold(ctx, t, own, base+i)
 			if err != nil {
 				return err
 			}
 			if done {
 				continue
 			}
-			// A close without its own date takes the date its hold was posted with, if one was set.
-			if d := setDate(hold.legsOf(postingRef(r.p.in.OperationID, t.Hold))); own == 0 && d != 0 {
-				t.OriginalDate, o.OriginalDate = d, d
+			// A close without its own date takes the date its posted hold keeps (none: dated at posting).
+			if own == 0 && hold.ID != "" {
+				t.OriginalDate = setDate(hold.legsOf(postingRef(r.p.in.OperationID, t.Hold)))
+				o.OriginalDate = t.OriginalDate
 			}
 		}
-		earlier, err := r.c.transferByRef(ctx, o.Ref)
+		earlier, err := r.c.transferByRef(ctx, o.Ref, true)
 		if err == nil && earlier.ID != "" {
 			o.Status, o.ID = "exists", earlier.ID
 			if earlier.Type == "declined" {
@@ -299,10 +308,11 @@ func isNotFound(err error) bool {
 
 // closedHold says whether the hold t closes is closed already: as t asks (exists), or otherwise
 // (failed, nothing to do). A hold still authorized, or not posted yet, is for t to close. It
-// answers the hold as read, its legs with it.
-func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, i int) (bool, transferWire, error) {
+// answers the hold as read, its legs with it; own is the close's own originalDate.
+func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, own int64, i int) (bool, transferWire, error) {
 	o := &r.out[i]
-	hold, err := r.c.transferByRef(ctx, postingRef(r.p.in.OperationID, t.Hold))
+	holdRef := postingRef(r.p.in.OperationID, t.Hold)
+	hold, err := r.c.transferByRef(ctx, holdRef, true)
 	switch {
 	case err != nil && isNotFound(err):
 		return false, hold, nil
@@ -312,7 +322,11 @@ func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, i int) (
 		return false, hold, nil
 	case hold.Type == t.Type:
 		o.Status, o.ID = "exists", hold.ID
-		keptDate(o, t.OriginalDate, hold.legsOf(o.Ref)) // the close's own legs: <ref>:f<i>, <ref>:t<i>
+		asked := t.OriginalDate
+		if own == 0 { // as it was posted: the date its hold keeps
+			asked = setDate(hold.legsOf(holdRef))
+		}
+		keptDate(o, asked, hold.legsOf(o.Ref)) // the close's own legs: <ref>:f<i>, <ref>:t<i>
 		return true, hold, nil
 	}
 	o.Status, o.Error = "failed", fmt.Sprintf("hold %q is %s already, not %s", t.Hold, hold.Type, t.Type)
@@ -350,7 +364,7 @@ func (r *ledgerRun) transferParams(ctx context.Context, t OntologyTransfer, ref 
 	from, to, hold := t.From, t.To, ""
 	if t.Hold != "" {
 		hold = postingRef(r.p.in.OperationID, t.Hold)
-		step1, err := r.c.transferByRef(ctx, hold)
+		step1, err := r.c.transferByRef(ctx, hold, false)
 		if err != nil {
 			return nil, fmt.Errorf("hold %q (ref %s) is not posted: %w", t.Hold, hold, err)
 		}
