@@ -6175,6 +6175,117 @@
    "summary": "Lists all available workspaces for the current user"
   },
   {
+   "name": "group/list",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "query",
+     "required": false,
+     "schema": {
+      "type": "string",
+      "description": "Case-insensitive substring of the group name"
+     }
+    },
+    {
+     "name": "saIds",
+     "required": false,
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Only the groups with these saIds (the id group/user/list takes); an empty list matches none. Combined with query; the page holds at least len(saIds) items, and for up to 20 groups their userCount/apiCount are read fresh from SuperAdmin",
+      "x-validation-rules": [
+       "max=200"
+      ]
+     }
+    },
+    {
+     "name": "limit",
+     "required": false,
+     "schema": {
+      "type": "integer",
+      "description": "Maximum number of items to return",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 200,
+      "x-validation-rules": [
+       "min=1",
+       "max=200"
+      ]
+     }
+    },
+    {
+     "name": "offset",
+     "required": false,
+     "schema": {
+      "type": "integer",
+      "description": "Number of items to skip",
+      "minimum": 0,
+      "x-validation-rules": [
+       "min=0"
+      ]
+     }
+    }
+   ],
+   "summary": "Lists all groups in the workspace"
+  },
+  {
+   "name": "group/actor/stats/get",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "actorId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Actor the reactions are under",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "groupId",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "The group's saId from group/list or an access rule (not its id); the group must be a subject of the actor's access rules",
+      "minimum": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    }
+   ],
+   "summary": "Counts the members of a group who reacted to an actor"
+  },
+  {
    "name": "reaction/read/update",
    "params": [
     {

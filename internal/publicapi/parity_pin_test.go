@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -41,6 +42,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"pictureFromURL"`
+		GroupDetails struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"groupDetails"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -49,7 +54,7 @@ func TestParitySourcePin(t *testing.T) {
 	for _, m := range doc.Methods {
 		pinned[m.Name] = true
 	}
-	if len(doc.Methods) != 166 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
+	if len(doc.Methods) != 168 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
 	for method := range ParityMethods {
@@ -88,6 +93,33 @@ func TestParitySourcePin(t *testing.T) {
 	// actor/picture/set_from_url is pinned, deliberately and only it, for actor_picture_set_from_url.
 	if source.PictureFromURL.Source == "" || strings.Join(source.PictureFromURL.Methods, ",") != "actor/picture/set_from_url" || !pinned["actor/picture/set_from_url"] {
 		t.Fatalf("picture-from-url record: %+v", source.PictureFromURL)
+	}
+	// group/list (saIds) and group/actor/stats/get are re-projected, deliberately and only they, for
+	// group details (CE-16322).
+	var groupList struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	schema, err := contracts.ParityInputSchema("group/list")
+	if err == nil {
+		err = json.Unmarshal(schema, &groupList)
+	}
+	if source.GroupDetails.Source == "" || strings.Join(source.GroupDetails.Methods, ",") != "group/list,group/actor/stats/get" ||
+		!pinned["group/list"] || !pinned["group/actor/stats/get"] || err != nil || groupList.Properties["saIds"] == nil {
+		t.Fatalf("group-details record: %+v (group/list schema: %v)", source.GroupDetails, err)
+	}
+	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
+	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)
+	var records map[string]json.RawMessage
+	if err := json.Unmarshal(contracts.ParitySource, &records); err != nil {
+		t.Fatal(err)
+	}
+	for name, raw := range records {
+		var record struct {
+			Source string `json:"source"`
+		}
+		if json.Unmarshal(raw, &record) == nil && record.Source != "" && !developPin.MatchString(record.Source) {
+			t.Errorf("%s is pinned from %q; re-pin it to sim-api develop", name, record.Source)
+		}
 	}
 	if len(source.Overrides) != 0 {
 		t.Fatalf("%d methods pinned from other branches; the whole projection comes from one sim-api revision", len(source.Overrides))
