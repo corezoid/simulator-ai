@@ -128,7 +128,8 @@ func TestOntologyApplyHoldDateAcrossCalls(t *testing.T) {
 	mustApply(t, c, `{"operationId":"kb-test-later",`+actors+`"transfers":[`+fmt.Sprintf(hold, june2)+`]}`)
 	out := mustApply(t, c, `{"operationId":"kb-test-later",`+actors+`"transfers":[{"key":"done","hold":"h","type":"completed",`+
 		`"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}]}`)
-	if postingStatuses(out) != "a=exists b=exists done=posted" || out.Postings[0].OriginalDate != june2 {
+	if postingStatuses(out) != "a=exists b=exists done=posted" || out.Postings[0].OriginalDate != june2 ||
+		!strings.Contains(out.Postings[0].Detail, "as its posted hold keeps") {
 		t.Fatalf("%s: %+v", postingStatuses(out), out.Postings)
 	}
 	_, postings, _ := f.LedgerSnapshot()
@@ -189,7 +190,8 @@ func TestOntologyApplyCloseFollowsPostedHold(t *testing.T) {
 	mustApply(t, c, `{"operationId":"kb-test-posted",`+actors+`"transfers":[{"key":"h","type":"authorized",`+legs+`}]}`)
 	patch := `{"operationId":"kb-test-posted",` + actors + `"transfers":[{"key":"h","type":"authorized","originalDate":1749124800000,` + legs + `},{"key":"done","hold":"h","type":"completed"}]}`
 	out := mustApply(t, c, patch)
-	if h, d := out.Postings[0], out.Postings[1]; h.Status != "exists" || h.OriginalDate != 0 || d.Status != "posted" || d.OriginalDate != 0 {
+	if h, d := out.Postings[0], out.Postings[1]; h.Status != "exists" || h.OriginalDate != 0 || d.Status != "posted" || d.OriginalDate != 0 ||
+		!strings.Contains(d.Detail, "dated at posting, as its posted hold") {
 		t.Fatalf("hold %+v, close %+v", h, d)
 	}
 	_, postings, _ := f.LedgerSnapshot()

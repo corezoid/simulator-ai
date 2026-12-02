@@ -109,7 +109,7 @@ type OntologyTransaction struct {
 // balanced. Type completed (default) or authorized (a hold); Hold names the key of an authorized
 // transfer of this operationId to close with type completed or canceled. OriginalDate is the
 // business date (Unix ms) of every leg it posts, as on a transaction; a close without one takes
-// its hold's from the same patch.
+// the date its posted hold keeps (none: dated at posting), else its hold's in the same patch.
 type OntologyTransfer struct {
 	Key          string        `json:"key"`
 	Type         string        `json:"type,omitempty"`
@@ -156,9 +156,9 @@ type OntologyPostingOut struct {
 	Currency string  `json:"currency"`
 	Detail   string  `json:"detail,omitempty"`
 	Ref      string  `json:"ref"`
-	// OriginalDate is its business date (Unix ms): the patch's (a hold's close without one: its
-	// hold's), or, for a posting found already posted, the one the ledger keeps; absent: the time
-	// of posting.
+	// OriginalDate is its business date (Unix ms): the patch's (a hold's close without one: the
+	// date its posted hold keeps, else its hold's in the patch), or, for a posting found already
+	// posted, the one the ledger keeps; absent: the time of posting.
 	OriginalDate int64  `json:"originalDate,omitempty"`
 	ID           string `json:"id,omitempty"`
 	Error        string `json:"error,omitempty"`

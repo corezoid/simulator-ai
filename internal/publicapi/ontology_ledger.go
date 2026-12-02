@@ -219,6 +219,14 @@ func setDate(legs []legDate) int64 {
 	return d
 }
 
+// closeDateNote says a close is dated as its posted hold, not as the patch's view of it.
+func closeDateNote(d int64) string {
+	if d == 0 {
+		return "dated at posting, as its posted hold (not the patch's date for the hold)"
+	}
+	return fmt.Sprintf("dated %d, as its posted hold keeps", d)
+}
+
 // keptDate answers, for a posting found already posted, the business date the ledger keeps: a ref
 // posts once, so the patch's own originalDate changes nothing when it is another.
 func keptDate(o *OntologyPostingOut, asked int64, kept []legDate) {
@@ -262,10 +270,13 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 			if done {
 				continue
 			}
-			// A close without its own date takes the date its posted hold keeps (none: dated at posting).
-			if own == 0 && hold.ID != "" {
-				t.OriginalDate = setDate(hold.legsOf(postingRef(r.p.in.OperationID, t.Hold)))
-				o.OriginalDate = t.OriginalDate
+			// A close without its own date takes the date its posted hold keeps (none: dated at
+			// posting); the dry run, which reads no ledger, showed the patch's view, so a change is told.
+			if legs := hold.legsOf(postingRef(r.p.in.OperationID, t.Hold)); own == 0 && len(legs) > 0 {
+				if d := setDate(legs); d != o.OriginalDate {
+					t.OriginalDate, o.OriginalDate = d, d
+					o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + closeDateNote(d)
+				}
 			}
 		}
 		earlier, err := r.c.transferByRef(ctx, o.Ref, true)
@@ -311,8 +322,7 @@ func isNotFound(err error) bool {
 // answers the hold as read, its legs with it; own is the close's own originalDate.
 func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, own int64, i int) (bool, transferWire, error) {
 	o := &r.out[i]
-	holdRef := postingRef(r.p.in.OperationID, t.Hold)
-	hold, err := r.c.transferByRef(ctx, holdRef, true)
+	hold, err := r.c.transferByRef(ctx, postingRef(r.p.in.OperationID, t.Hold), true)
 	switch {
 	case err != nil && isNotFound(err):
 		return false, hold, nil
@@ -322,11 +332,8 @@ func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, own int6
 		return false, hold, nil
 	case hold.Type == t.Type:
 		o.Status, o.ID = "exists", hold.ID
-		asked := t.OriginalDate
-		if own == 0 { // as it was posted: the date its hold keeps
-			asked = setDate(hold.legsOf(holdRef))
-		}
-		keptDate(o, asked, hold.legsOf(o.Ref)) // the close's own legs: <ref>:f<i>, <ref>:t<i>
+		// The close's own legs (<ref>:f<i>, <ref>:t<i>), checked only against a date it names.
+		keptDate(o, own, hold.legsOf(o.Ref))
 		return true, hold, nil
 	}
 	o.Status, o.Error = "failed", fmt.Sprintf("hold %q is %s already, not %s", t.Hold, hold.Type, t.Type)
