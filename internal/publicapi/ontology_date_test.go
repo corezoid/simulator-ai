@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/corezoid/simulator-ai/internal/simfake"
 )
 
 // A posting's originalDate (the date of the document's line) reaches sim-api on its leg — every
@@ -202,5 +204,19 @@ func TestOntologyApplyCloseFollowsPostedHold(t *testing.T) {
 	}
 	if d := mustApply(t, c, patch).Postings[1]; d.Status != "exists" || strings.Contains(d.Detail, "posted earlier") {
 		t.Fatalf("a repeat blames the close: %+v", d)
+	}
+}
+
+// A close whose posted hold comes back without legs keeps the patch's view and says the hold's
+// date is not read back; a close that is not posted carries no note.
+func TestOntologyApplyCloseHoldLegsUnread(t *testing.T) {
+	c, f, _ := kbClient(t)
+	actors := `"actors":[{"key":"a","form":"Counterparty","title":"Unread A"},{"key":"b","form":"Counterparty","title":"Unread B"}],`
+	legs := `"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]`
+	mustApply(t, c, `{"operationId":"kb-test-unread",`+actors+`"transfers":[{"key":"h","type":"authorized","originalDate":1748865600000,`+legs+`}]}`)
+	f.Set(func(s *simfake.Server) { s.KB.NoTransferLegs = true })
+	out := mustApply(t, c, `{"operationId":"kb-test-unread",`+actors+`"transfers":[{"key":"done","hold":"h","type":"completed",`+legs+`}]}`)
+	if d := out.Postings[0]; d.Status != "posted" || !strings.Contains(d.Detail, "its hold's date is not read back") {
+		t.Fatalf("close: %+v", d)
 	}
 }

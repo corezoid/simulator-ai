@@ -26,6 +26,9 @@ type KB struct {
 	SystemForms map[string]int64
 	// LegacyLedger refuses every ledger write as sim-api does for a workspace not in ledger_workspaces.
 	LegacyLedger bool
+	// NoTransferLegs answers transfer/by-ref/get without legs even when asked (a backend that
+	// does not know with: ["legs"]).
+	NoTransferLegs bool
 	// Users are members (userId -> saId); Twins their twin actors (userId -> actor id).
 	Users map[int64]int64
 	Twins map[int64]string
@@ -529,7 +532,7 @@ func (s *Server) transferByRef(params json.RawMessage) (any, *rpcError) {
 			continue
 		}
 		out := map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}}
-		if slices.Contains(p.With, "legs") { // sim-api answers legs only when asked
+		if slices.Contains(p.With, "legs") && !s.KB.NoTransferLegs { // sim-api answers legs only when asked
 			legs := []any{}
 			for _, l := range s.Ledger.Postings {
 				if l.TransferID == t.ID {

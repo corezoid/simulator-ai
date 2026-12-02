@@ -260,6 +260,7 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 		o := &r.out[base+i]
 		own := t.OriginalDate
 		t.OriginalDate = r.p.dateOf(t)
+		closeNote := "" // told once the close is posted
 		if t.Hold != "" {
 			// sim-api closes a hold in place: step 2 updates the step-1 transfer's type and keeps
 			// no ref of its own, so a close is done once its hold is no longer authorized.
@@ -272,11 +273,14 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 			}
 			// A close without its own date takes the date its posted hold keeps (none: dated at
 			// posting); the dry run, which reads no ledger, showed the patch's view, so a change is told.
-			if legs := hold.legsOf(postingRef(r.p.in.OperationID, t.Hold)); own == 0 && len(legs) > 0 {
-				if d := setDate(legs); d != o.OriginalDate {
-					t.OriginalDate, o.OriginalDate = d, d
-					o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + closeDateNote(d)
-				}
+			legs := hold.legsOf(postingRef(r.p.in.OperationID, t.Hold))
+			switch {
+			case own != 0 || hold.ID == "":
+			case len(legs) == 0:
+				closeNote = "its hold's date is not read back: dated as the patch says"
+			case setDate(legs) != t.OriginalDate:
+				t.OriginalDate = setDate(legs)
+				closeNote = closeDateNote(t.OriginalDate)
 			}
 		}
 		earlier, err := r.c.transferByRef(ctx, o.Ref, true)
@@ -303,7 +307,10 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 		if err != nil {
 			return r.refused(err, []int{base + i})
 		}
-		o.Status, o.ID = "posted", made.Transfer.ID
+		o.Status, o.ID, o.OriginalDate = "posted", made.Transfer.ID, t.OriginalDate
+		if closeNote != "" && made.Transfer.Type != "declined" {
+			o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + closeNote
+		}
 		if made.Transfer.Type == "declined" {
 			o.Status, o.Error = "failed", "declined: a leg is past its account's limits; nothing moved"
 		}
