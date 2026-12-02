@@ -237,6 +237,8 @@ var keptReasons = map[string]bool{
 	// The call ran out of time on the server and may or may not have been applied (graph_build
 	// reports it as unknown, not as a refusal).
 	"timeout": true,
+	// A feature the stand has not set up (sim-api: every ai/long_task/* without its ai.long section).
+	"notConfigured": true,
 }
 
 // apiError keeps the code and an allow-listed reason; only the console profile adds the server's

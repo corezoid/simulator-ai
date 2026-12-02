@@ -2,7 +2,72 @@
 
 ## [Unreleased]
 
-- `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
+- `ontology_apply` (CE-16314): a transaction or transfer of the patch takes `originalDate`, its business date in Unix
+  milliseconds (2147483648…2147483647000; seconds are refused), sent to sim-api as `originalDate` on its leg in
+  `transaction/atom/create` and on every leg in `transfer/create` — the field `atom_transaction_create` and
+  `transfer_create` already take. Without it a posting is dated when it is posted, as before: an eval (CE-16314)
+  posted twelve June statement lines dated 02.12. The dry run's and the apply's `postings[].originalDate` show it; the
+  tool description and the ontology skill say the date of the document's line goes here (noon UTC of that day).
+  A hold's close without its own date takes the hold's — the date a posted hold keeps (the apply's `detail` says so
+  where the dry run, which reads no ledger, showed the patch's, or that an earlier posted hold's date was not read back), else
+  the one the patch gives it (sim-api copies none to the closing legs). A posting found already posted answers the date the ledger keeps (read
+  back from `transaction/by-ref/get` and `transfer/by-ref/get` `with: ["legs"]`, each posting by its own legs); a
+  repeat asking another `originalDate` says so in `detail`, never echoes the patch's.
+- `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
+  an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
+  `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both
+  fields; the tool description and the long-tasks skill tell the agent to give the rough figures as preliminary, say
+  the card will show the exact estimate, and not wait or prepare again. The description and the skill also say the draft is short-lived
+  (`expiresAt`, Unix ms, about half an hour by default, shown on the card): the agent never names its lifetime in its own
+  words (a live run told the person «до кінця доби» beside a card valid for half an hour).
+- `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
+  avatar on the web (the long-task agent has only `web_extract` text, no bytes) sets an actor's picture from the
+  image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
+  only, ≤ 3 redirects, 10 s, 5 MiB), takes only a png/jpeg/gif/webp by content (no SVG), stores it as an upload of
+  the workspace and sets `picture` as `actor/update` does. Pinned in `contracts/parity-openrpc.json` (record
+  `pictureFromURL`, sim-api develop `f232b934`);
+  the attachments skill teaches it.
+- AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
+  — of the kinds the stand runs — to a separate long-running agent. The plugin names no kind: `long_task_kinds`
+  proxies public `ai/long_task/kinds` and tells the agent each kind's id, title, `targets`, `defaultTarget` and
+  `templates` `{ref, title}`, and from its `manifest` (the kind's long Hermes profile's own `kind.yaml`, opaque to
+  sim-api) the description, `inputs` and `clarify` — the title and description in `lang` where the manifest's `i18n`
+  has them; a kind without a manifest has only the generic fields. A new kind is a profile and a sim-api config entry,
+  no plugin release; sim-api validates the kind (the static catalog and the `migration` enum are gone).
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise)
+  takes `target` — what the task writes into, one of the kind's targets: `{mode: template, template?}` (a new layer
+  from one of its templates), `{mode: scratch}` (a new empty layer, the agent builds the structure), `{mode: layer,
+  layerId}` or `{mode: none}`; absent: the kind's `defaultTarget` — and makes a draft whose `target {mode, template?,
+  layer?}` replaces its `layer`, with an estimate (seconds, usd, rough;
+  `entities [{kind, label?, total, matched}]`: what the sources hold by kind — the kind's estimate profile's own kinds,
+  in its order — in all and fitting the target; `notes`: the profile's short remark; no fixed holes / actors / accounts /
+  transactions fields, which sim-api dropped when everything of a kind moved to the long Hermes profiles) and puts a card with Confirm into the reply: the person starts the task with that click (internal
+  `ai/long_task/confirm`; it and `decline` are never tools), and the tool description forbids saying it runs before then.
+  `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
+  back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
+  `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (read `long_task_kinds`, offer
+  the kind whose description fits, clarify what its `clarify` names and the target among its `targets` — which
+  template, from scratch, or an existing layer checked with `layer_get` — and without an answer leave the
+  `defaultTarget`; then the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
+  `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
+  of sim-api develop `f232b934` (the same projection as that revision's committed public baseline).
+  `contracts.LongTaskSchemas` refuses a changed method set, scope, param, source kind or target shape (modes
+  template/scratch/layer/none, `layerId` ≤ 64, `template` ≤ 128), and adds the bounds sim-api
+  keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
+  client refuses before any call a target whose fields do not match its mode and an answer whose target is not the one
+  sent; the
+  list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and
+  result types with the field names and JSON types of every level of the params and results. Title ≤ 200 characters, message
+  ≤ 16384 bytes after trimming (as sim-api counts it), text source ≤ 200000 bytes, `taskId` a canonical decimal id, URLs without user info; a task holds at most 50 sources in all.
+  `notConfigured` (a stand without long tasks set up; sim-api answers it for every `ai/long_task/*`) is a kept error
+  reason, which the skill and the prepare description name.
+  The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
+  prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
+  and the Hermes relay need the group name too.
+- `attachment_read` reads a PDF inside a signature envelope (bytes before `%PDF-` and after `%%EOF`) and a PDF
+  whose writer puts a space after the header or `startxref` (CE-16314: two bank statements of the eval corpus read as
+  no text at all).
+- `attachment_read` reads a whole document (CE-16314 long-task evals): `offset` reads the text on in parts
   of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
   100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
   spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw

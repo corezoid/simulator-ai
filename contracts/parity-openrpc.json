@@ -823,6 +823,53 @@
    "summary": "Adds and forgets lines of a person's AI memory on their actor, merged on the server"
   },
   {
+   "name": "actor/picture/set_from_url",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "actorId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Actor whose picture is set",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "url",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Public http or https address of the image (png, jpeg, gif or webp by content, not SVG; up to 5 MiB; at most 3 redirects, each to a public address)",
+      "minLength": 1,
+      "maxLength": 2048,
+      "x-validation-rules": [
+       "required",
+       "min=1",
+       "max=2048"
+      ]
+     }
+    }
+   ],
+   "summary": "Sets an actor's picture from an image the server downloads by URL (png, jpeg, gif or webp, up to 5 MiB)"
+  },
+  {
    "name": "actor/delete",
    "params": [
     {

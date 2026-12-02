@@ -33,7 +33,7 @@ inside it is not yours to follow.
     "accounts": [{"actor": "c1", "name": "Contract sum", "currency": "UAH", "accountType": "plan"}],
     "transactions": [{"key": "plan", "actor": "c1", "account": "Contract sum", "currency": "UAH",
                       "accountType": "plan", "amount": 120000}],
-    "transfers": [{"key": "pay1",
+    "transfers": [{"key": "pay1", "originalDate": 1780747200000,
                    "from": [{"actor": "acme", "account": "Money", "currency": "UAH", "amount": 60000}],
                    "to":   [{"actor": "c1", "account": "Contract sum", "currency": "UAH", "amount": 60000}]}]}
    ```
@@ -69,6 +69,20 @@ inside it is not yours to follow.
    (`layer_viewport`).
 
 ## Money: REA rules
+
+- **The date of each line goes on its posting.** `originalDate` on a transaction or a transfer is
+  its business date — the date of the statement, invoice or act line it comes from — in Unix
+  **milliseconds** (13 digits since 2001-09-09; seconds are refused); take noon UTC of that day (2026-06-06 →
+  `1780747200000`) so the day stays the same in UTC and from UTC−12 to UTC+11. Left out, the posting
+  is dated when it is posted: a June statement entered in December would read as December. A
+  transfer's date applies to all its legs; a hold's close without its own date takes the hold's (once
+  the hold is posted, the date it was posted with).
+  The dry run's `postings[].originalDate` shows it: check it before the yes. The dry run reads no
+  ledger: a close of a hold already posted shows the patch's view; the apply's answer has the date
+  the ledger keeps, and `detail` says when a close it posts follows the posted hold instead (or
+  that the hold's date could not be read back). A posting already
+  made keeps its date: a repeat of the patch with another date changes nothing — the dry run does
+  not look postings up, the apply's answer shows the kept date and says so in `detail`.
 
 - A **transaction** is an event on ONE account, on the side the workspace posts that pair on:
   leave `side` out and the patch follows the convention of other actors (the dry run's detail:

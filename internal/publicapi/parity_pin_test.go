@@ -38,6 +38,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"memorySave"`
+		PictureFromURL struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"pictureFromURL"`
 		GroupDetails struct {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
@@ -50,7 +54,7 @@ func TestParitySourcePin(t *testing.T) {
 	for _, m := range doc.Methods {
 		pinned[m.Name] = true
 	}
-	if len(doc.Methods) != 167 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
+	if len(doc.Methods) != 168 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
 	for method := range ParityMethods {
@@ -85,6 +89,10 @@ func TestParitySourcePin(t *testing.T) {
 	// actor/memory/save is pinned, deliberately and only it, for memory_save's server-side merge.
 	if source.MemorySave.Source == "" || strings.Join(source.MemorySave.Methods, ",") != "actor/memory/save" || !pinned["actor/memory/save"] {
 		t.Fatalf("memory-save record: %+v", source.MemorySave)
+	}
+	// actor/picture/set_from_url is pinned, deliberately and only it, for actor_picture_set_from_url.
+	if source.PictureFromURL.Source == "" || strings.Join(source.PictureFromURL.Methods, ",") != "actor/picture/set_from_url" || !pinned["actor/picture/set_from_url"] {
+		t.Fatalf("picture-from-url record: %+v", source.PictureFromURL)
 	}
 	// group/list (saIds) and group/actor/stats/get are re-projected, deliberately and only they, for
 	// group details (CE-16322).

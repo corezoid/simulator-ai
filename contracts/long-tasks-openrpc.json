@@ -1,0 +1,1287 @@
+{
+  "methods": [
+    {
+      "name": "ai/long_task/prepare",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "kind",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task kind (ai.long.kinds[].id)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task title, as the person will see it",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=200"
+            ]
+          }
+        },
+        {
+          "name": "target",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "layerId": {
+                "type": "string",
+                "description": "Mode layer (required there, refused with any other mode): the layer to work on — a Layers actor the person may view",
+                "maxLength": 64,
+                "x-validation-rules": [
+                  "max=64"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "description": "template — a new layer from one of the kind's templates (template; default: the kind's first); scratch — a new empty layer and its graph, the agent makes the structure; layer — the layer layerId; none — no layer. One of the kind's targets (ai/long_task/kinds)",
+                "enum": [
+                  "template",
+                  "scratch",
+                  "layer",
+                  "none"
+                ],
+                "x-validation-rules": [
+                  "required",
+                  "oneof=template scratch layer none"
+                ]
+              },
+              "template": {
+                "type": "string",
+                "description": "Mode template: the template's ref, one of the kind's templates (ai/long_task/kinds); absent — the kind's first",
+                "maxLength": 128,
+                "x-validation-rules": [
+                  "max=128"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "description": "What the task writes into: a new layer from one of the kind's templates, a new empty layer, a layer of the workspace, or no layer — one of the kind's targets (ai/long_task/kinds); absent — the kind's defaultTarget"
+          }
+        },
+        {
+          "name": "sources",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attachmentId": {
+                  "type": "integer",
+                  "description": "The file of an attachment source",
+                  "minimum": 1,
+                  "x-validation-rules": [
+                    "min=1"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "text — content typed or pasted; url — a web page (http/https); attachment — a file of the workspace",
+                  "enum": [
+                    "text",
+                    "url",
+                    "attachment"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=text url attachment"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The content of a text source",
+                  "maxLength": 200000,
+                  "x-validation-rules": [
+                    "max=200000"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "The page of a url source",
+                  "maxLength": 2048,
+                  "x-validation-rules": [
+                    "max=2048"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "description": "The task's sources: texts, web pages, files of the workspace",
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=50",
+              "dive"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "capUsd": {
+              "type": "number",
+              "description": "The task's spending cap, USD: it stops when it reaches it"
+            },
+            "draftId": {
+              "type": "string",
+              "description": "Draft id: what ai/long_task/confirm takes"
+            },
+            "estimate": {
+              "type": "object",
+              "properties": {
+                "entities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "Kind of entity, as the kind's estimate profile names it (e.g. forms, actors, accounts, transactions, holes)"
+                      },
+                      "label": {
+                        "type": "string",
+                        "description": "The kind's name for the person, as the estimate profile gives it; absent — show kind"
+                      },
+                      "matched": {
+                        "type": "integer",
+                        "description": "How many of them fit the task's layer"
+                      },
+                      "total": {
+                        "type": "integer",
+                        "description": "How many the sources hold"
+                      }
+                    }
+                  },
+                  "description": "Entities the sources hold by kind, in the estimate profile's order: how many in all and how many fit the task's layer; absent when a source was estimated by the heuristic"
+                },
+                "notes": {
+                  "type": "string",
+                  "description": "What the estimate profile says of its estimate (short, its own words)"
+                },
+                "rough": {
+                  "type": "boolean",
+                  "description": "A guess: a heuristic by the sources' size (the estimate profile was not available), or the profile's own rough estimate"
+                },
+                "seconds": {
+                  "type": "integer",
+                  "description": "Expected duration, seconds"
+                },
+                "usd": {
+                  "type": "number",
+                  "description": "Expected cost, USD (ai.long.kinds[].usdPerHour × duration)"
+                }
+              },
+              "description": "What the task is expected to take"
+            },
+            "estimateUntil": {
+              "type": "integer",
+              "description": "With estimating: until when the background estimate may still come, Unix ms. Past it, a card still estimating shows its estimate as final (rough) — the estimate is not coming"
+            },
+            "estimating": {
+              "type": "boolean",
+              "description": "The estimate is preliminary (rough, by the sources' size): the kind's estimate profile is estimating the sources in the background, and its estimate replaces this one on the card (treeInfo.extra.aiLongTask) with estimating false. Absent — the estimate is final. The draft may be confirmed meanwhile: the task starts with the estimate it has"
+            },
+            "expiresAt": {
+              "type": "integer",
+              "description": "When the draft expires unconfirmed, Unix ms"
+            },
+            "kind": {
+              "type": "string",
+              "description": "Task kind (ai.long.kinds[].id)"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "The source this one repeats (same normalized content); set with status skipped"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Source id within the task"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "text — typed text; url — a web page; attachment — a file"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                  }
+                }
+              },
+              "description": "The task's sources"
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on: the one named (mode layer), or the new one once it is made (template, scratch); absent until then and for mode none"
+                },
+                "mode": {
+                  "type": "string",
+                  "description": "template — a new layer from the kind's template (template); scratch — a new empty layer and its graph, the agent makes the structure; layer — the layer the person named; none — no layer"
+                },
+                "template": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string",
+                      "description": "The template's graph-installer ref (ai.long.kinds[].templates)"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The template's title as graph-installer names it; its ref while that is not known"
+                    }
+                  },
+                  "description": "Mode template: the template the new layer is made from"
+                }
+              },
+              "description": "What the task writes into: a new layer from a template, a new empty layer, a named layer, or no layer"
+            },
+            "title": {
+              "type": "string",
+              "description": "Task title"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "canCancel": {
+              "type": "boolean",
+              "description": "The caller may cancel the task now"
+            },
+            "capUsd": {
+              "type": "number",
+              "description": "The task's spending cap, USD"
+            },
+            "createdAt": {
+              "type": "integer",
+              "description": "When the task was confirmed, Unix ms"
+            },
+            "error": {
+              "type": "string",
+              "description": "Why a failed task failed"
+            },
+            "id": {
+              "type": "string",
+              "description": "Task id (async_tasks id)"
+            },
+            "kind": {
+              "type": "string",
+              "description": "Task kind"
+            },
+            "layer": {
+              "type": "object",
+              "properties": {
+                "graphId": {
+                  "type": "string",
+                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Layer actor id"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Layer title"
+                }
+              },
+              "description": "The layer the task works on; null while a new one is being prepared"
+            },
+            "percent": {
+              "type": "integer",
+              "description": "Progress of the current stage, 0..100, as the agent says"
+            },
+            "question": {
+              "type": "string",
+              "description": "The agent's question while waiting_input"
+            },
+            "report": {
+              "type": "string",
+              "description": "The agent's latest report (Markdown)"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "description": "created — the task made it; updated — the task changed an actor that was there"
+                      },
+                      "formId": {
+                        "type": "integer",
+                        "description": "The actor's template (form) id"
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Actor id: open it with the host's actor opener"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Actor title, as it was when the task read it"
+                      }
+                    }
+                  },
+                  "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                },
+                "actorsTotal": {
+                  "type": "integer",
+                  "description": "How many actors the task created or changed in all"
+                },
+                "createdTotal": {
+                  "type": "integer",
+                  "description": "How many of them the task created"
+                },
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on"
+                }
+              },
+              "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "The source this one repeats (same normalized content); set with status skipped"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Source id within the task"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "text — typed text; url — a web page; attachment — a file"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                  }
+                }
+              },
+              "description": "The task's sources"
+            },
+            "stage": {
+              "type": "string",
+              "description": "What the agent is doing now, as it says"
+            },
+            "status": {
+              "type": "string",
+              "description": "queued — waits for a worker; preparing — the layer is being prepared; running — the agent works; waiting_input — the agent asked a question (see question); completed — every source is done, the task sleeps until a new one; failed, canceled, expired — over"
+            },
+            "taskActorId": {
+              "type": "string",
+              "description": "The task's thread: an Events actor of the person (chatType group)"
+            },
+            "title": {
+              "type": "string",
+              "description": "Task title"
+            },
+            "updatedAt": {
+              "type": "integer",
+              "description": "Last change, Unix ms"
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "costUsd": {
+                  "type": "number",
+                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                }
+              },
+              "description": "What the task has spent"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "ai/long_task/list",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "active (default: queued, preparing, running, waiting_input), all, or a list of task statuses; a single string is a list of one"
+          }
+        },
+        {
+          "name": "limit",
+          "schema": {
+            "type": "integer",
+            "description": "Page size, 1..50; default 20",
+            "minimum": 1,
+            "maximum": 50,
+            "x-validation-rules": [
+              "min=1",
+              "max=50"
+            ]
+          }
+        },
+        {
+          "name": "offset",
+          "schema": {
+            "type": "integer",
+            "description": "Tasks to skip",
+            "minimum": 0,
+            "x-validation-rules": [
+              "min=0"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "canCancel": {
+                    "type": "boolean",
+                    "description": "The caller may cancel the task now"
+                  },
+                  "capUsd": {
+                    "type": "number",
+                    "description": "The task's spending cap, USD"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "description": "When the task was confirmed, Unix ms"
+                  },
+                  "error": {
+                    "type": "string",
+                    "description": "Why a failed task failed"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Task id (async_tasks id)"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "Task kind"
+                  },
+                  "layer": {
+                    "type": "object",
+                    "properties": {
+                      "graphId": {
+                        "type": "string",
+                        "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Layer actor id"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Layer title"
+                      }
+                    },
+                    "description": "The layer the task works on; null while a new one is being prepared"
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "description": "Progress of the current stage, 0..100, as the agent says"
+                  },
+                  "question": {
+                    "type": "string",
+                    "description": "The agent's question while waiting_input"
+                  },
+                  "report": {
+                    "type": "string",
+                    "description": "The agent's latest report (Markdown)"
+                  },
+                  "result": {
+                    "type": "object",
+                    "properties": {
+                      "actors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "change": {
+                              "type": "string",
+                              "description": "created — the task made it; updated — the task changed an actor that was there"
+                            },
+                            "formId": {
+                              "type": "integer",
+                              "description": "The actor's template (form) id"
+                            },
+                            "id": {
+                              "type": "string",
+                              "description": "Actor id: open it with the host's actor opener"
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "Actor title, as it was when the task read it"
+                            }
+                          }
+                        },
+                        "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                      },
+                      "actorsTotal": {
+                        "type": "integer",
+                        "description": "How many actors the task created or changed in all"
+                      },
+                      "createdTotal": {
+                        "type": "integer",
+                        "description": "How many of them the task created"
+                      },
+                      "layer": {
+                        "type": "object",
+                        "properties": {
+                          "graphId": {
+                            "type": "string",
+                            "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                          },
+                          "id": {
+                            "type": "string",
+                            "description": "Layer actor id"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Layer title"
+                          }
+                        },
+                        "description": "The layer the task works on"
+                      }
+                    },
+                    "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "duplicateOf": {
+                          "type": "string",
+                          "description": "The source this one repeats (same normalized content); set with status skipped"
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "Source id within the task"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "description": "text — typed text; url — a web page; attachment — a file"
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                        },
+                        "status": {
+                          "type": "string",
+                          "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                        }
+                      }
+                    },
+                    "description": "The task's sources"
+                  },
+                  "stage": {
+                    "type": "string",
+                    "description": "What the agent is doing now, as it says"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits for a worker; preparing — the layer is being prepared; running — the agent works; waiting_input — the agent asked a question (see question); completed — every source is done, the task sleeps until a new one; failed, canceled, expired — over"
+                  },
+                  "taskActorId": {
+                    "type": "string",
+                    "description": "The task's thread: an Events actor of the person (chatType group)"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Task title"
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "description": "Last change, Unix ms"
+                  },
+                  "usage": {
+                    "type": "object",
+                    "properties": {
+                      "costUsd": {
+                        "type": "number",
+                        "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                      }
+                    },
+                    "description": "What the task has spent"
+                  }
+                }
+              },
+              "description": "The caller's tasks, newest first"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "ai/long_task/message",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "text",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "The message; it is written into the task's thread as the caller's comment",
+            "minLength": 1,
+            "maxLength": 16384,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=16384"
+            ]
+          }
+        },
+        {
+          "name": "attachmentIds",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Files of the workspace to attach: each becomes a source of the task",
+            "x-validation-rules": [
+              "max=20",
+              "dive",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "delivered": {
+              "type": "string",
+              "description": "steer — handed to the running iteration now; inbox — kept for the task's next iteration (a waiting task wakes up)"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "The source this one repeats (same normalized content); set with status skipped"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Source id within the task"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "text — typed text; url — a web page; attachment — a file"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                  }
+                }
+              },
+              "description": "Sources the message added: its links and files (status skipped, duplicateOf for repeats)"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/source/add",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "sources",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attachmentId": {
+                  "type": "integer",
+                  "description": "The file of an attachment source",
+                  "minimum": 1,
+                  "x-validation-rules": [
+                    "min=1"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "text — content typed or pasted; url — a web page (http/https); attachment — a file of the workspace",
+                  "enum": [
+                    "text",
+                    "url",
+                    "attachment"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=text url attachment"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The content of a text source",
+                  "maxLength": 200000,
+                  "x-validation-rules": [
+                    "max=200000"
+                  ]
+                },
+                "url": {
+                  "type": "string",
+                  "description": "The page of a url source",
+                  "maxLength": 2048,
+                  "x-validation-rules": [
+                    "max=2048"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "description": "The new sources",
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=50",
+              "dive"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "The source this one repeats (same normalized content); set with status skipped"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Source id within the task"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "text — typed text; url — a web page; attachment — a file"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                  }
+                }
+              },
+              "description": "The sources as added: queued, or skipped with duplicateOf"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/cancel",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "taskId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Task id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "canCancel": {
+              "type": "boolean",
+              "description": "The caller may cancel the task now"
+            },
+            "capUsd": {
+              "type": "number",
+              "description": "The task's spending cap, USD"
+            },
+            "createdAt": {
+              "type": "integer",
+              "description": "When the task was confirmed, Unix ms"
+            },
+            "error": {
+              "type": "string",
+              "description": "Why a failed task failed"
+            },
+            "id": {
+              "type": "string",
+              "description": "Task id (async_tasks id)"
+            },
+            "kind": {
+              "type": "string",
+              "description": "Task kind"
+            },
+            "layer": {
+              "type": "object",
+              "properties": {
+                "graphId": {
+                  "type": "string",
+                  "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Layer actor id"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Layer title"
+                }
+              },
+              "description": "The layer the task works on; null while a new one is being prepared"
+            },
+            "percent": {
+              "type": "integer",
+              "description": "Progress of the current stage, 0..100, as the agent says"
+            },
+            "question": {
+              "type": "string",
+              "description": "The agent's question while waiting_input"
+            },
+            "report": {
+              "type": "string",
+              "description": "The agent's latest report (Markdown)"
+            },
+            "result": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "change": {
+                        "type": "string",
+                        "description": "created — the task made it; updated — the task changed an actor that was there"
+                      },
+                      "formId": {
+                        "type": "integer",
+                        "description": "The actor's template (form) id"
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Actor id: open it with the host's actor opener"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Actor title, as it was when the task read it"
+                      }
+                    }
+                  },
+                  "description": "Actors the task created or changed, newest first, at most 20 (actorsTotal counts all)"
+                },
+                "actorsTotal": {
+                  "type": "integer",
+                  "description": "How many actors the task created or changed in all"
+                },
+                "createdTotal": {
+                  "type": "integer",
+                  "description": "How many of them the task created"
+                },
+                "layer": {
+                  "type": "object",
+                  "properties": {
+                    "graphId": {
+                      "type": "string",
+                      "description": "The graph the layer belongs to (open it in the Graph Editor under this graph); absent for a layer of no graph"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Layer actor id"
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "Layer title"
+                    }
+                  },
+                  "description": "The layer the task works on"
+                }
+              },
+              "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "duplicateOf": {
+                    "type": "string",
+                    "description": "The source this one repeats (same normalized content); set with status skipped"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Source id within the task"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "text — typed text; url — a web page; attachment — a file"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Short name of the source: the host of a URL, a file's name, the start of a text"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "queued — waits its turn; estimating — the estimate runs; ready — estimated; building — the agent works on it; done; failed; skipped — a duplicate of another source (duplicateOf)"
+                  }
+                }
+              },
+              "description": "The task's sources"
+            },
+            "stage": {
+              "type": "string",
+              "description": "What the agent is doing now, as it says"
+            },
+            "status": {
+              "type": "string",
+              "description": "queued — waits for a worker; preparing — the layer is being prepared; running — the agent works; waiting_input — the agent asked a question (see question); completed — every source is done, the task sleeps until a new one; failed, canceled, expired — over"
+            },
+            "taskActorId": {
+              "type": "string",
+              "description": "The task's thread: an Events actor of the person (chatType group)"
+            },
+            "title": {
+              "type": "string",
+              "description": "Task title"
+            },
+            "updatedAt": {
+              "type": "integer",
+              "description": "Last change, Unix ms"
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "costUsd": {
+                  "type": "number",
+                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                }
+              },
+              "description": "What the task has spent"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "ai/long_task/kinds",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "defaultTarget": {
+                    "type": "string",
+                    "description": "The target of a task whose prepare names none (a template target: the first of templates)"
+                  },
+                  "estimate": {
+                    "type": "boolean",
+                    "description": "The kind has an estimate profile: a draft's estimate comes from it in the background (Draft.estimating); false — the sources' size heuristic is final"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Kind id: what ai/long_task/prepare takes as kind"
+                  },
+                  "manifest": {
+                    "description": "The kind's long Hermes profile's own description of it (its kind.yaml: what the kind is for, its inputs, what to ask the person), passed through as the profile wrote it; null — the profile has none or its pod did not answer",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "What a task of the kind may write into, the person's choice per task (prepare's target.mode): template — a new layer from one of templates; scratch — a new empty layer, the agent makes the structure; layer — a layer the person names; none — no layer"
+                  },
+                  "templates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "description": "The template's graph-installer ref (ai.long.kinds[].templates)"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The template's title as graph-installer names it; its ref while that is not known"
+                        }
+                      }
+                    },
+                    "description": "The templates a template target may start its layer from, the default first; empty without the template target"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Kind title, as the person sees it (ai.long.kinds[].title)"
+                  }
+                }
+              },
+              "description": "The configured kinds, in the server's order"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    }
+  ]
+}

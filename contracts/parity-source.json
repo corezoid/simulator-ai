@@ -34,7 +34,7 @@
   ],
   "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 167,
+ "methods": 168,
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
   "documentSha256": "5834af889384bf9a534d2cbfe90065c858a659455dde1d6ded052d89c709b0e4",
@@ -43,6 +43,14 @@
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  },
+ "pictureFromURL": {
+  "source": "sim-api develop f232b934 (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture; CE-16314), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "db8568d3c36c4ed1771dc89aaf94a24b341a370bbaee1634dff2761a93265ef3",
+  "methods": [
+   "actor/picture/set_from_url"
+  ],
+  "note": "actor_picture_set_from_url; only this method is projected from this document (re-pinned from the feature branch c0bed28c: its projection is identical on develop), the next whole-projection re-pin from develop drops this record."
+  },
  "treeBound": {
   "source": "sim-api develop c002b5b3 (legacy 100-reaction tree bound), internal/server/testdata/public-openrpc.json",
   "documentSha256": "649bc6f4ffeb0373712bdd6bd7ee988c83f79388698f0f772f155377fdd0fa15",

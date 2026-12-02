@@ -32,6 +32,15 @@ credential; enabling a tool does not grant additional platform permissions.
   writes after a strict dry run; saved views and the person's own memory (a block of their actor's description) live on existing platform entities.
   `memory_save` sends its change to sim-api's `actor/memory/save`, which merges it under the same locks as the
   automatic memory after a dialog, so neither writer loses the other's facts.
+- **Delegate work for hours (AI Console):** work of a kind the stand runs (`long_task_kinds`, each described by its
+  own profile) over sites, files and text goes to a separate long-running agent, into a target the person picks
+  (a template, a new empty layer, an existing layer or none). `long_task_prepare` only makes a draft with an estimate and a card; the person
+  starts it with Confirm in that card, and `long_task_get`, `long_task_list`, `long_task_message`,
+  `long_task_add_source` and `long_task_cancel` follow it from the console. The group `long_tasks` comes with
+  every console turn where the stand runs long tasks; the estimate is preliminary at first and the estimator's
+  own one comes to the card by itself; the draft lives until the time on the card. The long-running agent
+  (profiles in `pong/long-hermes-profiles`) writes through this plugin — `attachment_read` part by part, postings
+  dated with `originalDate`; its contract with sim-api is sim-api's `docs/ai-long-tasks-protocol.md`.
 
 The plugin includes skills that teach the assistant how to use these tools for common tasks.
 It uses the model provided by your host client; no separate model API key is needed by the plugin.
