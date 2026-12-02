@@ -8,6 +8,9 @@
   `transfer_create` already take. Without it a posting is dated when it is posted, as before: an eval (CE-16314)
   posted twelve June statement lines dated 02.12. The dry run's and the apply's `postings[].originalDate` show it; the
   tool description and the ontology skill say the date of the document's line goes here (noon UTC of that day).
+  A hold's close without its own date takes the hold's from the same patch (sim-api copies none to the closing legs).
+  A posting found already posted keeps its date: a repeat with another `originalDate` answers the kept one and says
+  so in `detail` (read back from `transaction/by-ref/get` / `transfer/by-ref/get` legs), never the patch's.
 - `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
   an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
   `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both

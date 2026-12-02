@@ -158,8 +158,10 @@ items; edges between actors already on the layer are drawn after it only when th
 `transaction/by-ref/get` + `transaction/atom/create`, and `transfer/by-ref/get` + `transfer/create` per transfer, refs
 `<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
 transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
-would read as seconds) is sent as `originalDate` on its leg — on every leg of a transfer; without it sim-api dates the
-leg at posting time. With a layer
+would read as seconds) is sent as `originalDate` on its leg — on every leg of a transfer, and a hold's close without
+its own takes the hold's from the same patch; without it sim-api dates the leg at posting time. A posting found by its
+ref keeps the date it was posted with: a repeat with another date answers the kept one (`originalDate`) and says so in
+`detail`. With a layer
 and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its
 `data.accounts` after the ones it has (as `layer_settings_update` writes them, the old `accountName`/`currency` keys
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.

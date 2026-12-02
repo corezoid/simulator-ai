@@ -78,3 +78,67 @@ func TestOntologyOriginalDateShape(t *testing.T) {
 		}
 	}
 }
+
+// A repeat finds a posting by its ref and posts nothing: when the patch now gives another date,
+// the answer shows the date the ledger keeps and says so, never the patch's.
+func TestOntologyApplyRepeatKeepsDate(t *testing.T) {
+	c, _, _ := kbClient(t)
+	const june2, june9 = int64(1748865600000), int64(1749470400000)
+	patch := func(txDate, payDate string) string {
+		return `{"operationId":"kb-test-redate","actors":[{"key":"a","form":"Counterparty","title":"Redated A"},{"key":"b","form":"Counterparty","title":"Redated B"}],` +
+			`"transactions":[{"key":"in","actor":"a","account":"Money","currency":"UAH","amount":10` + txDate + `}],` +
+			`"transfers":[{"key":"pay"` + payDate + `,"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],` +
+			`"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}]}`
+	}
+	mustApply(t, c, patch("", `,"originalDate":1749470400000`))
+	same := mustApply(t, c, patch("", `,"originalDate":1749470400000`))
+	for _, p := range same.Postings {
+		if p.Status != "exists" || strings.Contains(p.Detail, "posted earlier dated") {
+			t.Fatalf("a repeat with the same dates: %+v", p)
+		}
+	}
+	again := mustApply(t, c, patch(`,"originalDate":1748865600000`, `,"originalDate":1748865600000`))
+	got := map[string]OntologyPostingOut{}
+	for _, p := range again.Postings {
+		got[p.Key] = p
+	}
+	if in := got["in"]; in.Status != "exists" || in.OriginalDate == june2 || !strings.Contains(in.Detail, "posted earlier dated") {
+		t.Fatalf("an undated posting re-dated by a repeat: %+v", in)
+	}
+	if pay := got["pay"]; pay.Status != "exists" || pay.OriginalDate != june9 || !strings.Contains(pay.Detail, "not 1748865600000") {
+		t.Fatalf("a dated transfer re-dated by a repeat: %+v", pay)
+	}
+}
+
+// A close without its own date takes its hold's from the same patch: sim-api dates the closing legs
+// by what they carry and copies nothing from the hold.
+func TestOntologyApplyHoldCloseDate(t *testing.T) {
+	c, f, _ := kbClient(t)
+	const june5 = int64(1749124800000)
+	patch := func(dry bool) string {
+		return `{"operationId":"kb-test-hold-date","dryRun":` + strconv.FormatBool(dry) + `,` +
+			`"actors":[{"key":"a","form":"Counterparty","title":"Held A"},{"key":"b","form":"Counterparty","title":"Held B"}],` +
+			`"transfers":[{"key":"h","type":"authorized","originalDate":1749124800000,"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],` +
+			`"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]},{"key":"done","hold":"h","type":"completed"}]}`
+	}
+	for _, p := range mustApply(t, c, patch(true)).Postings {
+		if p.OriginalDate != june5 {
+			t.Fatalf("dry run: %s dated %d", p.Key, p.OriginalDate)
+		}
+	}
+	mustApply(t, c, patch(false))
+	_, postings, _ := f.LedgerSnapshot()
+	if len(postings) != 4 {
+		t.Fatalf("%+v", postings)
+	}
+	for _, p := range postings {
+		if p.OriginalDate != june5 {
+			t.Errorf("leg %s dated %d, want the hold's %d", p.Ref, p.OriginalDate, june5)
+		}
+	}
+	for _, p := range mustApply(t, c, patch(false)).Postings {
+		if p.Status != "exists" || strings.Contains(p.Detail, "posted earlier dated") {
+			t.Errorf("a repeat: %+v", p)
+		}
+	}
+}

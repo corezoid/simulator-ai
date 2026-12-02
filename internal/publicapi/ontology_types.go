@@ -108,7 +108,8 @@ type OntologyTransaction struct {
 // OntologyTransfer is an exchange: from legs (debit rows) to legs (credit rows), one currency,
 // balanced. Type completed (default) or authorized (a hold); Hold names the key of an authorized
 // transfer of this operationId to close with type completed or canceled. OriginalDate is the
-// business date (Unix ms) of every leg it posts, as on a transaction.
+// business date (Unix ms) of every leg it posts, as on a transaction; a close without one takes
+// its hold's from the same patch.
 type OntologyTransfer struct {
 	Key          string        `json:"key"`
 	Type         string        `json:"type,omitempty"`
@@ -300,7 +301,7 @@ func (in OntologyInput) checkPostingShape(keys map[string]bool) error {
 // none (the time of posting).
 func checkOriginalDate(what string, ms int64) error {
 	if ms != 0 && (ms < ontologyDateMin || ms > ontologyDateMax) {
-		return fmt.Errorf("%s: originalDate is the business date in Unix milliseconds (13 digits, e.g. 1748779200000 = 2025-06-01 12:00 UTC), up to %d", what, ontologyDateMax)
+		return fmt.Errorf("%s: originalDate is the business date in Unix milliseconds (e.g. 1748779200000 = 2025-06-01 12:00 UTC), from %d up to %d", what, ontologyDateMin, ontologyDateMax)
 	}
 	return nil
 }

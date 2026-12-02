@@ -76,6 +76,18 @@ type Posting struct {
 	OriginalDate    int64 // as sent; 0: none
 }
 
+// fakePostedAt is when the fake posts a leg sent without originalDate: sim-api answers such a
+// leg's originalDate as its createdAt.
+const fakePostedAt int64 = 1764676800000
+
+// businessDate is a leg's originalDate as sim-api answers it.
+func (p Posting) businessDate() int64 {
+	if p.OriginalDate == 0 {
+		return fakePostedAt
+	}
+	return p.OriginalDate
+}
+
 // Transfer is a stored transfer.
 type Transfer struct {
 	ID, Ref, Type string
@@ -448,7 +460,7 @@ func (s *Server) postingByRef(params json.RawMessage) (any, *rpcError) {
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Postings {
 		if t.AccountID == p.AccountID && t.Ref == p.Ref {
-			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref}}, nil
+			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref, "originalDate": t.businessDate()}}, nil
 		}
 	}
 	return nil, fail("notFound", "transaction not found")
@@ -513,7 +525,13 @@ func (s *Server) transferByRef(params json.RawMessage) (any, *rpcError) {
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Transfers {
 		if t.Ref == p.Ref {
-			return map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}}, nil
+			legs := []any{}
+			for _, l := range s.Ledger.Postings {
+				if l.TransferID == t.ID {
+					legs = append(legs, map[string]any{"ref": l.Ref, "originalDate": l.businessDate()})
+				}
+			}
+			return map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}, "legs": legs}, nil
 		}
 	}
 	return nil, fail("notFound", "transfer not found")

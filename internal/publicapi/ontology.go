@@ -180,13 +180,26 @@ func (p *ontologyPlan) plannedPostings(ledger string) []OntologyPostingOut {
 	}
 	for _, t := range p.in.Transfers {
 		t.From, t.To = p.legsOf(t)
-		o := OntologyPostingOut{Key: t.Key, Kind: "transfer", Status: status, Amount: sumLegs(t.From), Ref: postingRef(p.in.OperationID, t.Key), OriginalDate: t.OriginalDate, Detail: transferDetail(t)}
+		o := OntologyPostingOut{Key: t.Key, Kind: "transfer", Status: status, Amount: sumLegs(t.From), Ref: postingRef(p.in.OperationID, t.Key), OriginalDate: p.dateOf(t), Detail: transferDetail(t)}
 		if len(t.From) > 0 {
 			o.Currency = t.From[0].Currency
 		}
 		out = append(out, o)
 	}
 	return out
+}
+
+// dateOf is a transfer's business date: its own, or, closing a hold of this patch without one, the
+// hold's — sim-api dates every leg by its own originalDate and copies none from the hold it closes.
+func (p *ontologyPlan) dateOf(t OntologyTransfer) int64 {
+	if t.OriginalDate == 0 && t.Hold != "" {
+		for _, h := range p.in.Transfers {
+			if h.Key == t.Hold {
+				return h.OriginalDate
+			}
+		}
+	}
+	return t.OriginalDate
 }
 
 // legsOf is a transfer's legs: its own, or, closing a hold of this patch without them, the hold's.

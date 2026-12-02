@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -94,8 +95,9 @@ func (r *ledgerRun) transactions(ctx context.Context) error {
 	for i, t := range ts {
 		var got struct {
 			Transaction struct {
-				ID   int64  `json:"id"`
-				Type string `json:"type"`
+				ID           int64  `json:"id"`
+				Type         string `json:"type"`
+				OriginalDate int64  `json:"originalDate"`
 			} `json:"transaction"`
 		}
 		if e := found[i].err; e != nil && e.Reason != "notFound" && e.Reason != "noFoundOrNoAccess" {
@@ -105,6 +107,7 @@ func (r *ledgerRun) transactions(ctx context.Context) error {
 		if found[i].err == nil && json.Unmarshal(found[i].raw, &got) == nil && got.Transaction.ID > 0 {
 			o := &r.out[base+i]
 			o.Status, o.ID = "exists", strconv.FormatInt(got.Transaction.ID, 10)
+			keptDate(o, t.OriginalDate, got.Transaction.OriginalDate)
 			if got.Transaction.Type == "declined" {
 				o.Status, o.Error = "failed", "declined earlier (past the account's limits); its ref is spent: post it under a new key"
 			}
@@ -166,14 +169,33 @@ func (r *ledgerRun) refused(err error, pending []int) error {
 type transferWire struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
+	// dates are its legs' business dates (transfer/by-ref/get legs[].originalDate).
+	dates []int64
 }
 
-// transferByRef reads a transfer by its ref: transfer/by-ref/get answers {transfer: {...}}.
+// transferByRef reads a transfer by its ref: transfer/by-ref/get answers {transfer: {...}, legs}.
 func (c *Client) transferByRef(ctx context.Context, ref string) (transferWire, error) {
 	got, err := call[map[string]any, struct {
 		Transfer transferWire `json:"transfer"`
+		Legs     []struct {
+			OriginalDate int64 `json:"originalDate"`
+		} `json:"legs"`
 	}](ctx, c, "transfer/by-ref/get", map[string]any{"accId": c.workspace(), "ref": ref})
+	for _, l := range got.Legs {
+		got.Transfer.dates = append(got.Transfer.dates, l.OriginalDate)
+	}
 	return got.Transfer, err
+}
+
+// keptDate tells, on a posting found already posted, that the ledger keeps the date it was posted
+// with: a ref posts once, so the patch's other originalDate changes nothing.
+func keptDate(o *OntologyPostingOut, asked int64, stored ...int64) {
+	if asked == 0 || len(stored) == 0 || slices.Contains(stored, asked) {
+		return
+	}
+	o.OriginalDate = slices.Max(stored)
+	o.Detail = strings.TrimPrefix(o.Detail+"; ", "; ") + fmt.Sprintf("posted earlier dated %d, not %d: its ref is spent, the date stays; "+
+		"a new key posts it again (reverse the old one)", o.OriginalDate, asked)
 }
 
 // transfers posts each exchange not posted yet, in patch order; a failure stops the rest.
@@ -181,6 +203,7 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 	base := len(r.p.in.Transactions)
 	for i, t := range r.p.in.Transfers {
 		o := &r.out[base+i]
+		t.OriginalDate = r.p.dateOf(t)
 		if t.Hold != "" {
 			// sim-api closes a hold in place: step 2 updates the step-1 transfer's type and keeps
 			// no ref of its own, so a close is done once its hold is no longer authorized.
@@ -195,6 +218,7 @@ func (r *ledgerRun) transfers(ctx context.Context) error {
 		earlier, err := r.c.transferByRef(ctx, o.Ref)
 		if err == nil && earlier.ID != "" {
 			o.Status, o.ID = "exists", earlier.ID
+			keptDate(o, t.OriginalDate, earlier.dates...)
 			if earlier.Type == "declined" {
 				o.Status, o.Error = "failed", "declined earlier (a leg past its account's limits); its ref is spent: post it under a new key"
 			}
@@ -242,6 +266,7 @@ func (r *ledgerRun) closedHold(ctx context.Context, t OntologyTransfer, i int) (
 		return false, nil
 	case hold.Type == t.Type:
 		o.Status, o.ID = "exists", hold.ID
+		keptDate(o, t.OriginalDate, hold.dates...)
 		return true, nil
 	}
 	o.Status, o.Error = "failed", fmt.Sprintf("hold %q is %s already, not %s", t.Hold, hold.Type, t.Type)
