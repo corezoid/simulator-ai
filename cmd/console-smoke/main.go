@@ -26,6 +26,8 @@ type client struct {
 	last json.RawMessage
 	// blocks are the content block types of the last result after its structured text, e.g. image.
 	blocks []string
+	// texts are the text blocks of the last result after its structured text.
+	texts []string
 }
 
 func (c *client) rpc(method string, params any) (json.RawMessage, error) {
@@ -77,9 +79,12 @@ func (c *client) tool(name string, args map[string]any, out any) error {
 		shown = shown[:400] + "…"
 	}
 	fmt.Printf("%s: %s\n", name, shown)
-	c.last, c.blocks = r.Structured, nil
-	for _, b := range r.Content {
+	c.last, c.blocks, c.texts = r.Structured, nil, nil
+	for i, b := range r.Content {
 		c.blocks = append(c.blocks, b.Type)
+		if i > 0 && b.Type == "text" {
+			c.texts = append(c.texts, b.Text)
+		}
 	}
 	return json.Unmarshal(r.Structured, out)
 }

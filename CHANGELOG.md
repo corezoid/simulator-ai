@@ -2,6 +2,69 @@
 
 ## [Unreleased]
 
+- `attachment_read` reads a whole document (CE-16314 migration factory evals): `offset` reads the text on in parts
+  of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
+  100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
+  spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw
+  order, which ran columns together or put a statement on one line. The text goes as its own text block with its
+  line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
+  line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
+  262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
+  way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
+
+- `groups_list` and `group_actor_stats_get` read user groups through public `group/list` and the new
+  `group/actor/stats/get` (sim-api CE-16322, group details). `groups_list` pages the workspace's groups (`query`
+  by name); `saIds` (up to 200) keeps those groups, and naming at most 20 also finds a group created since sign-in
+  (matched by name). When that page holds at most 20 groups, their `userCount`/`apiCount` are re-read from SuperAdmin
+  where it answers; otherwise they are as of sign-in. A group's `id` is the `userId` of access rules, its `saId` what
+  `group_actor_stats_get {actorId, groupId}` takes: how many members signed (`sign`), signed digitally (`ds`) and
+  did (`done`) the actor, out of `total` (numbers only), with `capped` when a very large group was read only in part.
+  It needs view on the actor and `viewUsers`, and the group must be on the actor's (or its template's default) access
+  rules; `notFound` most often means the group's `id` was passed instead of its `saId`.
+  Both are reads in the `console-full` catalog (`people` group); the access skill teaches them. `contracts/parity-openrpc.json`
+  adds the two methods only, from sim-api develop (pong/sim-api!620), recorded under `groupDetails` in
+  `parity-source.json`; `TestParitySourcePin` now refuses any record not pinned to a sim-api develop commit. The
+  people console smoke calls both tools.
+
+- `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
+  CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
+  `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only
+  with an API key (an external agent, a Corezoid process) or by the workspace owner; a regular member's agent opens
+  only the member's own (`accessDenied` otherwise). An API key has no console and must name `userId` (refused before
+  the call, as sim-api's `invalidParams` would). Any `userId` that is not an active member who can open the page gets
+  one uniform `accessDenied`. `open` answers the person's own dialog under the page as `dialogId`, the same id on
+  repeated calls while it is open; messages and forms go into the console with `reaction_create {rootActorId:
+  dialogId}` (the caller is given view on the dialog, without notifications). A layer answers `openTabs`, and with
+  none the open is `pending` until the person opens it. An idempotent, non-destructive write in `console-full`
+  (`people` group), not in the plain `console` catalog: an AI Console run opening its own console is not the use, an
+  external agent or backend opening a person's is. The chat skill teaches open → `dialogId` → `reaction_create`,
+  repeats, pending, close and who may drive whose console. Pinned as its own projection
+  (`contracts/console-command-openrpc.json`, sim-api develop `e333d9c5`) by
+  `cmd/gen-graph-contract -profile console-command`.
+
+- `reactions_list` with `view: "tree"` is bounded on big actors, as the legacy API was (sim-api
+  develop c002b5b3): on an actor with more than 100 reactions, a tree read without
+  `childrenLimit` answers `view: "thread"`. Each top-level reaction comes with its 3 newest direct replies, and
+  every row carries `childrenCount`. Up to 100 reactions keep the full tree. The tool description and the
+  reactions skill say how to read the rest (`view: "tree"`, `parentId`, cursor paging).
+  `contracts/parity-openrpc.json` re-projects `reaction/list` only: two param descriptions change, and
+  `parity-source.json` records it under `treeBound`.
+
+- `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
+  the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last
+  comment, sign or rating. The actors skill says so and points to `reactionsStats` for views. Only field
+  descriptions changed in the public contract; params and result schemas did not, so the pinned projections keep
+  their pins.
+
+- `graph_list` with `sysLinkTypes` pages by `hasMore` (sim-api CE-16312): public `graph/list` now answers `hasMore`
+  for the synthetic system relations — `true` when a relation read a full page of rows, so the next `offset` may
+  hold more. Their pages are cut before the view check, so a page can come back short or even empty while more
+  follow; the length of a page no longer tells the end. The tool description and the graph skill say so, and that
+  `workspace`, `creator` and `owner` are not paged (they repeat on every page); `graph_get` now names `actorsOwner`
+  among its synthetic relations too. Tool input
+  schemas are unchanged and the pinned parity projection carries no results, so `contracts/parity-openrpc.json`
+  keeps its pin.
+
 ## [0.2.0] - 2026-11-27
 
 - `chart_data_get` says what an answer without series means: sim-api's public `dashboard/get` now reads a chart

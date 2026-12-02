@@ -71,6 +71,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `actors_search` | `read`, `graph-read`, `console`, `console-full` |  |
 | `agent_get` | `console-full` |  |
 | `agents_find` | `console-full` |  |
+| `ai_console_command` |  | `console-full` |
 | `application_create` |  | `smart-forms` |
 | `application_environments_list` | `smart-forms` |  |
 | `application_files_create` |  | `smart-forms` |
@@ -161,6 +162,8 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `graph_system_form_get` | `graph-read`, `graph-create` |  |
 | `graph_traverse` | `console-full` |  |
 | `graph_tree_get` | `console-full` |  |
+| `group_actor_stats_get` | `console-full` |  |
+| `groups_list` | `console-full` |  |
 | `history_list` | `console-full` |  |
 | `hole_close` |  | `console`, `console-full` |
 | `hole_conditions_get` | `console-full` |  |

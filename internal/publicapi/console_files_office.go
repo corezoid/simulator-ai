@@ -16,7 +16,7 @@ import (
 // The text of a .docx (its paragraphs) or a .xlsx (each sheet's rows, cells tab-separated), read
 // from the zip and XML parts with the standard library. One budget bounds the whole file: the
 // bytes unpacked from all its parts (a zip bomb stops at maxOfficeInflate), the time (officeTimeout),
-// the sheets read and the columns of a row; text stops a little past what cutText keeps. Running out
+// the sheets read and the columns of a row; text stops a little past maxDocText. Running out
 // of the budget keeps the text read so far, marked cut.
 
 const (
@@ -99,7 +99,7 @@ func officeText(kind string, body []byte) (string, bool, error) {
 	if errors.Is(err, errBudget) {
 		return text, true, nil
 	}
-	return text, false, err
+	return text, len(text) > maxDocText, err
 }
 
 func openPart(parts map[string]*zip.File, name string, budget *officeBudget) (*xml.Decoder, func(), error) {
@@ -139,7 +139,7 @@ func docxText(parts map[string]*zip.File, budget *officeBudget) (string, error) 
 	defer done()
 	var b strings.Builder
 	inText := false
-	for b.Len() <= maxReadText {
+	for b.Len() <= maxDocText {
 		tok, err := token(d, budget)
 		if errors.Is(err, io.EOF) {
 			break
@@ -186,7 +186,7 @@ func xlsxText(parts map[string]*zip.File, budget *officeBudget) (string, error) 
 	}
 	var b strings.Builder
 	for i, s := range sheets {
-		if b.Len() > maxReadText || i == maxSheets {
+		if b.Len() > maxDocText || i == maxSheets {
 			break
 		}
 		fmt.Fprintf(&b, "## %s\n", s.name)
@@ -318,7 +318,7 @@ func sheetText(parts map[string]*zip.File, part string, shared []string, b *stri
 	var row []string
 	var cellType, value string
 	col, inValue := 0, false
-	for b.Len() <= maxReadText {
+	for b.Len() <= maxDocText {
 		tok, err := token(d, budget)
 		if errors.Is(err, io.EOF) {
 			return nil

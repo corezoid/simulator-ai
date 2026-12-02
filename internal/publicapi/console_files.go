@@ -26,10 +26,12 @@ import (
 // MaxUploadBytes keeps a file's base64 under the console's 960 KiB argument bound.
 const MaxUploadBytes = 700 << 10
 
-// maxReadText is how much of a text file attachment_read returns; maxDownloadBytes bounds a read.
+// maxReadText is how much text one attachment_read answers (the rest is read on from nextOffset);
+// maxDownloadBytes bounds a download, maxDocText the text taken out of a PDF, .docx or .xlsx.
 const (
 	maxReadText      = 100 << 10
 	maxDownloadBytes = 32 << 20
+	maxDocText       = 16 << 20
 )
 
 // scanWait is the first wait for a file ufs is still scanning; each retry doubles it: four for a
@@ -160,19 +162,30 @@ func (c *Client) UploadAttachment(ctx context.Context, in AttachmentUploadInput)
 
 type AttachmentReadInput struct {
 	FileName string `json:"fileName"`
+	// Offset reads the file's text on from this byte (an answer's nextOffset).
+	Offset int `json:"offset,omitempty"`
 }
 
-// AttachmentContent is a downloaded file: its type and size, and the text of a text file.
+// AttachmentContent is a downloaded file: its type and size, and a part of its text. The text goes
+// to the model as its own text block, with its line breaks, never inside the JSON answer (where it
+// would be one escaped line).
 type AttachmentContent struct {
 	FileName    string `json:"fileName"`
 	ContentType string `json:"contentType"`
 	Size        int64  `json:"size"`
 	SizeAtLeast bool   `json:"sizeAtLeast,omitempty"` // the file is larger than size
 	// Kind is what was read: text, image, pdf, docx, xlsx or binary (type and size only).
-	Kind      string `json:"kind"`
-	Text      string `json:"text,omitempty"` // a text file, or the text taken out of a pdf, docx or xlsx
-	Truncated bool   `json:"truncated,omitempty"`
-	Binary    bool   `json:"binary,omitempty"`
+	Kind string `json:"kind"`
+	Text string `json:"-"` // from Offset: a text file, or the text taken out of a pdf, docx or xlsx
+	// TextLength is the length of the whole text in bytes; Offset where this part starts. HasMore:
+	// the text goes on, read it with offset = NextOffset. Truncated: the text read stopped short of
+	// the file's end (past 32 MiB, 200 PDF pages or a decoding budget) and no offset reads more.
+	TextLength int  `json:"textLength,omitempty"`
+	Offset     int  `json:"offset,omitempty"`
+	NextOffset int  `json:"nextOffset,omitempty"`
+	HasMore    bool `json:"hasMore,omitempty"`
+	Truncated  bool `json:"truncated,omitempty"`
+	Binary     bool `json:"binary,omitempty"`
 	// Inline says image blocks follow: the image (Data), or a scanned PDF's page images (Pages).
 	// TooLarge: an image over the inline limit. Scanned: a PDF without a text layer.
 	Inline   bool `json:"inline,omitempty"`
@@ -193,6 +206,9 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 	}
 	if in.FileName == "" || len(in.FileName) > 255 || strings.ContainsAny(in.FileName, `/\`) || strings.Contains(in.FileName, "..") {
 		return AttachmentContent{}, errors.New("fileName: the storage key from an attachment (fileName), not a title")
+	}
+	if in.Offset < 0 {
+		return AttachmentContent{}, errors.New("offset >= 0 required: an answer's nextOffset")
 	}
 	target := strings.TrimRight(c.config.Origin, "/") + "/api/1.0/download/" + url.PathEscape(in.FileName)
 	for wait, tries := scanWait, 0; ; wait, tries = wait*2, tries+1 {
@@ -219,7 +235,7 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 		defer func() { _ = resp.Body.Close() }()
 		switch resp.StatusCode {
 		case http.StatusOK:
-			return readContent(in.FileName, resp)
+			return readContent(in.FileName, in.Offset, resp)
 		case http.StatusNotFound:
 			return AttachmentContent{}, errors.New("no such file, or its antivirus scan has not finished (or it is quarantined) on a stand serving files from ufs; try again later")
 		case http.StatusTooEarly:

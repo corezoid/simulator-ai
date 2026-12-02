@@ -37,6 +37,9 @@ func people(c *client, stamp string) error {
 	if err := c.tool("access_request_create", map[string]any{"actorId": actor.ID}, &ignored); err == nil || !strings.Contains(err.Error(), "reason=notAllowed") || !strings.Contains(err.Error(), "already has access") {
 		return fmt.Errorf("access_request_create on an own actor: want the already-has-access refusal, got %w", err)
 	}
+	if err := groups(c, actor.ID); err != nil {
+		return err
+	}
 	text := "smoke file " + stamp
 	var file struct {
 		ID         int64  `json:"id"`
@@ -61,9 +64,13 @@ func people(c *client, stamp string) error {
 		return fmt.Errorf("actor %s lists %v, want attachment %d", actor.ID, files.List, file.ID)
 	}
 	var read struct {
-		Text string `json:"text"`
+		Text string `json:"-"` // the text block after the answer
 	}
-	if err := c.tool("attachment_read", map[string]any{"fileName": file.FileName}, &read); err != nil {
+	err := c.tool("attachment_read", map[string]any{"fileName": file.FileName}, &read)
+	if err == nil {
+		read.Text = strings.Join(c.texts, "\n")
+	}
+	if err != nil {
 		// A stand whose antivirus is still scanning answers "not finished": the route was reached.
 		if !strings.Contains(err.Error(), "scan has not finished") {
 			return err
@@ -73,5 +80,36 @@ func people(c *client, stamp string) error {
 		return fmt.Errorf("attachment_read returned %q, want %q", read.Text, text)
 	}
 	fmt.Println("OK people actor", actor.ID, "attachment", file.ID)
+	return nil
+}
+
+// groups: saIds keeps exactly the group asked for, and group_actor_stats_get on an actor not shared
+// with that group is refused: the live ACL reached the method without granting anyone access.
+func groups(c *client, actorID string) error {
+	type groupList struct {
+		List []struct {
+			SaID int `json:"saId"`
+		} `json:"list"`
+	}
+	var first groupList
+	if err := c.tool("groups_list", map[string]any{"limit": 1}, &first); err != nil {
+		return err
+	}
+	if len(first.List) == 0 {
+		fmt.Println("SKIP groups: the workspace has no user groups")
+		return nil
+	}
+	saID := first.List[0].SaID
+	var one groupList
+	if err := c.tool("groups_list", map[string]any{"saIds": []int{saID}}, &one); err != nil {
+		return err
+	}
+	if len(one.List) != 1 || one.List[0].SaID != saID {
+		return fmt.Errorf("groups_list saIds [%d] returned %v", saID, one.List)
+	}
+	var ignored json.RawMessage
+	if err := c.tool("group_actor_stats_get", map[string]any{"actorId": actorID, "groupId": saID}, &ignored); err == nil || !strings.Contains(err.Error(), "reason=accessDenied") {
+		return fmt.Errorf("group_actor_stats_get for a group off the actor's rules: want accessDenied, got %w", err)
+	}
 	return nil
 }

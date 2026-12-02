@@ -34,7 +34,7 @@
   ],
   "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 165,
+ "methods": 167,
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
   "documentSha256": "5834af889384bf9a534d2cbfe90065c858a659455dde1d6ded052d89c709b0e4",
@@ -42,5 +42,22 @@
    "actor/memory/save"
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
+ },
+ "treeBound": {
+  "source": "sim-api develop c002b5b3 (legacy 100-reaction tree bound), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "649bc6f4ffeb0373712bdd6bd7ee988c83f79388698f0f772f155377fdd0fa15",
+  "methods": [
+   "reaction/list"
+  ],
+  "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
+ },
+ "groupDetails": {
+  "source": "sim-api develop 5f3357a5 (group details: group/actor/stats/get, group/list saIds; pong/sim-api!620), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "763154efae7c57b27fa5ed822acf2fb9cb5f9e7af0f0c7b729964afeb7a6a329",
+  "methods": [
+   "group/list",
+   "group/actor/stats/get"
+  ],
+  "note": "Only these two are projected from this document; the next whole-projection re-pin from develop drops this record."
  }
 }
