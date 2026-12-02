@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -107,6 +108,41 @@ func TestOntologyApplyRepeatKeepsDate(t *testing.T) {
 	}
 	if pay := got["pay"]; pay.Status != "exists" || pay.OriginalDate != june9 || !strings.Contains(pay.Detail, "not 1748865600000") {
 		t.Fatalf("a dated transfer re-dated by a repeat: %+v", pay)
+	}	// A repeat naming no date shows the date the ledger keeps, if one was set.
+	plain := mustApply(t, c, patch("", ""))
+	for _, p := range plain.Postings {
+		if want := map[string]int64{"in": 0, "pay": june9}[p.Key]; p.Status != "exists" || p.OriginalDate != want || strings.Contains(p.Detail, "posted earlier dated") {
+			t.Errorf("a repeat without dates: %+v, want originalDate %d", p, want)
+		}
+	}
+}
+
+// A close posted in a later call takes the date its hold was posted with; each posting of a
+// two-step transfer is judged by its own legs.
+func TestOntologyApplyHoldDateAcrossCalls(t *testing.T) {
+	c, f, _ := kbClient(t)
+	const june2, june9 = int64(1748865600000), int64(1749470400000)
+	actors := `"actors":[{"key":"a","form":"Counterparty","title":"Later A"},{"key":"b","form":"Counterparty","title":"Later B"}],`
+	hold := `{"key":"h","type":"authorized","originalDate":%d,"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}`
+	mustApply(t, c, `{"operationId":"kb-test-later",`+actors+`"transfers":[`+fmt.Sprintf(hold, june2)+`]}`)
+	out := mustApply(t, c, `{"operationId":"kb-test-later",`+actors+`"transfers":[{"key":"done","hold":"h","type":"completed",`+
+		`"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}]}`)
+	if postingStatuses(out) != "a=exists b=exists done=posted" || out.Postings[0].OriginalDate != june2 {
+		t.Fatalf("%s: %+v", postingStatuses(out), out.Postings)
+	}
+	_, postings, _ := f.LedgerSnapshot()
+	for _, p := range postings {
+		if p.OriginalDate != june2 {
+			t.Errorf("leg %s dated %d, want the hold's %d", p.Ref, p.OriginalDate, june2)
+		}
+	}
+	// The hold re-dated to the close's date is still told apart from the close: its own legs keep June 2.
+	again := mustApply(t, c, `{"operationId":"kb-test-later",`+actors+`"transfers":[`+fmt.Sprintf(hold, june9)+`,{"key":"done","hold":"h","type":"completed","originalDate":1748865600000}]}`)
+	if h := again.Postings[0]; h.Status != "exists" || h.OriginalDate != june2 || !strings.Contains(h.Detail, "not 1749470400000") {
+		t.Fatalf("hold: %+v", h)
+	}
+	if d := again.Postings[1]; d.Status != "exists" || d.OriginalDate != june2 || strings.Contains(d.Detail, "posted earlier dated") {
+		t.Fatalf("close: %+v", d)
 	}
 }
 

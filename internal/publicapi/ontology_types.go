@@ -156,7 +156,9 @@ type OntologyPostingOut struct {
 	Currency string  `json:"currency"`
 	Detail   string  `json:"detail,omitempty"`
 	Ref      string  `json:"ref"`
-	// OriginalDate is the business date the patch gives it (Unix ms); absent: the time of posting.
+	// OriginalDate is its business date (Unix ms): the patch's (a hold's close without one: its
+	// hold's), or, for a posting found already posted, the one the ledger keeps; absent: the time
+	// of posting.
 	OriginalDate int64  `json:"originalDate,omitempty"`
 	ID           string `json:"id,omitempty"`
 	Error        string `json:"error,omitempty"`

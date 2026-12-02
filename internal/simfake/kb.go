@@ -460,7 +460,7 @@ func (s *Server) postingByRef(params json.RawMessage) (any, *rpcError) {
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Postings {
 		if t.AccountID == p.AccountID && t.Ref == p.Ref {
-			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref, "originalDate": t.businessDate()}}, nil
+			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref, "originalDate": t.businessDate(), "createdAt": fakePostedAt}}, nil
 		}
 	}
 	return nil, fail("notFound", "transaction not found")
@@ -520,19 +520,25 @@ func (s *Server) atomCreate(params json.RawMessage) (any, *rpcError) {
 
 func (s *Server) transferByRef(params json.RawMessage) (any, *rpcError) {
 	var p struct {
-		Ref string `json:"ref"`
+		Ref  string   `json:"ref"`
+		With []string `json:"with"`
 	}
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Transfers {
-		if t.Ref == p.Ref {
+		if t.Ref != p.Ref {
+			continue
+		}
+		out := map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}}
+		if slices.Contains(p.With, "legs") { // sim-api answers legs only when asked
 			legs := []any{}
 			for _, l := range s.Ledger.Postings {
 				if l.TransferID == t.ID {
-					legs = append(legs, map[string]any{"ref": l.Ref, "originalDate": l.businessDate()})
+					legs = append(legs, map[string]any{"ref": l.Ref, "originalDate": l.businessDate(), "createdAt": fakePostedAt})
 				}
 			}
-			return map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}, "legs": legs}, nil
+			out["legs"] = legs
 		}
+		return out, nil
 	}
 	return nil, fail("notFound", "transfer not found")
 }
