@@ -21,7 +21,10 @@ change without a new plugin: read them, never assume one.
 
 A long task is right when the request matches a kind's `description` and needs reading a site or
 several documents and building much from them. One record, one link or one small file you can read
-now with `attachment_read` is not a long task: do it in the turn.
+now with `attachment_read` is not a long task: do it in the turn — unless the person asked for the
+kind itself. A request that names a kind (its `title`, in any language, or the work its title names)
+or one of its targets (a new layer from a template, a new empty layer to build from the sources) is
+a long task whatever the size of its sources: prepare the draft, never do that work in the turn.
 
 The `long_task_*` tools come with every console turn, whatever was asked: their presence is not a
 hint to use them. Offer a long task only when the request fits a kind `long_task_kinds` lists (an
