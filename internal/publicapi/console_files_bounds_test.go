@@ -131,14 +131,14 @@ func TestPDFBombsStopAtTheLimit(t *testing.T) {
 	for name, doc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var text, unread string
-			bounded(t, 3*time.Second, 64<<20, func() { text, unread = pdfText(doc) })
+			bounded(t, 3*time.Second, 64<<20, func() { text, _, unread = pdfText(doc) })
 			// Each bomb is read into until the budget stops it; the predictor is refused before.
 			if text != "" || strings.HasPrefix(name, "predictor") != !strings.Contains(unread, "32 MiB") {
 				t.Fatalf("text %.40q, unread %q", text, unread)
 			}
 		})
 	}
-	if text, unread := pdfText(pdfBytes("fine")); text != "fine" || unread != "" {
+	if text, _, unread := pdfText(pdfBytes("fine")); text != "fine" || unread != "" {
 		t.Fatalf("a plain PDF: %q %q", text, unread)
 	}
 }
@@ -147,13 +147,13 @@ func TestPDFBombsStopAtTheLimit(t *testing.T) {
 // text, never a panic out of the handler.
 func TestPDFTextOfABrokenPageTree(t *testing.T) {
 	broken := bytes.Replace(pdfBytes("hello"), []byte("2 0 obj"), []byte("9 0 obj"), 1)
-	if text, _ := pdfText(broken); text != "" {
+	if text, _, _ := pdfText(broken); text != "" {
 		t.Fatalf("%q", text)
 	}
 }
 
 func TestPDFTextRefusesALargeFile(t *testing.T) {
-	if _, unread := pdfText([]byte("%PDF-1.4 " + strings.Repeat(" ", maxPDFTextBytes))); !strings.Contains(unread, "larger than 10 MiB") {
+	if _, _, unread := pdfText([]byte("%PDF-1.4 " + strings.Repeat(" ", maxPDFTextBytes))); !strings.Contains(unread, "larger than 10 MiB") {
 		t.Fatal(unread)
 	}
 }

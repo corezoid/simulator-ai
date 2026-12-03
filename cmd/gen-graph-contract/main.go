@@ -50,7 +50,7 @@ func projectNames(raw []byte, selectedNames []string) ([]byte, error) {
 }
 
 func main() {
-	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard or collapse")
+	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command or long-tasks")
 	input := flag.String("input", "", "reviewed local public OpenRPC artifact")
 	revision := flag.String("revision", "", "reviewed backend commit")
 	output := flag.String("output", "contracts/graph-openrpc.json", "projection destination")
@@ -75,6 +75,10 @@ func main() {
 		selected = []string{"dashboard/get"}
 	} else if *profile == "collapse" {
 		selected = collapseNames
+	} else if *profile == "console-command" {
+		selected = []string{"ai/console/command"}
+	} else if *profile == "long-tasks" {
+		selected = longTaskNames
 	} else if *profile != "read" {
 		fail(fmt.Errorf("unsupported profile"))
 	}
@@ -93,3 +97,8 @@ func fail(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 // collapseNames are the public collapse methods behind the layer_collapse_* tools.
 var collapseNames = []string{"graph/layer/collapse/children", "graph/layer/collapse/count", "graph/layer/collapse/resolve",
 	"graph/layer/collapse/state/get", "graph/layer/collapse/state/update"}
+
+// longTaskNames are the public long task methods behind the long_task_* tools (sim-api CE-16314);
+// contracts.LongTaskSchemas checks the projection.
+var longTaskNames = []string{"ai/long_task/prepare", "ai/long_task/get", "ai/long_task/list", "ai/long_task/message",
+	"ai/long_task/source/add", "ai/long_task/cancel", "ai/long_task/kinds"}

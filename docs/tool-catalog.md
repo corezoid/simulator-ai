@@ -61,6 +61,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `actor_field_triggers_list` | `console-full` |  |
 | `actor_field_triggers_set` |  | `console-full` |
 | `actor_get` | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full`, `delegated-read` |  |
+| `actor_picture_set_from_url` |  | `console-full` |
 | `actor_picture_upload` |  | `console-full` |
 | `actor_status_update` |  | `console-full` |
 | `actor_system_get` | `read`, `graph-read`, `console-full` |  |
@@ -71,6 +72,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `actors_search` | `read`, `graph-read`, `console`, `console-full` |  |
 | `agent_get` | `console-full` |  |
 | `agents_find` | `console-full` |  |
+| `ai_console_command` |  | `console-full` |
 | `application_create` |  | `smart-forms` |
 | `application_environments_list` | `smart-forms` |  |
 | `application_files_create` |  | `smart-forms` |
@@ -161,6 +163,8 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `graph_system_form_get` | `graph-read`, `graph-create` |  |
 | `graph_traverse` | `console-full` |  |
 | `graph_tree_get` | `console-full` |  |
+| `group_actor_stats_get` | `console-full` |  |
+| `groups_list` | `console-full` |  |
 | `history_list` | `console-full` |  |
 | `hole_close` |  | `console`, `console-full` |
 | `hole_conditions_get` | `console-full` |  |
@@ -193,6 +197,13 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `layer_viewport` | `console`, `console-full` |  |
 | `login` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |
 | `logout` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |
+| `long_task_add_source` |  | `console-full` |
+| `long_task_cancel` |  | `console-full` |
+| `long_task_get` | `console-full` |  |
+| `long_task_kinds` | `console-full` |  |
+| `long_task_list` | `console-full` |  |
+| `long_task_message` |  | `console-full` |
+| `long_task_prepare` |  | `console-full` |
 | `meet_transcription_list` | `console-full` |  |
 | `memory_get` | `console-full` |  |
 | `memory_save` |  | `console-full` |

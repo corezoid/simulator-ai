@@ -525,7 +525,11 @@ func (b *buffer) readDict() object {
 		return x
 	}
 
-	switch b.readByte() {
+	c := b.readByte()
+	for c == ' ' || c == '\t' { // simulator-ai: some writers put spaces before the end of line
+		c = b.readByte()
+	}
+	switch c {
 	case '\r':
 		if b.readByte() != '\n' {
 			b.unreadByte()

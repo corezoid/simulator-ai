@@ -46,14 +46,27 @@ because the answer depends on it. Then work from what it says, naming the file y
 
 | kind | What comes back |
 | --- | --- |
-| `text` (text, JSON, XML, YAML, CSV) | `text`, at most 100 KiB (`truncated` when longer) |
+| `text` (text, JSON, XML, YAML, CSV) | the text, as a block after the answer |
 | `image` (png, jpeg, gif, webp) | the image itself as an image block, up to 5 MiB: look at it |
-| `pdf` | its text layer as `text`; a scan without one (`scanned`) gives up to 4 page images as image blocks when its pages are JPEG, else only a note that its content is not available: say so and ask for a text version |
-| `docx`, `xlsx` | `text` (a spreadsheet: `## <sheet>` then rows, cells tab-separated), at most 100 KiB |
+| `pdf` | its text laid out as printed: a table row per line, cells apart by two spaces or more; a scan without text (`scanned`) gives up to 4 page images as image blocks when its pages are JPEG, else only a note that its content is not available: say so and ask for a text version |
+| `docx`, `xlsx` | the text (a spreadsheet: `## <sheet>` then a row per line, cells tab-separated) |
 | `binary` | only type and size: describe it, do not invent its content |
 
+- **Read the whole document.** One answer holds at most 40 KiB of text. `hasMore: true` means it
+  goes on: call `attachment_read {fileName, offset: <nextOffset>}` again until `hasMore` is absent
+  (`textLength` is the whole text's size). A part ends at a line end (only a line longer than half
+  a part is split). Work through a long statement part by part; never stop at the first part or
+  guess the rest. `truncated: true` means the text itself stops short of the file (over 32 MiB,
+  past 200 PDF pages, a page of more than 262,144 characters, or a decoding budget): still read all
+  its parts, then say what was not read.
+- **Never answer from part of a document as if it were all of it.** An answer that came back as a short
+  preview with a saved-file path, a scan with only its first pages, `truncated`, or a document too long to
+  read in full in this turn: say how much you read (parts, pages or characters of `textLength`) and what
+  is left, and answer only for what you read. Where a long-task kind `long_task_kinds` lists fits the
+  request, offer it: a long task reads a source in full, however long (skill `simulator-ai-long-tasks`).
+
   A PDF over 10 MiB, or one whose streams unpack too far or take too long, gives no text (or
-  only its first pages), and `note` says why. Read only the files the request needs: every image
+  only its first pages, `truncated`), and `note` says why. Read only the files the request needs: every image
   goes along with each later step.
   `tooLarge` means the image was over 5 MiB and was not sent: say so and ask for a
   smaller one or to open it in Simulator.
@@ -72,6 +85,11 @@ takes files off an actor; the files stay in the workspace. Confirm before detach
 
 The picture (avatar) an actor shows is not an attachment: `actor_picture_upload {actorId,
 fileName, content}` (`console-full`; a .png, .jpg, .jpeg, .gif or .webp image in base64, up
-to 700 KiB; no SVG, which the web app refuses as a picture) uploads it and sets it as the actor's `picture`. It replaces the
+to 700 KiB; no SVG, which the web app refuses as a picture) uploads it and sets it as the actor's `picture`.
+For an image you found on the web — a company's logo, a person's avatar on a site — you have its
+address, not its bytes: `actor_picture_set_from_url {actorId, url}` (`console-full`) has the server
+download it (a public http(s) address; png, jpeg, gif or webp by content, up to 5 MiB) and set it.
+A refused address, a page that is not an image or SVG comes back as an error: look for the image's
+own address (an `<img>` source, `og:image`, the site's logo file), not the page's. Either tool replaces the
 current picture: confirm when the actor already has one (`actor_get {actorId, fields:
 ["picture"]}`).

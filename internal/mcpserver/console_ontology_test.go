@@ -159,3 +159,32 @@ func TestOntologyApplyOnLayer(t *testing.T) {
 		t.Fatalf("repeat placed again: %d nodes and %d edges", len(nodes), len(edges))
 	}
 }
+
+// The tool takes originalDate (Unix ms) on a transaction and a transfer and posts it on the legs;
+// seconds are refused before anything is written.
+func TestOntologyApplyOriginalDateTool(t *testing.T) {
+	call, f, _ := kbWorkspace(t)
+	const june2 = 1748865600000
+	patch := `{"operationId":"kb-test-date","actors":[{"key":"a","form":"Counterparty","title":"Dated A"},{"key":"b","form":"Counterparty","title":"Dated B"}],` +
+		`"transactions":[{"key":"in","actor":"a","account":"Money","currency":"UAH","amount":10,"originalDate":%d}],` +
+		`"transfers":[{"key":"pay","originalDate":%d,"from":[{"actor":"a","account":"Money","currency":"UAH","amount":5}],"to":[{"actor":"b","account":"Money","currency":"UAH","amount":5}]}]}`
+	if reply, failed := call("ontology_apply", fmt.Sprintf(patch, june2/1000, june2)); !failed || !strings.Contains(reply, "originalDate") {
+		t.Fatalf("a date in seconds was taken: %s", reply)
+	}
+	if actors, _, _ := f.Snapshot(""); len(actors) != 1 {
+		t.Fatalf("a refused patch wrote %d actors", len(actors)-1)
+	}
+	out := applyOK(t, call, fmt.Sprintf(patch, june2, june2))
+	if got := statuses(out); got != "a=created b=created in=posted pay=posted" {
+		t.Fatalf("%s: %s", got, out.Summary)
+	}
+	_, postings, _ := f.LedgerSnapshot()
+	if len(postings) != 3 {
+		t.Fatalf("%+v", postings)
+	}
+	for _, p := range postings {
+		if p.OriginalDate != june2 {
+			t.Errorf("posting %s: originalDate %d", p.Ref, p.OriginalDate)
+		}
+	}
+}

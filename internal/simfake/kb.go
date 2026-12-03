@@ -26,6 +26,9 @@ type KB struct {
 	SystemForms map[string]int64
 	// LegacyLedger refuses every ledger write as sim-api does for a workspace not in ledger_workspaces.
 	LegacyLedger bool
+	// NoTransferLegs answers transfer/by-ref/get without legs even when asked (a backend that
+	// does not know with: ["legs"]).
+	NoTransferLegs bool
 	// Users are members (userId -> saId); Twins their twin actors (userId -> actor id).
 	Users map[int64]int64
 	Twins map[int64]string
@@ -73,6 +76,19 @@ type Posting struct {
 	AccountID, Ref  string
 	Amount          float64
 	TransferID, Typ string
+	OriginalDate    int64 // as sent; 0: none
+}
+
+// fakePostedAt is when the fake posts a leg sent without originalDate: sim-api answers such a
+// leg's originalDate as its createdAt.
+const fakePostedAt int64 = 1764676800000
+
+// businessDate is a leg's originalDate as sim-api answers it.
+func (p Posting) businessDate() int64 {
+	if p.OriginalDate == 0 {
+		return fakePostedAt
+	}
+	return p.OriginalDate
 }
 
 // Transfer is a stored transfer.
@@ -447,7 +463,7 @@ func (s *Server) postingByRef(params json.RawMessage) (any, *rpcError) {
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Postings {
 		if t.AccountID == p.AccountID && t.Ref == p.Ref {
-			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref}}, nil
+			return map[string]any{"transaction": map[string]any{"id": t.ID, "ref": t.Ref, "originalDate": t.businessDate(), "createdAt": fakePostedAt}}, nil
 		}
 	}
 	return nil, fail("notFound", "transaction not found")
@@ -460,10 +476,11 @@ func wrongLedger() *rpcError {
 }
 
 type legIn struct {
-	AccountID string   `json:"accountId"`
-	Amount    *float64 `json:"amount"`
-	Ref       string   `json:"ref"`
-	ParentRef string   `json:"parentRef"`
+	AccountID    string   `json:"accountId"`
+	Amount       *float64 `json:"amount"`
+	Ref          string   `json:"ref"`
+	ParentRef    string   `json:"parentRef"`
+	OriginalDate int64    `json:"originalDate"`
 }
 
 // post stores legs, refusing a repeated (account, ref) as sim-api does (trs005).
@@ -480,7 +497,7 @@ func (s *Server) post(legs []legIn, transfer, typ string) ([]any, *rpcError) {
 			amount = *l.Amount
 		}
 		s.Seq++
-		p := Posting{ID: s.Seq, AccountID: l.AccountID, Ref: l.Ref, Amount: amount, TransferID: transfer, Typ: typ}
+		p := Posting{ID: s.Seq, AccountID: l.AccountID, Ref: l.Ref, Amount: amount, TransferID: transfer, Typ: typ, OriginalDate: l.OriginalDate}
 		s.Ledger.Postings = append(s.Ledger.Postings, p)
 		out = append(out, map[string]any{"id": p.ID, "ref": p.Ref, "type": "completed", "accountId": p.AccountID})
 	}
@@ -506,13 +523,25 @@ func (s *Server) atomCreate(params json.RawMessage) (any, *rpcError) {
 
 func (s *Server) transferByRef(params json.RawMessage) (any, *rpcError) {
 	var p struct {
-		Ref string `json:"ref"`
+		Ref  string   `json:"ref"`
+		With []string `json:"with"`
 	}
 	_ = json.Unmarshal(params, &p)
 	for _, t := range s.Ledger.Transfers {
-		if t.Ref == p.Ref {
-			return map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}}, nil
+		if t.Ref != p.Ref {
+			continue
 		}
+		out := map[string]any{"transfer": map[string]any{"id": t.ID, "ref": t.Ref, "type": t.Type}}
+		if slices.Contains(p.With, "legs") && !s.KB.NoTransferLegs { // sim-api answers legs only when asked
+			legs := []any{}
+			for _, l := range s.Ledger.Postings {
+				if l.TransferID == t.ID {
+					legs = append(legs, map[string]any{"ref": l.Ref, "originalDate": l.businessDate(), "createdAt": fakePostedAt})
+				}
+			}
+			out["legs"] = legs
+		}
+		return out, nil
 	}
 	return nil, fail("notFound", "transfer not found")
 }

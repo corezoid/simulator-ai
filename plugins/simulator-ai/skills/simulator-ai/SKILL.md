@@ -120,7 +120,7 @@ descriptions.
 | Put facts into the graph: several related records, links, accounts and payments at once (`ontology_apply`, a patch with a dry run); saved views; remembering the person's facts (in their language, on their own actor) | `simulator-ai-ontology` |
 | Sharing, permissions, access requests | `simulator-ai-access` |
 | Comments and reaction counts | `simulator-ai-reactions` |
-| Messages and chats | `simulator-ai-chat` |
+| Messages and chats; open a person's AI Console on a page and write into it | `simulator-ai-chat` |
 | Tasks, orders, approvals | `simulator-ai-tasks` |
 | Files | `simulator-ai-attachments` |
 | Build, edit or release a Smart Form | `simulator-ai-smart-forms` |
@@ -130,3 +130,4 @@ descriptions.
 | A whole app from existing Corezoid processes | `simulator-ai-app-generator` |
 | Run or save a workspace playbook (skill) | `simulator-ai-skills` |
 | Consult or delegate to an agent | `simulator-ai-agents` |
+| Work for hours in the AI Console, of a kind the stand runs (`long_task_kinds`): sites, files and text the work needs; the task's status, sources, messages, cancel | `simulator-ai-long-tasks` |

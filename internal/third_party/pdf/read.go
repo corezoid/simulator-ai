@@ -143,7 +143,8 @@ func newReader(f io.ReaderAt, size int64, pw func() string, limits *Limits) (r *
 
 	buf := make([]byte, 10)
 	f.ReadAt(buf, 0)
-	if !bytes.HasPrefix(buf, []byte("%PDF-1.")) || buf[7] < '0' || buf[7] > '7' || buf[8] != '\r' && buf[8] != '\n' {
+	// simulator-ai: any version, and a space or a tab may end the header line.
+	if !bytes.HasPrefix(buf, []byte("%PDF-")) || !bytes.ContainsAny(buf[8:9], "\r\n \t") {
 		return nil, fmt.Errorf("not a PDF file: invalid header")
 	}
 	end := size
@@ -482,7 +483,8 @@ func findLastLine(buf []byte, s string) int {
 		if i <= 0 || i+len(bs) >= len(buf) {
 			return -1
 		}
-		if (buf[i-1] == '\n' || buf[i-1] == '\r') && (buf[i+len(bs)] == '\n' || buf[i+len(bs)] == '\r') {
+		// simulator-ai: a space or a tab may follow the keyword.
+		if (buf[i-1] == '\n' || buf[i-1] == '\r') && bytes.ContainsAny(buf[i+len(bs):i+len(bs)+1], "\r\n \t") {
 			return i
 		}
 		max = i

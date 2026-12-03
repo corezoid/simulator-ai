@@ -2,6 +2,165 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
+- Reads run per item (`layer_digest`'s cards, the ontology lookups, `actor/get` by id lists) go out in batches of 25,
+  four at a time, instead of batches of 100 one after another. sim-api runs a batch's reads four at a time and stops a
+  batch at 25 s: a 0.3–0.5 s card made a 100-card batch take 10 s, 25 s with one slow card, and on prod (2026-12-02)
+  `layer_digest` spent 81 s of a 98 s AI Console turn on four such batches, two of them cut off at 25 s. A digest now
+  also says how many cards it could not read (anything but a refusal): such an actor is listed by id only, at level
+  0, without its fields, balances or the payments it made, where before that happened without a word.
+- `attachment_read` answers 40 KiB of text per part instead of 100 KiB, so a part stays under Hermes' 50,000-character
+  threshold for an MCP result: past it Hermes swapped the answer for a 1,500-character preview and a saved file, which
+  an AI Console agent cannot read on (a 57 KB document reached the agent as its first 1,500 characters). The
+  `simulator-ai-attachments` skill says to never answer from part of a document as if it were all of it: say how much
+  was read and, where a long-task kind fits, offer a long task.
+- Smart Forms integrations (product analytics today). The `simulator-ai-smart-forms` skill teaches the invisible
+  `Integration` block without tying it to one provider: the providers and their `config` come from
+  `smart_form_components`, consent and its «Privacy settings» entry (`privacyButton`, `openPrivacySettings`),
+  `pageview` and `respectDnt` on the block, and the `integration.capture` action (only with the block: a stand
+  whose `smart_form_components` has no `Integration` gets neither). It says what the agent cannot do: a person sets
+  each provider's credentials per environment in the Smart Form editor, no tool here sets them or the workspace's
+  rules, a key never goes into a page, and a workspace admin can switch integrations off. The CDU reference is
+  regenerated from sim-api and simulator-ui-kit develop: `protocol/integration.capture`, the `Integration` and
+  `IntegrationSettings` types, and the example `E37-analytics-integration`, which now joins the embedded examples
+  (with the catalog's other changes since the last refresh). `smart_form_page_render`'s summary adds `integrations`
+  (the names of whichever providers the render hands the runtime), absent when the environment has none enabled with
+  its credentials or the workspace's rules withhold them; `full: true` names them the same way, so none of
+  `integrations`' keys, hosts, viewer pseudonym or email reaches the model either way. The pinned `application/create` and `application/env/list`
+  results in `contracts/smartforms-openrpc.json` gain `envs[].integrations` (keyed by provider, `posthog` today) from
+  the public contract; nothing else in the projection changes, and the Smart Forms tools still return only the
+  environment fields they name (their test feeds them two providers' keys). `TestSmartFormsSourcePin` checks the
+  projection against `smartforms-source.json`, which also records the sim-api develop revision and the hash of the
+  public contract baseline the property comes from; the integrations test takes its methods from that record.
+- `ontology_apply` (CE-16314): a transaction or transfer of the patch takes `originalDate`, its business date in Unix
+  milliseconds (2147483648…2147483647000; seconds are refused), sent to sim-api as `originalDate` on its leg in
+  `transaction/atom/create` and on every leg in `transfer/create` — the field `atom_transaction_create` and
+  `transfer_create` already take. Without it a posting is dated when it is posted, as before: an eval (CE-16314)
+  posted twelve June statement lines dated 02.12. The dry run's and the apply's `postings[].originalDate` show it; the
+  tool description and the ontology skill say the date of the document's line goes here (noon UTC of that day).
+  A hold's close without its own date takes the hold's — the date a posted hold keeps (the apply's `detail` says so
+  where the dry run, which reads no ledger, showed the patch's, or that an earlier posted hold's date was not read back), else
+  the one the patch gives it (sim-api copies none to the closing legs). A posting found already posted answers the date the ledger keeps (read
+  back from `transaction/by-ref/get` and `transfer/by-ref/get` `with: ["legs"]`, each posting by its own legs); a
+  repeat asking another `originalDate` says so in `detail`, never echoes the patch's.
+- `long_task_prepare` (CE-16314): sim-api now answers at once and estimates in the background — a draft of a kind with
+  an estimate profile comes `estimating: true` with a preliminary estimate (the sources' size, `rough`) until
+  `estimateUntil` (Unix ms), and the profile's estimate appears on the card by itself. `LongTaskDraft` gains both
+  fields; the tool description and the long-tasks skill tell the agent to give the rough figures as preliminary, say
+  the card will show the exact estimate, and not wait or prepare again. The description and the skill also say the draft is short-lived
+  (`expiresAt`, Unix ms, about half an hour by default, shown on the card): the agent never names its lifetime in its own
+  words (a live run told the person «до кінця доби» beside a card valid for half an hour).
+- `actor_picture_set_from_url {actorId, url}` (`console-full`, group `files`, CE-16314): an agent that found a logo or an
+  avatar on the web (the long-task agent has only `web_extract` text, no bytes) sets an actor's picture from the
+  image's address. sim-api's new public `actor/picture/set_from_url` downloads it behind an SSRF guard (public http(s)
+  only, ≤ 3 redirects, 10 s, 5 MiB), takes only a png/jpeg/gif/webp by content (no SVG), stores it as an upload of
+  the workspace and sets `picture` as `actor/update` does. Pinned in `contracts/parity-openrpc.json` (record
+  `pictureFromURL`, sim-api develop `f232b934`);
+  the attachments skill teaches it.
+- AI Console long tasks (sim-api CE-16314): a new `console-full` tool group `long_tasks` delegates work for hours
+  — of the kinds the stand runs — to a separate long-running agent. The plugin names no kind: `long_task_kinds`
+  proxies public `ai/long_task/kinds` and tells the agent each kind's id, title, `targets`, `defaultTarget` and
+  `templates` `{ref, title}`, and from its `manifest` (the kind's long Hermes profile's own `kind.yaml`, opaque to
+  sim-api) the description, `inputs` and `clarify` — the title and description in `lang` where the manifest's `i18n`
+  has them; a kind without a manifest has only the generic fields. A new kind is a profile and a sim-api config entry,
+  no plugin release; sim-api validates the kind (the static catalog and the `migration` enum are gone).
+  `long_task_prepare` (public `ai/long_task/prepare`, only an AI Console turn's run token: `accessDenied` otherwise)
+  takes `target` — what the task writes into, one of the kind's targets: `{mode: template, template?}` (a new layer
+  from one of its templates), `{mode: scratch}` (a new empty layer, the agent builds the structure), `{mode: layer,
+  layerId}` or `{mode: none}`; absent: the kind's `defaultTarget` — and makes a draft whose `target {mode, template?,
+  layer?}` replaces its `layer`, with an estimate (seconds, usd, rough;
+  `entities [{kind, label?, total, matched}]`: what the sources hold by kind — the kind's estimate profile's own kinds,
+  in its order — in all and fitting the target; `notes`: the profile's short remark; no fixed holes / actors / accounts /
+  transactions fields, which sim-api dropped when everything of a kind moved to the long Hermes profiles) and puts a card with Confirm into the reply: the person starts the task with that click (internal
+  `ai/long_task/confirm`; it and `decline` are never tools), and the tool description forbids saying it runs before then.
+  `long_task_get`, `long_task_list`, `long_task_message` (steer or inbox), `long_task_add_source` (duplicates come
+  back skipped) and `long_task_cancel` (destructive) follow the task. The group also carries `layer_get` and
+  `attachment_upload`, so with `core` it covers the new `simulator-ai-long-tasks` skill (read `long_task_kinds`, offer
+  the kind whose description fits, clarify what its `clarify` names and the target among its `targets` — which
+  template, from scratch, or an existing layer checked with `layer_get` — and without an answer leave the
+  `defaultTarget`; then the hand-over to Confirm, status, sources, messages, cancel). The input schemas come from
+  `contracts/long-tasks-openrpc.json`, projected by `cmd/gen-graph-contract -profile long-tasks` from the public OpenRPC
+  of sim-api develop `f232b934` (the same projection as that revision's committed public baseline).
+  `contracts.LongTaskSchemas` refuses a changed method set, scope, param, source kind or target shape (modes
+  template/scratch/layer/none, `layerId` ≤ 64, `template` ≤ 128), and adds the bounds sim-api
+  keeps only in validation rules (1..50 sources, ≤ 20 attachment ids) after checking those rules are still there; the
+  client refuses before any call a target whose fields do not match its mode and an answer whose target is not the one
+  sent; the
+  list's `status` is a list of `["active"]`, `["all"]` or distinct statuses. A test compares the client's Go input and
+  result types with the field names and JSON types of every level of the params and results. Title ≤ 200 characters, message
+  ≤ 16384 bytes after trimming (as sim-api counts it), text source ≤ 200000 bytes, `taskId` a canonical decimal id, URLs without user info; a task holds at most 50 sources in all.
+  `notConfigured` (a stand without long tasks set up; sim-api answers it for every `ai/long_task/*`) is a kept error
+  reason, which the skill and the prepare description name.
+  The skill takes the person's files by their attachment ids, looks for a task on the layer including completed ones,
+  prepares once per turn (one card per reply) and asks before adding paid work to an existing task. sim-api's router
+  and the Hermes relay need the group name too.
+- `attachment_read` reads a PDF inside a signature envelope (bytes before `%PDF-` and after `%%EOF`) and a PDF
+  whose writer puts a space after the header or `startxref` (CE-16314: two bank statements of the eval corpus read as
+  no text at all).
+- `attachment_read` reads a whole document (CE-16314 long-task evals): `offset` reads the text on in parts
+  of 100 KiB (`hasMore`, `nextOffset`, `textLength`; a part ends at a line end), where it used to stop at the first
+  100 KiB. A PDF's text is laid out from its glyph positions — a table row per line, cells at their columns, two
+  spaces or more apart, Identity-H (Type0) fonts measured by their `W` widths — instead of the text layer's draw
+  order, which ran columns together or put a statement on one line. The text goes as its own text block with its
+  line breaks; the structured answer no longer carries `text` (inside the JSON it was one escaped line that Hermes'
+  line reads cut). `truncated` now means only that the text stops short of the file (over 32 MiB, 200 PDF pages,
+  262,144 characters on one PDF page, 16 MiB of extracted text or an Office decoding budget). Text running another
+  way (a rotated page, a stamp) is laid out along its own baseline, after the main text. Text files keep their line breaks (CRLF/CR become LF).
+
+- `groups_list` and `group_actor_stats_get` read user groups through public `group/list` and the new
+  `group/actor/stats/get` (sim-api CE-16322, group details). `groups_list` pages the workspace's groups (`query`
+  by name); `saIds` (up to 200) keeps those groups, and naming at most 20 also finds a group created since sign-in
+  (matched by name). When that page holds at most 20 groups, their `userCount`/`apiCount` are re-read from SuperAdmin
+  where it answers; otherwise they are as of sign-in. A group's `id` is the `userId` of access rules, its `saId` what
+  `group_actor_stats_get {actorId, groupId}` takes: how many members signed (`sign`), signed digitally (`ds`) and
+  did (`done`) the actor, out of `total` (numbers only), with `capped` when a very large group was read only in part.
+  It needs view on the actor and `viewUsers`, and the group must be on the actor's (or its template's default) access
+  rules; `notFound` most often means the group's `id` was passed instead of its `saId`.
+  Both are reads in the `console-full` catalog (`people` group); the access skill teaches them. `contracts/parity-openrpc.json`
+  adds the two methods only, from sim-api develop (pong/sim-api!620), recorded under `groupDetails` in
+  `parity-source.json`; `TestParitySourcePin` now refuses any record not pinned to a sim-api develop commit. The
+  people console smoke calls both tools.
+
+- `ai_console_command` drives a person's AI Console on one page through public `ai/console/command` (sim-api
+  CE-16273): `parentActorId` is a layer (the Graph Editor's console) or a Smart Form (its main menu's console),
+  `userId` the person (by default the caller), `command` `open` or `close`. Another person's console is driven only
+  with an API key (an external agent, a Corezoid process) or by the workspace owner; a regular member's agent opens
+  only the member's own (`accessDenied` otherwise). An API key has no console and must name `userId` (refused before
+  the call, as sim-api's `invalidParams` would). Any `userId` that is not an active member who can open the page gets
+  one uniform `accessDenied`. `open` answers the person's own dialog under the page as `dialogId`, the same id on
+  repeated calls while it is open; messages and forms go into the console with `reaction_create {rootActorId:
+  dialogId}` (the caller is given view on the dialog, without notifications). A layer answers `openTabs`, and with
+  none the open is `pending` until the person opens it. An idempotent, non-destructive write in `console-full`
+  (`people` group), not in the plain `console` catalog: an AI Console run opening its own console is not the use, an
+  external agent or backend opening a person's is. The chat skill teaches open → `dialogId` → `reaction_create`,
+  repeats, pending, close and who may drive whose console. Pinned as its own projection
+  (`contracts/console-command-openrpc.json`, sim-api develop `e333d9c5`) by
+  `cmd/gen-graph-contract -profile console-command`.
+
+- `reactions_list` with `view: "tree"` is bounded on big actors, as the legacy API was (sim-api
+  develop c002b5b3): on an actor with more than 100 reactions, a tree read without
+  `childrenLimit` answers `view: "thread"`. Each top-level reaction comes with its 3 newest direct replies, and
+  every row carries `childrenCount`. Up to 100 reactions keep the full tree. The tool description and the
+  reactions skill say how to read the rest (`view: "tree"`, `parentId`, cursor paging).
+  `contracts/parity-openrpc.json` re-projects `reaction/list` only: two param descriptions change, and
+  `parity-source.json` records it under `treeBound`.
+
+- `lastReaction` leaves views out (sim-api CE-16332): `with: ["lastReaction"]` on `actor_get`, `actors_filter` and
+  the other actor reads is the newest reaction other than a view, so opening an actor no longer replaces its last
+  comment, sign or rating. The actors skill says so and points to `reactionsStats` for views. Only field
+  descriptions changed in the public contract; params and result schemas did not, so the pinned projections keep
+  their pins.
+
+- `graph_list` with `sysLinkTypes` pages by `hasMore` (sim-api CE-16312): public `graph/list` now answers `hasMore`
+  for the synthetic system relations — `true` when a relation read a full page of rows, so the next `offset` may
+  hold more. Their pages are cut before the view check, so a page can come back short or even empty while more
+  follow; the length of a page no longer tells the end. The tool description and the graph skill say so, and that
+  `workspace`, `creator` and `owner` are not paged (they repeat on every page); `graph_get` now names `actorsOwner`
+  among its synthetic relations too. Tool input
+  schemas are unchanged and the pinned parity projection carries no results, so `contracts/parity-openrpc.json`
+  keeps its pin.
+
 ## [0.2.0] - 2026-11-27
 
 - `chart_data_get` says what an answer without series means: sim-api's public `dashboard/get` now reads a chart

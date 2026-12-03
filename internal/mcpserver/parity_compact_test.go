@@ -101,3 +101,23 @@ func TestPlacementRowsKeepTemplateAvatar(t *testing.T) {
 		}
 	}
 }
+
+// A posting's reply keeps what the next step acts on — its id and ref, the amount and the account's balance
+// after it — and the type of a leg that was not completed; full answers as sim-api did.
+func TestPostingRowsKeepTheBalanceAfterEachPosting(t *testing.T) {
+	in := `{"list":[` +
+		`{"id":1,"ref":"r1","amount":10.5,"parentAmount":0,"accountAmount":110.5,"accountHoldAmount":0,"comment":"row 1 p.3",` +
+		`"accountId":"acc","actorId":"a","userId":7,"type":"completed","data":{"x":1},"isDone":true,"commission":0,"createdAt":1,"originalDate":2},` +
+		`{"id":2,"ref":"r2","amount":5,"accountAmount":110.5,"accountHoldAmount":5,"accountId":"acc","type":"declined","comment":"over the limit"}]}`
+	got := string(postingRows(json.RawMessage(in)))
+	want := `{"list":[{"accountAmount":110.5,"accountId":"acc","amount":10.5,"id":1,"ref":"r1"},` +
+		`{"accountAmount":110.5,"accountHoldAmount":5,"accountId":"acc","amount":5,"id":2,"ref":"r2","type":"declined"}]}`
+	if got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	shape := compactUnlessFull(postingRows)
+	full, err := shape(map[string]json.RawMessage{"full": json.RawMessage("true")}, json.RawMessage(in))
+	if err != nil || string(full) != in {
+		t.Fatalf("full: %s %v", full, err)
+	}
+}

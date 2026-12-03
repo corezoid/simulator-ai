@@ -71,6 +71,26 @@ func accountRows(v json.RawMessage) json.RawMessage {
 	})
 }
 
+// postingRows keeps of each transaction a write just posted what the next step acts on: id, ref, amount,
+// the account and its balance after the posting (accountAmount: the running balance a statement is
+// checked against), the hold when not 0 and the type unless completed (a declined leg). The rest —
+// comment, data, dates, limits, actor and user ids — is what the call itself sent or did not need; a
+// 20-leg reply drops from ~7 KB to ~2 KB, and a long task posting hundreds of rows reads it every time.
+func postingRows(v json.RawMessage) json.RawMessage {
+	keep := keySet("id", "ref", "amount", "accountId", "accountAmount")
+	return eachRow(v, "list", func(row jsonObj) {
+		for k := range row {
+			switch {
+			case keep[k]:
+			case k == "accountHoldAmount" && !isZero(row[k]):
+			case k == "type" && string(row[k]) != `"completed"`:
+			default:
+				delete(row, k)
+			}
+		}
+	})
+}
+
 func keySet(keys ...string) map[string]bool {
 	set := make(map[string]bool, len(keys))
 	for _, k := range keys {

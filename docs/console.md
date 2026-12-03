@@ -21,7 +21,7 @@ Hosts can select `core` plus the domains needed for a task. A tool can belong to
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
 engines), smart_forms, forms, finance, finance_setup, people, files, meetings,
-jobs, charts, simulation and corezoid. The plain `console` catalog is a curated subset,
+jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
@@ -50,14 +50,15 @@ sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), an
 list lacks and whose edge has a weight is `role: transactions`; a failed read leaves the answer as it is.
 
 `layer_digest {layerId, full?}` reads the layer actor (`data.accounts`), `graph/layer/stats/get`, every node placement
-and one non-atomic `batch` of `actor/context/get` (`actor`, `data`, `accounts`, `neighbors` over every edge type, 50 per
-type and direction) per 100 actors (at most 500). Levels come from each actor's hierarchy parent on the layer.
+and each actor's `actor/context/get` (`actor`, `data`, `accounts`, `neighbors` over every edge type, 50 per type and
+direction; at most 500 actors) in non-atomic `batch`es of 25, four sent at once. A card it could not read for any
+reason but `accessDenied` leaves its actor listed by id only, at level 0, and a note says how many. Levels come from each actor's hierarchy parent on the layer.
 `balances` are each actor's fact credit − debit of the pairs the layer shows (every non-zero pair without such
 settings, or with `full`); `balanceSums` add them per template and account (`sumOfBalances`), never across templates.
 `transfers` sum the outgoing money edges (`transfersAmount_*`, every account) between two actors of the layer per payer,
 receiver and account, with `count`; the 40 largest in a compact answer. A card lists at most 200 neighbors and spends
 them on the hierarchy and other links first, so an outgoing money group it cut (`hasMore`, under 50 listed) is read
-again alone (`edgeTypeIds: [that type]`, one more non-atomic `batch` per 100, at most 300 such reads). A full answer
+again alone (`edgeTypeIds: [that type]`, in the same kind of batches, at most 300 such reads). A full answer
 stays within 256 KiB: past it the deepest actors, then the smallest transfers, then the deepest balances are left out,
 each with a note.
 
@@ -156,13 +157,19 @@ with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
 items; edges between actors already on the layer are drawn after it only when the layer does not show them. Then
 `transaction/by-ref/get` + `transaction/atom/create`, and `transfer/by-ref/get` + `transfer/create` per transfer, refs
-`<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). With a layer
+`<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
+transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
+would read as seconds) is sent as `originalDate` on its leg — on every leg of a transfer, and a hold's close without
+its own takes the hold's (the date a posted hold keeps, told in `detail` when the dry run showed the patch's or when
+an earlier posted hold's legs are not read back; else the patch's); without it sim-api dates the leg at posting time. A posting found by its ref keeps the date it was posted with (`transaction/by-ref/get`'s
+`originalDate`, `transfer/by-ref/get` `with: ["legs"]`, its own legs by ref): the answer shows the kept one when a date
+was set, and a repeat asking another date says so in `detail`. With a layer
 and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its
 `data.accounts` after the ones it has (as `layer_settings_update` writes them, the old `accountName`/`currency` keys
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.
 
 **Result:** `done`, `actors [{key, status create|created|exists|existing, actorId, candidates}]`, `edges`, `accounts`,
-`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, id}]`, `ledger simapi|legacy|unknown`,
+`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|unknown`,
 `layerAccounts` (the pairs added to the layer, or on a dry run to add),
 `bulk`, `warnings`, `summary`. Problems (all of them) come back as one error before any write. The data key
 `aliases` (a list of strings) holds an actor's other names; it is not a template field and not in full-text search.
@@ -369,6 +376,59 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 </details>
 
 <details>
+<summary>ai_console_command (console-full)</summary>
+
+**Public calls:** `ai/console/command` (`parentActorId` a layer or a Smart Form, `command` `open` / `close`, `userId` the person, by default the caller). sim-api sends an `aiConsoleCommand` frame to the person's tabs that show the page; `open` answers the person's open dialog under the page (the Event their own console shows, created when the last one ended) and gives a caller other than the person view on it. Put messages and forms into the console with `reaction_create {rootActorId: dialogId}`. Another person's console (`userId` other than the caller) only with an API key, the system user or the workspace owner: a regular member gets `accessDenied` and drives only their own. A `userId` that is not an active member who can open the page gets one uniform `accessDenied`; the AI Console off is `notAvailable`. Refused before any call with an API key and no `userId` (an API key has no console; sim-api answers `invalidParams`). Not in the plain `console` catalog: a run's own console is already open; the tool is for an external agent or a backend bringing a person's console up
+
+**Result:** `{commandId, command, userId, dialogId (open), openTabs (a layer: the person's tabs on it now), pending (a layer with no such tab: the open applies when they open it, while the dialog lasts)}`
+
+</details>
+
+<details>
+<summary>long_task_* (console-full, group long_tasks)</summary>
+
+**Public calls:** `ai/long_task/kinds` (every kind the stand runs: `targets`, `defaultTarget`, `templates` `{ref, title}`,
+`estimate` and `manifest`, the kind's long Hermes profile's own `kind.yaml`, or null), `ai/long_task/prepare` (`kind` from
+`long_task_kinds`, `title` (≤ 200 characters), `target` — one of the kind's targets: `{mode: template, template?}` (a new layer
+from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
+absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
+`{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
+statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
+`attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
+(`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
+it and writes a card (`treeInfo.extra.aiLongTask`) into the turn's reply; the person starts the task with Confirm,
+which calls the internal `ai/long_task/confirm` under their own session. prepare answers at once: for a kind with an
+estimate profile the estimate is preliminary (the sources' size, `rough`) with `estimating: true` until `estimateUntil`
+(Unix ms), and the profile's estimate rewrites the card in the background — the agent does not wait or call again for
+it, and the person may confirm meanwhile. Only an AI Console turn's run token may prepare
+(`accessDenied` otherwise, and for a run whose turn is not the caller's in this workspace). `taskId` is the decimal id the list gives. A stand without long tasks configured answers every method `notConfigured`. The reply holds one card: a second prepare in the turn replaces it. The client refuses before any
+call an empty kind, a target whose fields do not match its mode (`layerId` only and always with `layer`, `template` only with
+`template`), a source whose field does not match its kind and a status filter that is not
+`["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, target
+(mode, template, layer) or task asked for, a list page longer than `limit`, or a kind list with a kind without id, repeated, or
+whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
+id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
+description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
+generic fields. Where sim-api has long tasks configured, its router adds the group `long_tasks` to **every** AI Console
+turn (a fallback turn's too; no words of a kind select it): its presence is no hint to use it, and the skill offers a long
+task only for a listed kind. Each source of a confirmed task runs as iterations of the kind's long Hermes profile
+(repository `pong/long-hermes-profiles`), which writes through this plugin's tools — `attachment_read` part by part,
+`ontology_apply` / `atom_transaction_create` with each row's `originalDate`; the envelopes between sim-api and that
+agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), not the plugin's.
+
+**Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
+default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
+entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
+estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
+percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
+usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
+old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is
+`skipped` with `duplicateOf`). Skill `simulator-ai-long-tasks`.
+
+</details>
+
+<details>
 <summary>smart_form_create</summary>
 
 **Public calls:** `application/create` (`cduVersion: 2`)
@@ -497,8 +557,12 @@ methods) are left as they are. A page that sends nothing yet (inputs with an act
 nor any action passes on: `vm.<valueKey>` in a `simapi.call`, `widget.call`, `bus.publish`, `navigate.local`/`navigate.route` or `copy`, their `onError`/`notify` follow-ups not counting)
 is saved with `pending` naming what is missing, so a large page can be built section by section; `smart_form_release` reads the develop
 page configs (one `app_file/get` each, so a large form stays under the response limit) and refuses to release one still in that state.
-`smart_form_page_render` (in the plain `console` catalog) answers `{ok, pageId, nodes, bindings, vmKeys, locales, bytes, warnings?}`
-unless `full` is sent: a written page is verified by rendering it, not by reading it back. Then
+`smart_form_page_render` (in the plain `console` catalog) answers `{ok, pageId, nodes, bindings, vmKeys, locales, bytes, integrations?, warnings?}`
+unless `full` is sent: a written page is verified by rendering it, not by reading it back. `integrations` names the
+providers the render hands the runtime, whichever they are (only their names: keys, the viewer's pseudonym and email stay
+out); it is absent when the environment has no provider enabled with its credentials, or the workspace has integrations
+switched off or no longer allows the environment's self-hosted host. `full` returns the render as it came, except `integrations`:
+there too only the providers' names, so none of its keys, hosts, the viewer's pseudonym or email reaches the model. Then
 `smart_form_files_get` → `smart_form_files_update` of `pages/index/config` → `smart_form_release`; a later change to a page is
 `smart_form_files_get {paths}` → `smart_form_reference_grep` / `smart_form_reference_read` (or
 `smart_form_components {types}`) → `smart_form_page_patch` by `nodeId`. Its

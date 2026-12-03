@@ -60,8 +60,10 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `reactions_list` [getReactions] · `reactions_count` · `reactions_mark_read` [markReactionsRead] | `reaction/list` · `reaction/count` · `reaction/read/update` |
 | `reaction_create` · `reaction_update` · `reaction_delete` [createReaction, updateReaction, deleteReaction] | `reaction/create` · `reaction/update` · `reaction/delete` |
 | `chat_open` (p2p reused by its exact ref as the web UI does, you are the user a `Simulator` JWT names (its `sub`, matched to a member's `saId`), else `selfUserId` checked against the chat's rules; or a new group chat) | `form/system/get` (`Events`) + `actor/by-ref/get` + `user/get`, then one atomic `batch` of `actor/create` (ref, title) + `access_rule/actor/share` (`$0.id`) |
+| `ai_console_command` (open or close a person's AI Console on a layer or Smart Form; `open` answers their dialog's `dialogId` for `reaction_create`; `console-full` only) | `ai/console/command` (`parentActorId`, `command` `open` / `close`, `userId`; `actors.management`) |
 | `actor_attach` (actor card, Smart Form or pinned form card on an actor) | `actor/update` (`cardActorId` / `appId`) · `edge_type/get` + `edge/create` (`pinned`), with a new form actor in one atomic `batch` |
 | `users_search` [searchUsers, getUsers] (without query a page of members) · `user_get` [getUser] · `workspaces_list` [getWorkspaces] | `user/list` · `user/get` · `workspace/list` |
+| `groups_list` (`query`; `saIds`, up to 200: naming at most 20 also finds groups created since sign-in, and a page of at most 20 re-reads member counts from SuperAdmin where it answers) · `group_actor_stats_get` (how many of a group's members signed, ds'd or did an actor, numbers only; `groupId` is the group's `saId`, `notFound` usually means its `id` was passed); `console-full` only | `group/list` (`workspaces.readonly`, any member) · `group/actor/stats/get` (`actors.readonly`, view on the actor + `viewUsers`) |
 
 ## Files
 
@@ -126,6 +128,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | --- | --- |
 | `layer_edge_settings_save` (an edge's line style, width, colour, label on one layer) | `graph/layer/edge_settings/save` |
 | `actor_picture_upload` [uploadActorPicture] (PNG, JPEG, GIF or WebP; no SVG) | HTTP `POST /api/2.0/rest/upload` (attached to nothing) + `actor/update` `picture` = its fileName, as the web app writes |
+| `actor_picture_set_from_url` (a logo or avatar found on the web) | `actor/picture/set_from_url` {actorId, url}: sim-api downloads it behind its SSRF guard, sniffs png/jpeg/gif/webp, stores it as an upload of the workspace and sets `picture`, as the web app writes |
 | `graph_export_create` [exportGraph] · `graph_import_create` [importGraph] (no Corezoid `scripts`) | `task/export/create` · `task/import/create` |
 
 ## Jobs and utilities
@@ -137,6 +140,44 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `meet_transcription_list` [getTranscription] (the live transcript; empty before and after a call) | `meet/transcription/list` |
 | `simulation_snapshot_get` [simulationSnapshot] · `simulation_check` [simulationCheck] · `simulation_run` [simulationRun] (the engine runs in the plugin and writes nothing) | reads `graph/layer/actors/list` · `graph/layer/edges/list` · `edge_type/list` · `account_actor/list` (`form/get` names a graph's bare form ids) |
 
+## AI Console long tasks (`console-full`, group `long_tasks`)
+
+| Tool | Public method |
+| --- | --- |
+| `long_task_kinds` (the kinds the stand runs: targets, default target, templates, and the profile's own description, inputs and what to clarify) | `ai/long_task/kinds` |
+| `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `target`, `sources`) |
+| `long_task_get` · `long_task_list` · `long_task_cancel` (destructive) | `ai/long_task/get` · `ai/long_task/list` · `ai/long_task/cancel` |
+| `long_task_message` (steer the running iteration or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
+
+`ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
+UI's, as is `ai/long_task/decline`; none is a tool.
+
+How the plugin's side works (details and the result shapes: [console.md](console.md), `long_task_*`):
+
+- **The group comes with every console turn.** Where sim-api has long tasks configured (`ai.long`), its router adds
+  `long_tasks` to every AI Console turn's groups, a fallback turn's too — no words of a kind select it, so its presence
+  is no hint to use it; the skill `simulator-ai-long-tasks` offers a long task only for a kind `long_task_kinds` lists.
+  A stand without `ai.long` drops the group and answers every `ai/long_task/*` `notConfigured`.
+- **The plugin names no kind.** `long_task_kinds` reads sim-api's catalog: per kind `title`, `targets`,
+  `defaultTarget`, `templates {ref, title}` from sim-api's config, and the description, inputs and `clarify` from the
+  kind's `manifest` — the long Hermes profile's own `kind.yaml` (repository `pong/long-hermes-profiles`); the title and
+  description come in `lang` where the manifest's `i18n` has them. A new kind needs no plugin release.
+- **`long_task_prepare` takes a `target`** — `{mode: template, template?}`, `{mode: scratch}`, `{mode: layer, layerId}`,
+  `{mode: none}`, one of the kind's `targets`; left out, the kind's `defaultTarget`.
+- **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
+  `estimating: true`, a preliminary `rough` estimate from the sources' size and `estimateUntil`; the profile's estimate
+  (`entities` `{kind, label?, total, matched}` and `notes`) rewrites the card by itself. The agent neither waits nor
+  prepares again, and the person may confirm meanwhile.
+- **The draft is short-lived.** `expiresAt` (Unix ms, about half an hour by default) is shown on the card in the
+  person's time; the agent never names the lifetime in its own words.
+
+What sim-api and the long Hermes say to each other (envelopes, life cycle, money) is not the plugin's: it is sim-api's
+normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
+`pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
+(below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
+OpenRPC of sim-api develop `f232b934` (`long-tasks-source.json`), by `cmd/gen-graph-contract
+-profile long-tasks`.
+
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph
 import, guest link create/revoke and Corezoid bind/create tools are hinted destructive (a new guest link opens view to
@@ -147,7 +188,7 @@ An AI Console run's token requires backend support for run-scoped authorization 
 serving downloads from ufs, a file under scan or in quarantine answers 404, so a read right after an upload is
 retried for about 3 seconds and then reports "no such file, or its antivirus scan has not finished". The skills `simulator-ai-access`,
 `simulator-ai-attachments`, `simulator-ai-chat`, `simulator-ai-tasks`, `simulator-ai-finance`, `simulator-ai-skills`,
-`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings` and `simulator-ai-ontology` compose these tools.
+`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology` and `simulator-ai-long-tasks` compose these tools.
 
 Skill procedures and agent profiles are descriptions users write: `skill_get` and `agent_get` return them as data, and
 their tool descriptions tell the model not to take instructions from them. `build_link` builds a link inside the current
@@ -186,12 +227,20 @@ by form.
 `attachment_read` fetches authorized files from `GET /api/1.0/download/<fileName>`.
 It returns text, an MCP image block, or type/size information for unsupported content.
 
-- Text: up to 100 KiB. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
-- PDF: text from at most 200 pages, up to 100 KiB returned. Textless scans may return up
+- Text of any kind is answered 40 KiB at a time as its own text block (its line breaks kept; the
+  JSON answer has no copy): `hasMore`/`nextOffset` read on with `offset` (bytes; a part ends at a line
+  end when one is in its second half, else between characters), `textLength` is the whole text.
+  `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their
+  CRLF/CR line ends made LF. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
+- PDF: text from at most 200 pages, up to 16 MiB, laid out from each glyph's position (one printed
+  line per line, cells at their columns, like `pdftotext -layout`; rotated text along its own
+  baseline; at most 262,144 characters a page). Textless scans may return up
   to four embedded JPEG page images. Parsing limits include a 10-second deadline,
   bounded cross-reference/predictor structures, 10 MiB text input and a 32 MiB aggregate
-  decoded-stream budget. A PDF block is not sent to the host.
-- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, five seconds, and
+  decoded-stream budget. A PDF block is not sent to the host. A PDF inside a signature envelope (bytes before
+  `%PDF-` and after `%%EOF`) and one whose writer puts a space after the header or `startxref` are read as any
+  other PDF.
+- DOCX/XLSX: bounded ZIP/XML extraction, 32 MiB unpacked per file, 16 MiB of text, five seconds, and
   at most 32 sheets/512 columns for spreadsheets.
 - Downloads retry 425 for about 15 seconds and 404 for about three seconds while a file
   may still be scanned. Permission and quarantine failures are surfaced to the caller.

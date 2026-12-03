@@ -144,8 +144,8 @@ func TestReadAttachment(t *testing.T) {
 	if got, err := read("late"); err != nil || got.Text != "ok" || scans != 6 {
 		t.Fatal("a file found after the scan:", got, err, scans)
 	}
-	if got, err := read("long"); err != nil || !got.Truncated || len(got.Text) > maxReadText || !strings.HasSuffix(got.Text, "я") || got.Size != int64(2*maxReadText) {
-		t.Fatal(len(got.Text), got.Truncated, got.Size, err)
+	if got, err := read("long"); err != nil || got.Truncated || !got.HasMore || got.NextOffset != len(got.Text) || len(got.Text) > maxReadText || !strings.HasSuffix(got.Text, "я") || got.Size != int64(2*maxReadText) || got.TextLength != 2*maxReadText {
+		t.Fatal(len(got.Text), got.HasMore, got.NextOffset, got.Size, err)
 	}
 	// A PNG type whose bytes are no PNG: not an image block.
 	if got, err := read("picture"); err != nil || got.Kind != "binary" || got.Inline || got.Text != "" || got.Size != 8 {
@@ -158,5 +158,53 @@ func TestReadAttachment(t *testing.T) {
 	}
 	if misses != 3 { // a 404 is retried twice, not like a 425
 		t.Errorf("a missing file was asked for %d times, want 3", misses)
+	}
+}
+
+// A text over 40 KiB reads to its end in parts that end at line ends; CRLF and a lone CR are
+// line ends; an offset inside a character starts at the next one; one at the end is refused.
+func TestReadAttachmentInParts(t *testing.T) {
+	var lines strings.Builder
+	for i := 0; i < 5000; i++ {
+		fmt.Fprintf(&lines, "%04d рядок виписки;12.09.2025;-150.00\r\n", i)
+	}
+	lines.WriteString("last\rline")
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/csv")
+		fmt.Fprint(w, lines.String())
+	}))
+	defer api.Close()
+	c, _ := New(Config{Origin: api.URL, Workspace: "ws", Profile: "console", Authorization: "Simulator run"})
+	want := strings.ReplaceAll(strings.ReplaceAll(lines.String(), "\r\n", "\n"), "\r", "\n")
+	var got strings.Builder
+	offset, parts := 0, 0
+	for {
+		a, err := c.ReadAttachment(context.Background(), AttachmentReadInput{FileName: "s.csv", Offset: offset})
+		if err != nil || a.Kind != "text" || a.TextLength != len(want) || len(a.Text) > maxReadText || a.Truncated {
+			t.Fatal(err, a.Kind, a.TextLength, len(a.Text))
+		}
+		got.WriteString(a.Text)
+		if parts++; !a.HasMore {
+			break
+		}
+		if !strings.HasSuffix(a.Text, "\n") || a.NextOffset != offset+len(a.Text) {
+			t.Fatalf("part %d ends %q", parts, a.Text[len(a.Text)-20:])
+		}
+		offset = a.NextOffset
+	}
+	if got.String() != want || parts < 3 {
+		t.Fatalf("%d parts, %d of %d bytes", parts, got.Len(), len(want))
+	}
+	inside := strings.Index(want, "р") + 1 // the second byte of a two-byte character
+	if a, err := c.ReadAttachment(context.Background(), AttachmentReadInput{FileName: "s.csv", Offset: inside}); err != nil || a.Offset != inside+1 || !strings.HasPrefix(a.Text, "ядок") {
+		t.Fatal(a.Offset, err)
+	}
+	for _, offset := range []int{len(want), len(want) + 10} {
+		if _, err := c.ReadAttachment(context.Background(), AttachmentReadInput{FileName: "s.csv", Offset: offset}); err == nil || !strings.Contains(err.Error(), "past the end") {
+			t.Fatal(offset, err)
+		}
+	}
+	if _, err := c.ReadAttachment(context.Background(), AttachmentReadInput{FileName: "s.csv", Offset: -1}); err == nil {
+		t.Fatal("a negative offset")
 	}
 }

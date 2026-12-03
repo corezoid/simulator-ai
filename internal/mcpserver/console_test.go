@@ -123,19 +123,19 @@ func TestConsoleCatalog(t *testing.T) {
 		"account_name_get,account_name_update,account_names_list,account_pair_create,account_pair_unregister,account_status_update,account_tag_add," +
 		"account_tags_list,account_tags_set,account_transactions_list,account_triggers_list,account_triggers_set,account_update,accounts_by_ref_list," +
 		"accounts_count,accounts_list,actor_attach,actor_backlinks_get,actor_by_ref_get,actor_corezoid_processes_list,actor_create,actor_delete," +
-		"actor_field_triggers_list,actor_field_triggers_set,actor_get,actor_picture_upload,actor_status_update,actor_system_get,actor_update,actors_create," +
-		"actors_filter,actors_filter_count,actors_search,agent_get,agents_find,atom_transaction_create,attachment_attach,attachment_detach,attachment_read," +
+		"actor_field_triggers_list,actor_field_triggers_set,actor_get,actor_picture_set_from_url,actor_picture_upload,actor_status_update,actor_system_get,actor_update,actors_create," +
+		"actors_filter,actors_filter_count,actors_search,agent_get,agents_find,ai_console_command,atom_transaction_create,attachment_attach,attachment_detach,attachment_read," +
 		"attachment_update,attachment_upload,attachments_by_actor_list,attachments_list,bbcode_tags_get,build_link,chart_create,chart_data_get,chart_update," +
 		"chat_open,corezoid_processes_list,corezoid_project_bind,corezoid_project_create,corezoid_project_get,corezoid_projects_list,corezoid_stages_list," +
 		"counter_by_period_get,counter_get,counter_increment,counter_set,currencies_list,currency_create,currency_get,currency_update,edge_create,edge_delete," +
 		"edge_endpoints_update,edge_exist,edge_get,edge_hole_close,edge_hole_reopen,edge_types_list,edge_update,edges_by_nodes_delete,edges_create," +
 		"entity_context_get,flowchart_blocks_list,flowchart_layout,form_account_create,form_account_delete,form_accounts_list,form_create,form_delete," +
 		"form_fields_patch,form_get,form_linked_get,form_status_update,form_update,forms_count,forms_list,forms_tree_get,graph_build,graph_build_delete," +
-		"graph_export_create,graph_file_upload,graph_get,graph_import_create,graph_list,graph_path_find,graph_traverse,graph_tree_get,history_list,hole_close," +
+		"graph_export_create,graph_file_upload,graph_get,graph_import_create,graph_list,graph_path_find,graph_traverse,graph_tree_get,group_actor_stats_get,groups_list,history_list,hole_close," +
 		"hole_conditions_get,hole_reopen,layer_actors_move,layer_actors_search,layer_clean,layer_collapse_count,layer_collapse_get,layer_collapse_update," +
 		"layer_compact,layer_create,layer_digest,layer_draw,layer_edge_settings_save,layer_edges_list,layer_element_exist,layer_get,layer_node_expand,layer_placements_all," +
 		"layer_placements_create,layer_placements_list,layer_placements_manage,layer_positions_update,layer_prune_long_edges,layer_settings_update," +
-		"layer_skeleton_get,layer_stats_get,layer_viewport,meet_transcription_list,memory_get,memory_save,ontology_apply,ontology_get,public_link_create," +
+		"layer_skeleton_get,layer_stats_get,layer_viewport,long_task_add_source,long_task_cancel,long_task_get,long_task_kinds,long_task_list,long_task_message,long_task_prepare,meet_transcription_list,memory_get,memory_save,ontology_apply,ontology_get,public_link_create," +
 		"public_link_get,public_link_revoke,reaction_create,reaction_delete,reaction_update,reactions_count,reactions_list,reactions_mark_read," +
 		"saved_view_create,saved_view_run,saved_views_find,search_all,simulation_check,simulation_run,simulation_snapshot_get,skill_get,skills_find," +
 		"smart_form_components,smart_form_create,smart_form_data_form_create,smart_form_file_rollback,smart_form_file_version_get," +
@@ -146,7 +146,7 @@ func TestConsoleCatalog(t *testing.T) {
 		"transactions_filter_count,transactions_list,transfer_by_ref_get,transfer_create,transfer_form_fields_create,transfer_get,transfers_filter," +
 		"transfers_filter_count,user_get,users_search,workspaces_list"
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != want || len(names) != 213 {
+	if got := strings.Join(names, ","); got != want || len(names) != 224 {
 		t.Fatalf("console catalog has %d tools:\n%s", len(names), got)
 	}
 	for _, name := range []string{"actor_get", "smart_form_components", "flowchart_blocks_list", "flowchart_layout", "layer_get", "smart_form_files_get", "smart_form_release_get", "access_rules_get", "attachment_read", "reactions_list", "users_search", "skills_find", "skill_get", "agents_find", "agent_get", "build_link", "bbcode_tags_get", "simulation_check", "simulation_run", "simulation_snapshot_get", "smart_form_reference_grep", "smart_form_reference_read", "chart_data_get"} {
@@ -257,6 +257,13 @@ func TestConsoleFailures(t *testing.T) {
 		{"develop release is not ready production", "smart_form_release_get", `{"appId":"app1","releaseId":9}`,
 			map[string]string{"release/get": `"result":{"id":9,"actorId":"app1","envId":1,"sourceEnvId":2,"releaseNumber":2,"status":"active"}`}, "not a production release"},
 		{"catalog page must be well formed", "flowchart_blocks_list", `{}`, map[string]string{"form/flowchart-block/search": `"result":{"list":[]}`}, "invalid native block catalog page"},
+		{"a group off the actor's rules is refused", "group_actor_stats_get", `{"actorId":"a1","groupId":5120}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":1,"message":"the group is not a subject of the actor's access rules","data":{"reason":"accessDenied"}}`},
+			"reason=accessDenied"},
+		{"a group's id passed as its saId is not found", "group_actor_stats_get", `{"actorId":"a1","groupId":9}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":1,"message":"group 9","data":{"reason":"notFound"}}`}, "reason=notFound"},
+		{"an older backend without the method says so", "group_actor_stats_get", `{"actorId":"a1","groupId":5120}`,
+			map[string]string{"group/actor/stats/get": `"error":{"code":-32601,"message":"Method not found","data":{"reason":"methodNotFound"}}`}, "reason=methodNotFound"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -415,12 +422,16 @@ func TestLayerGetShowsHoles(t *testing.T) {
 func TestConsolePeopleTools(t *testing.T) {
 	send, calls := consoleServer(t, map[string]string{
 		"user/list":                        `"result":{"list":[{"id":7,"nick":"Olena"}]}`,
+		"group/list":                       `"result":{"list":[{"id":9,"saId":5120,"type":"group","userCount":6}]}`,
+		"group/actor/stats/get":            `"result":{"total":7,"sign":4,"ds":0,"done":2,"capped":true}`,
 		"access_rule/actor/share":          `"result":{"list":[]}`,
 		"access_rule/formTemplate/list":    `"result":{"list":[]}`,
 		"access_rule/actor/request/create": `"result":{"invite":{"id":5,"hash":"invite-secret","status":"pending"}}`,
 	})
 	for _, tc := range []struct{ tool, args, method, sent string }{
 		{"users_search", `{"query":"Olena"}`, "user/list", `"query":"Olena"`},
+		{"groups_list", `{"saIds":[5120]}`, "group/list", `"saIds":[5120]`},
+		{"group_actor_stats_get", `{"actorId":"a1","groupId":5120}`, "group/actor/stats/get", `"groupId":5120`},
 		{"access_rules_save", `{"objType":"actor","objId":"a1","rules":[{"userId":7,"privs":{"view":true,"execute":true}}]}`, "access_rule/actor/share", `"actions":[{"action":"create","privs":{"execute":true,"view":true},"userId":7}]`},
 		{"access_rules_get", `{"objType":"formTemplate","objId":"42"}`, "access_rule/formTemplate/list", `"formId":42`},
 	} {
@@ -430,6 +441,10 @@ func TestConsolePeopleTools(t *testing.T) {
 		if strings.Contains(reply, `"isError":true`) || last.Method != tc.method || !strings.Contains(string(sent), tc.sent) {
 			t.Errorf("%s: %s called %s %s", tc.tool, reply, last.Method, sent)
 		}
+	}
+	// A partly read group says so: the model must not report the counts as the whole group's.
+	if reply := send(`"method":"tools/call","params":{"name":"group_actor_stats_get","arguments":{"actorId":"a1","groupId":5120}}`); !strings.Contains(reply, `\"capped\":true`) {
+		t.Error("group_actor_stats_get dropped capped:", reply)
 	}
 	// The invite's hash accepts it in legacy: it never reaches the model.
 	if reply := send(`"method":"tools/call","params":{"name":"access_request_create","arguments":{"actorId":"a9"}}`); strings.Contains(reply, "invite-secret") || !strings.Contains(reply, `\"id\":5`) {

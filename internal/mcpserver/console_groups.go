@@ -70,9 +70,13 @@ var consoleGroups = map[string][]string{
 		"transfer_form_fields_create"},
 	"people": {"access_rules_get", "access_rules_save", "access_requests_list", "access_request_create", "access_request_confirm",
 		"access_request_cancel", "user_get", "workspaces_list", "search_all", "actor_system_get", "chat_open", "actor_attach",
-		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get"},
+		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get",
+		// User groups, and how many of a group's members signed or carried out an actor.
+		"groups_list", "group_actor_stats_get",
+		// Bring a person's AI Console up on a page and talk to them in it (reaction_create on its dialog).
+		"ai_console_command"},
 	"files": {"attachment_upload", "attachment_attach", "attachment_detach", "attachment_update", "attachments_list",
-		"attachments_by_actor_list", "actor_picture_upload"},
+		"attachments_by_actor_list", "actor_picture_upload", "actor_picture_set_from_url"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},
 	"jobs":     {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get"},
 	// A chart plots accounts: their nameId and currencyId come from the finance reads; chart_data_get
@@ -87,6 +91,13 @@ var consoleGroups = map[string][]string{
 		"history_list", "graph_tree_get", "graph_get", "actors_search", "search_all", "layer_digest",
 		// "Which payment went through contract X", "who paid whom in April": the transfer reads.
 		"transfer_get", "transfers_filter", "transfer_by_ref_get"},
+	// long_tasks delegates work for hours (of the kinds the stand runs: long_task_kinds) to the
+	// long-running agent: a draft the person confirms in its card, then the task's status,
+	// messages, sources and cancel. sim-api's router and the Hermes relay name it too. With core it is
+	// the skill's whole set: layer_get checks a layer target; attachment_upload stays for a file the
+	// run makes itself (the person's own files already have ids).
+	"long_tasks": {"long_task_kinds", "long_task_prepare", "long_task_get", "long_task_list", "long_task_message",
+		"long_task_add_source", "long_task_cancel", "layer_get", "attachment_upload"},
 	"corezoid": {"corezoid_projects_list", "corezoid_stages_list", "corezoid_processes_list", "corezoid_project_get",
 		"corezoid_project_create", "corezoid_project_bind", "actor_corezoid_processes_list"},
 }
@@ -111,7 +122,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {

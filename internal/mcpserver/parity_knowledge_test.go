@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/corezoid/simulator-ai/internal/publicapi"
@@ -22,7 +23,10 @@ type kbCall struct {
 func kbServer(t *testing.T, reply func(method string, params map[string]json.RawMessage) string) (func(tool, args string) string, *[]kbCall) {
 	t.Helper()
 	calls := &[]kbCall{}
+	var mu sync.Mutex // eachItems sends several batches at once
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
 		var q struct {
 			ID     string                     `json:"id"`
 			Method string                     `json:"method"`
