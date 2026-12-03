@@ -6,8 +6,8 @@
   four at a time, instead of batches of 100 one after another. sim-api runs a batch's reads four at a time and stops a
   batch at 25 s: a 0.3–0.5 s card made a 100-card batch take 10 s, 25 s with one slow card, and on prod (2026-12-02)
   `layer_digest` spent 81 s of a 98 s AI Console turn on four such batches, two of them cut off at 25 s. A digest now
-  also says how many cards it could not read (anything but a refusal): such an actor is listed by id only, and its
-  fields, balances and payments are missing from the sums, where before it was left out without a word.
+  also says how many cards it could not read (anything but a refusal): such an actor is listed by id only, at level
+  0, without its fields, balances or the payments it made, where before that happened without a word.
 - `attachment_read` answers 40 KiB of text per part instead of 100 KiB, so a part stays under Hermes' 50,000-character
   threshold for an MCP result: past it Hermes swapped the answer for a 1,500-character preview and a saved file, which
   an AI Console agent cannot read on (a 57 KB document reached the agent as its first 1,500 characters). The

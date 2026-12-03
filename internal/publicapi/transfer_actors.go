@@ -8,7 +8,7 @@ import (
 // TransferIDs answers the transfer id behind each Transfers actor. A money edge
 // (transfersAmount_*) names its transfer through that actor (linkedActorId): control-tasks makes one
 // per transfer with its own actor id and ref = the transfer id, so transfer_get needs the ref, not
-// the edge's linkedActorId. One batch of actor/get per 100; an actor the caller cannot read (only
+// the edge's linkedActorId. actor/get in eachItems' batches; an actor the caller cannot read (only
 // the transfer's creator gets a rule on it) is left out.
 func (c *Client) TransferIDs(ctx context.Context, actorIDs []string) (map[string]string, error) {
 	out := map[string]string{}

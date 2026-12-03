@@ -207,7 +207,7 @@ func (c *Client) LayerDigest(ctx context.Context, in LayerDigestInput) (LayerDig
 		return LayerDigest{}, err
 	}
 	if unread > 0 {
-		out.Notes = append(out.Notes, fmt.Sprintf("%d actors' cards could not be read (the read failed or ran out of time): they are listed by id only, and their fields, balances and payments are missing from the sums", unread))
+		out.Notes = append(out.Notes, fmt.Sprintf("%d actors' cards could not be read (the read failed or ran out of time): they are listed by id only, at level 0; their fields, balances and the payments they made are missing, and their place in the hierarchy is unknown", unread))
 	}
 	if skipped := c.completeMoney(ctx, ids, cards); skipped > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("%d payers' transfers on some accounts were not read (the digest reads at most %d such accounts): their transfer sums may be higher", skipped, digestMoneyReads))

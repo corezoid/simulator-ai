@@ -20,7 +20,8 @@ type itemResult struct {
 // read (actor/context/get) takes 0.3–0.5 s, so the 100-item batches this used to send took 10 s each
 // with no slow item and 25 s with one, one after another: layer_digest spent 81 s of a 98 s turn on
 // four of them (prod 2026-12-02). Smaller batches in flight together spread over the pods, and a slow
-// item holds up only its own batch. eachChunk × eachInFlight bounds one call at 16 reads at once.
+// item holds up only its own batch. One call runs at most eachInFlight × 4 (sim-api's reads per batch)
+// = 16 reads at once, over eachChunk × eachInFlight = 100 items in flight.
 const (
 	eachChunk    = 25
 	eachInFlight = 4

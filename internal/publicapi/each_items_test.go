@@ -97,7 +97,13 @@ func TestEachItemsStopsOnFailedBatch(t *testing.T) {
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
-		time.Sleep(50 * time.Millisecond)
+		// The other batches hold their slots until the failure cancels them, so how many were sent
+		// does not depend on timing.
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
 		items := make([]string, len(q.Params.List))
 		for i, item := range q.Params.List {
 			items[i] = fmt.Sprintf(`{"id":%q,"result":{}}`, item.ID)
