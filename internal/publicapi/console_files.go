@@ -26,10 +26,14 @@ import (
 // MaxUploadBytes keeps a file's base64 under the console's 960 KiB argument bound.
 const MaxUploadBytes = 700 << 10
 
-// maxReadText is how much text one attachment_read answers (the rest is read on from nextOffset);
-// maxDownloadBytes bounds a download, maxDocText the text taken out of a PDF, .docx or .xlsx.
+// maxReadText is how much text one attachment_read answers (the rest is read on from nextOffset):
+// 40 KiB, so a part with its envelope stays under Hermes' 50,000-character threshold for an MCP
+// result — past it Hermes saves the result to a file and hands the model a 1,500-character preview,
+// which an AI Console agent cannot read on (it has no read_file): a 57 KB document came back as its
+// first 1,500 characters. maxDownloadBytes bounds a download, maxDocText the text taken out of a PDF,
+// .docx or .xlsx.
 const (
-	maxReadText      = 100 << 10
+	maxReadText      = 40 << 10
 	maxDownloadBytes = 32 << 20
 	maxDocText       = 16 << 20
 )

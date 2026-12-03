@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `attachment_read` answers 40 KiB of text per part instead of 100 KiB, so a part stays under Hermes' 50,000-character
+  threshold for an MCP result: past it Hermes swapped the answer for a 1,500-character preview and a saved file, which
+  an AI Console agent cannot read on (a 57 KB document reached the agent as its first 1,500 characters). The
+  `simulator-ai-attachments` skill says to never answer from part of a document as if it were all of it: say how much
+  was read and, where a long-task kind fits, offer a long task.
 - Smart Forms integrations (product analytics today). The `simulator-ai-smart-forms` skill teaches the invisible
   `Integration` block without tying it to one provider: the providers and their `config` come from
   `smart_form_components`, consent and its «Privacy settings» entry (`privacyButton`, `openPrivacySettings`),

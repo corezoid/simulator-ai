@@ -80,7 +80,7 @@ func TestAttachmentReadSendsContentBlocks(t *testing.T) {
 // Hermes forwards a structuredContent next to text blocks unless one block is that JSON: the
 // answer's first block is, so the model sees the answer and the text once each. offset reads on.
 func TestAttachmentReadSendsTheTextOnce(t *testing.T) {
-	text := strings.Repeat("a row of a statement\n", 6000) // past one answer's 100 KiB
+	text := strings.Repeat("a row of a statement\n", 6000) // past one answer's 40 KiB
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, text)
