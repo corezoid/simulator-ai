@@ -161,7 +161,7 @@ func TestReadAttachment(t *testing.T) {
 	}
 }
 
-// A text over 100 KiB reads to its end in parts that end at line ends; CRLF and a lone CR are
+// A text over 40 KiB reads to its end in parts that end at line ends; CRLF and a lone CR are
 // line ends; an offset inside a character starts at the next one; one at the end is refused.
 func TestReadAttachmentInParts(t *testing.T) {
 	var lines strings.Builder

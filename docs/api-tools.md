@@ -227,7 +227,7 @@ by form.
 `attachment_read` fetches authorized files from `GET /api/1.0/download/<fileName>`.
 It returns text, an MCP image block, or type/size information for unsupported content.
 
-- Text of any kind is answered 100 KiB at a time as its own text block (its line breaks kept; the
+- Text of any kind is answered 40 KiB at a time as its own text block (its line breaks kept; the
   JSON answer has no copy): `hasMore`/`nextOffset` read on with `offset` (bytes; a part ends at a line
   end when one is in its second half, else between characters), `textLength` is the whole text.
   `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their

@@ -52,13 +52,18 @@ because the answer depends on it. Then work from what it says, naming the file y
 | `docx`, `xlsx` | the text (a spreadsheet: `## <sheet>` then a row per line, cells tab-separated) |
 | `binary` | only type and size: describe it, do not invent its content |
 
-- **Read the whole document.** One answer holds at most 100 KiB of text. `hasMore: true` means it
+- **Read the whole document.** One answer holds at most 40 KiB of text. `hasMore: true` means it
   goes on: call `attachment_read {fileName, offset: <nextOffset>}` again until `hasMore` is absent
   (`textLength` is the whole text's size). A part ends at a line end (only a line longer than half
   a part is split). Work through a long statement part by part; never stop at the first part or
   guess the rest. `truncated: true` means the text itself stops short of the file (over 32 MiB,
   past 200 PDF pages, a page of more than 262,144 characters, or a decoding budget): still read all
   its parts, then say what was not read.
+- **Never answer from part of a document as if it were all of it.** An answer that came back as a short
+  preview with a saved-file path, a scan with only its first pages, `truncated`, or a document too long to
+  read in full in this turn: say how much you read (parts, pages or characters of `textLength`) and what
+  is left, and answer only for what you read. Where a long-task kind `long_task_kinds` lists fits the
+  request, offer it: a long task reads a source in full, however long (skill `simulator-ai-long-tasks`).
 
   A PDF over 10 MiB, or one whose streams unpack too far or take too long, gives no text (or
   only its first pages, `truncated`), and `note` says why. Read only the files the request needs: every image
