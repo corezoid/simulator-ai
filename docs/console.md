@@ -560,7 +560,8 @@ page configs (one `app_file/get` each, so a large form stays under the response 
 unless `full` is sent: a written page is verified by rendering it, not by reading it back. `integrations` names the
 providers the render hands the runtime, whichever they are (only their names: keys, the viewer's pseudonym and email stay
 out); it is absent when the environment has no provider enabled with its credentials, or the workspace has integrations
-switched off or no longer allows the environment's self-hosted host. `full` returns the render as it came, keys, the viewer's pseudonym and email included. Then
+switched off or no longer allows the environment's self-hosted host. `full` returns the render as it came, except `integrations`:
+there too only the providers' names, so none of its keys, hosts, the viewer's pseudonym or email reaches the model. Then
 `smart_form_files_get` → `smart_form_files_update` of `pages/index/config` → `smart_form_release`; a later change to a page is
 `smart_form_files_get {paths}` → `smart_form_reference_grep` / `smart_form_reference_read` (or
 `smart_form_components {types}`) → `smart_form_page_patch` by `nodeId`. Its

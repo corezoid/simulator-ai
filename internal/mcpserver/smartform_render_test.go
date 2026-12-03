@@ -8,7 +8,7 @@ import (
 
 // A render answers a summary unless full is sent; what the server left unresolved is a warning, and
 // the integrations it hands the runtime are named by provider, whichever they are, without a key or
-// the viewer.
+// the viewer, in the summary and in the whole render alike.
 func TestRenderSummary(t *testing.T) {
 	render := `{"schemaVersion":"2.0","pageId":"index","title":"Leave","tree":{"id":"root","type":"Stack","children":{"header":[{"id":"h","type":"Label"}],"body":[{"id":"r","$ref":"#/definitions/row"}]}},"bindings":[{"on":"x","do":[]}],"viewModel":{"b":1,"a":2},"locale":{"en":{},"uk":{}}}`
 	send, calls := consoleServer(t, map[string]string{"page/render": `"result":` + render})
@@ -25,9 +25,21 @@ func TestRenderSummary(t *testing.T) {
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {
 		t.Fatal(reply)
 	}
+	// The whole render names them the same way; the rest of it is as it came.
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"tree":{"id":"root"`) || !strings.Contains(reply, `"pageId":"index"`) || !strings.Contains(reply, `"viewModel":{}`) || !strings.Contains(reply, `"locale":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") || strings.Contains(reply, "groups") {
+		t.Fatal(reply)
+	}
+	// A render the summary cannot read is answered as it came, its integrations named all the same.
+	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"bindings":{},"viewModel":{},"locale":{},` + integrations + `}`})
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"bindings":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {
+		t.Fatal(reply)
+	}
 	for _, other := range []string{`"integrations":{"env":"develop","providers":{}}`, `"integrations":{"providers":{"posthog":null}}`, `"integrations":"posthog"`} {
 		send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"viewModel":{},"locale":{},` + other + `}`})
 		if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form"}`); !strings.Contains(reply, `"ok":true`) || strings.Contains(reply, "analytics") || strings.Contains(reply, "integrations") {
+			t.Fatal(reply)
+		}
+		if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","full":true}`); !strings.Contains(reply, `"pageId":"index"`) || strings.Contains(reply, "integrations") {
 			t.Fatal(reply)
 		}
 	}

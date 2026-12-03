@@ -30,7 +30,7 @@ type renderedPage struct {
 
 func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.RawMessage, error) {
 	if string(local["full"]) == "true" {
-		return v, nil
+		return fullRender(v)
 	}
 	var r struct {
 		PageID    string                     `json:"pageId"`
@@ -44,24 +44,12 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 		Integrations json.RawMessage `json:"integrations"`
 	}
 	if err := json.Unmarshal(v, &r); err != nil {
-		return v, nil // not the shape of a render: answer it as it came
+		return fullRender(v) // not the shape of a render: answer it as it came, integrations named
 	}
 	out := renderedPage{OK: true, PageID: r.PageID, Title: r.Title, Bindings: len(r.Bindings), VMKeys: keysOf(r.ViewModel), Locales: keysOf(r.Locale), Bytes: len(v)}
 	refs := 0
 	out.Nodes = renderedNodes(r.Tree, &refs)
-	var integrations struct {
-		Providers map[string]json.RawMessage `json:"providers"`
-	}
-	if json.Unmarshal(r.Integrations, &integrations) == nil {
-		for name, provider := range integrations.Providers {
-			if string(provider) == "null" {
-				delete(integrations.Providers, name)
-			}
-		}
-		if len(integrations.Providers) > 0 {
-			out.Integrations = keysOf(integrations.Providers)
-		}
-	}
+	out.Integrations = integrationNames(r.Integrations)
 	if out.Nodes == 0 {
 		out.Warnings = append(out.Warnings, "the tree has no nodes")
 	}
@@ -72,6 +60,46 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 		out.VMKeys = append(out.VMKeys[:maxRenderKeys], fmt.Sprintf("… %d more", n-maxRenderKeys))
 	}
 	return json.Marshal(out)
+}
+
+// integrationNames are the providers a render's integrations hand the runtime (a null one is not
+// handed), never their keys: nil for none, or for a shape that is not one.
+func integrationNames(raw json.RawMessage) []string {
+	var integrations struct {
+		Providers map[string]json.RawMessage `json:"providers"`
+	}
+	if json.Unmarshal(raw, &integrations) != nil {
+		return nil
+	}
+	for name, provider := range integrations.Providers {
+		if string(provider) == "null" {
+			delete(integrations.Providers, name)
+		}
+	}
+	if len(integrations.Providers) == 0 {
+		return nil
+	}
+	return keysOf(integrations.Providers)
+}
+
+// fullRender answers the whole render with its integrations named as in the summary: the
+// providers' keys and hosts, the viewer's pseudonym and email never reach the model. A render
+// without integrations, or that is not an object, is answered as it came.
+func fullRender(v json.RawMessage) (json.RawMessage, error) {
+	var page map[string]json.RawMessage
+	if json.Unmarshal(v, &page) != nil {
+		return v, nil
+	}
+	raw, ok := page["integrations"]
+	if !ok {
+		return v, nil
+	}
+	if names := integrationNames(raw); names != nil {
+		page["integrations"], _ = json.Marshal(names)
+	} else {
+		delete(page, "integrations")
+	}
+	return json.Marshal(page)
 }
 
 func keysOf(m map[string]json.RawMessage) []string {
