@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 - Reads run per item (`layer_digest`'s cards, the ontology lookups, `actor/get` by id lists) go out in batches of 25,
   four at a time, instead of batches of 100 one after another. sim-api runs a batch's reads four at a time and stops a
   batch at 25 s: a 0.3–0.5 s card made a 100-card batch take 10 s, 25 s with one slow card, and on prod (2026-12-02)
