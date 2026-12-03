@@ -39,7 +39,8 @@ naming the closest. Read data in a prop as a JSONata expression in `{{ }}`: `{{ 
 `actions` maps an event (`onClick`, ...) to a chain of client actions: `state`, `simapi.call`,
 `form.validate`, `form.submit`, `form.reset`, `navigate.local` (another page),
 `navigate.route`, `overlay.open`/`close`, `notify`, `copy`, `bus.publish`, `widget.call`,
-`theme.set`, `delay`, `if`. A failing step stops the chain unless it has `onError`.
+`theme.set`, `delay`, `if`, `integration.capture` (only with an `Integration` block, below). A
+failing step stops the chain unless it has `onError`.
 
 **Forms.** A `Form` node keeps its inputs' values in `vm.<valueKey>`. `form.validate` writes
 `vm.valid.<valueKey>`; `form.submit {formId, via}` sends a copy and does not validate, so run
@@ -184,6 +185,62 @@ Two instances in the page tree (one row, then one per item of `vm.fields`):
 
 The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 
+## Integrations (product analytics)
+
+Only when the user asks for it. A page hands its views and events to the service enabled for its
+Smart Form through one invisible `Integration` block (it renders nothing) naming one provider. The
+runtime runs one configuration per tab: a second, different block (another provider, key or
+config) gets status `ignored` and sends nothing. Which providers exist and what each takes come
+only from `smart_form_components {types: ["Integration"]}` (the `provider` enum, the `config`
+variants), never from memory: a provider or option missing there is not offered, so say so and
+never imitate it with a script. Today that is product analytics with `posthog`. No `Integration`
+there means the stand has no integrations yet: say so, and use neither the block nor
+`integration.capture` (saving refuses both). A whole page:
+`smart_form_reference_read {doc: "examples/E37-analytics-integration"}`.
+
+```json
+{"id":"analytics","type":"Integration","props":{"provider":"posthog","consentMode":"required",
+ "consentTitle":"{{ $locale.consentTitle }}","consentMessage":"{{ $locale.consentMessage }}",
+ "consentPolicyUrl":"https://example.com/privacy","pageview":true}}
+```
+
+- **Consent.** `consentMode: "required"` (the default) lets the platform ask the viewer and sends
+  nothing until they allow it; keep it unless the user decides otherwise. `consentTitle`,
+  `consentMessage` and `consentNote` say in the author's words what is shared (through
+  `$locale`), `consentPolicyUrl` (https) links the policy. Change `consentPolicy` (default `1`)
+  when collection widens: viewers who allowed it are asked again; a refusal holds. Once the viewer
+  answers (at once with `consentMode: "notRequired"`), a floating «Privacy settings» button lets
+  them change their mind. Set `privacyButton: false` only when it covers the layout and the page
+  has its own entry calling `widget.call {target: "analytics", method: "openPrivacySettings"}`:
+  without one nobody can withdraw. A page with its own consent controls calls `grantConsent` /
+  `revokeConsent` the same way and reads `$block.analytics.state.status` (`waiting-consent`,
+  `ready`, ...).
+- **What it collects.** `pageview` (each page view) and `respectDnt` (Do Not Track / Global
+  Privacy Control counts as a refusal) are the block's own for any provider, both `true` by
+  default; leave `respectDnt` on. `config` holds the provider's own options, tagged by the same
+  `provider` (for `posthog`: `autocapture`, `sessionRecording`, `maskAllInputs`, `persistence`):
+  turn on only what the user asked to collect.
+- **Events of your own:** `integration.capture {event, properties?}` in a node's `actions` or a
+  binding. `event` is a name (a letter or digit first, then letters, digits, `_ . : -` and
+  spaces, up to 200) or an expression; `properties` are flat values (string, number, boolean,
+  null) under names of up to 64, any string an expression such as `{{ vm.plan }}`. Never send
+  personal data or secrets: the runtime drops names and values that look like either. The step
+  never stops a chain; without an integration or consent it does nothing. A "page opened" event
+  goes in a binding on `$block.analytics.event.ready` (once per page). The rules in full:
+  `smart_form_reference_read {doc: "protocol/integration.capture"}`.
+- **Credentials are not page content.** A person sets each provider's credentials per environment
+  in the Smart Form editor («Analytics…»), for `posthog` the project key and region or a
+  self-hosted host; develop and production have their own. No tool here sets credentials or the
+  workspace's rules: never promise to, ask the user. Never put a key (`phc_…` or any other), a
+  token or a host in a page, view model, locale or any file.
+- **It can be off.** A workspace admin can switch integrations off for all the workspace's forms
+  or stop allowing a self-hosted host; the page then gets none (or not that provider) and the
+  block's status stays `disabled`. `IntegrationSettings` is that admin's workspace settings
+  block, not part of a form people fill in.
+- **Check:** `smart_form_page_render` answers `integrations: ["posthog"]`, the providers that env
+  hands the runtime. A page's provider missing there has no enabled credentials in that env, or
+  the workspace's rules withhold it: the page is fine; tell the user rather than changing it.
+
 ## Release and show it
 
 `smart_form_release {appId}` deploys develop into production (it replaces production's whole
@@ -223,7 +280,8 @@ status, ready, marker}`: `ready: true` means production serves it. `smart_form_r
   restore its files as items of their own. Confirm first.
 - **Test run:** `smart_form_page_render {ref, envTitle: "develop", page}` builds a page as the
   runtime does, its initialization process included, and answers a summary or the error that
-  breaks it (`full: true`: the whole render).
+  breaks it (`full: true`: the whole render, its `integrations` only the providers' names, as in
+  the summary).
   `smart_form_page_submit {ref, envTitle, page, formId: <Form node id>, formData}` runs a submit
   and whatever its process writes: only test data, and only when the user asked for a test.
 

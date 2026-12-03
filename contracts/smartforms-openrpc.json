@@ -857,6 +857,46 @@
                     "type": "integer",
                     "description": "Environment id"
                   },
+                  "integrations": {
+                    "type": "object",
+                    "properties": {
+                      "posthog": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "Whether page/render hands this configuration to the runtime"
+                          },
+                          "host": {
+                            "type": "string",
+                            "description": "Self-hosted PostHog instance, an https origin (https://host[:port]); required with region self-hosted and refused with a cloud region. Must be one of the workspace's allowed hosts (workspace/integrations/get \u2192 hosts.posthog)"
+                          },
+                          "projectKey": {
+                            "type": "string",
+                            "description": "PostHog project API key (phc_\u2026). Public by design: every visitor's browser receives it"
+                          },
+                          "region": {
+                            "type": "string",
+                            "description": "Where the project lives: the PostHog Cloud region eu or us, whose ingestion host the server derives, or self-hosted, the instance host names",
+                            "enum": [
+                              "eu",
+                              "us",
+                              "self-hosted"
+                            ],
+                            "x-validation-rules": [
+                              "required",
+                              "oneof=eu us self-hosted"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "region"
+                        ],
+                        "description": "PostHog: {enabled, projectKey, region, host?}. Absent when the environment has no PostHog configuration"
+                      }
+                    },
+                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
+                  },
                   "isSystem": {
                     "type": "boolean",
                     "description": "True for the two environments every Smart Form is created with"
@@ -950,6 +990,46 @@
                   "id": {
                     "type": "integer",
                     "description": "Environment id"
+                  },
+                  "integrations": {
+                    "type": "object",
+                    "properties": {
+                      "posthog": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "Whether page/render hands this configuration to the runtime"
+                          },
+                          "host": {
+                            "type": "string",
+                            "description": "Self-hosted PostHog instance, an https origin (https://host[:port]); required with region self-hosted and refused with a cloud region. Must be one of the workspace's allowed hosts (workspace/integrations/get \u2192 hosts.posthog)"
+                          },
+                          "projectKey": {
+                            "type": "string",
+                            "description": "PostHog project API key (phc_\u2026). Public by design: every visitor's browser receives it"
+                          },
+                          "region": {
+                            "type": "string",
+                            "description": "Where the project lives: the PostHog Cloud region eu or us, whose ingestion host the server derives, or self-hosted, the instance host names",
+                            "enum": [
+                              "eu",
+                              "us",
+                              "self-hosted"
+                            ],
+                            "x-validation-rules": [
+                              "required",
+                              "oneof=eu us self-hosted"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "region"
+                        ],
+                        "description": "PostHog: {enabled, projectKey, region, host?}. Absent when the environment has no PostHog configuration"
+                      }
+                    },
+                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
                   },
                   "isSystem": {
                     "type": "boolean",

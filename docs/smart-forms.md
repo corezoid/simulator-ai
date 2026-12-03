@@ -9,7 +9,8 @@ Hermes, LiteLLM or server AI billing is invoked by this executable.
 The API user needs the documented `actors.readonly` / `actors.management` scopes and
 normal object permissions. This plugin neither grants scopes nor bypasses actor ACL.
 Do not widen sharing merely to make an app open. Creation uses existing default access-list
-visibility. Environment credentials and actor data are omitted from returned projections.
+visibility. Environment credentials, integration settings (`integrations`, keyed by provider and set per
+environment in the Smart Form editor) and actor data are omitted from returned projections.
 
 ## Capability mapping
 
