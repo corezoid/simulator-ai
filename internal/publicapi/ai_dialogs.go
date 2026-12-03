@@ -75,7 +75,7 @@ func DropAIDialogs(list []json.RawMessage, keepMeta bool) ([]json.RawMessage, in
 	return out, len(list) - len(out)
 }
 
-// AIDialogs answers which of these actors are AI Console dialogs, in one batch per 100. An actor
+// AIDialogs answers which of these actors are AI Console dialogs, in eachItems' batches. An actor
 // the caller cannot read is not one (its row stays as the backend gave it).
 func (c *Client) AIDialogs(ctx context.Context, ids []string) (map[string]bool, error) {
 	out := map[string]bool{}

@@ -14,8 +14,8 @@ import (
 // calls and still missed the departments' balances): its counts, its actors by template and by
 // hierarchy level, each actor's key fields, each actor's balance, the sums of those balances per
 // template and the money moved between its actors. Reads, with no call per actor: the layer and its
-// stats, every placement (paged) and one batch of actor/context/get per 100 actors (their neighbors
-// over every edge type: hierarchy for the levels, money edges for the transfers).
+// stats, every placement (paged) and the actors' actor/context/get cards in eachItems' batches (their
+// neighbors over every edge type: hierarchy for the levels, money edges for the transfers).
 //
 // A balance is what an account holds now, credit − debit (entity_context_get's balance). The digest
 // never adds balances across templates: the company's money, the departments' and the
@@ -202,9 +202,12 @@ func (c *Client) LayerDigest(ctx context.Context, in LayerDigestInput) (LayerDig
 	for _, a := range layer.Data.Accounts {
 		shown[a.Value] = true
 	}
-	cards, err := c.digestCards(ctx, ids)
+	cards, unread, err := c.digestCards(ctx, ids)
 	if err != nil {
 		return LayerDigest{}, err
+	}
+	if unread > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("%d actors' cards could not be read (the read failed or ran out of time): they are listed by id only, at level 0; their fields, balances and the payments they made are missing, and their place in the hierarchy is unknown", unread))
 	}
 	if skipped := c.completeMoney(ctx, ids, cards); skipped > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("%d payers' transfers on some accounts were not read (the digest reads at most %d such accounts): their transfer sums may be higher", skipped, digestMoneyReads))
@@ -246,32 +249,36 @@ func fitDigest(out *LayerDigest) {
 
 const transfersPrefix = "transfersAmount_"
 
-// digestCards reads the actors' cards in batches of 100: data, accounts and the neighbors over every
+// digestCards reads the actors' cards (eachItems' batches): data, accounts and the neighbors over every
 // edge type (no edgeTypeIds: it takes 20 types at most, and a workspace has one money type per
-// account name × currency). An actor whose card is refused is left out of the details.
-func (c *Client) digestCards(ctx context.Context, ids []string) (map[string]digestCard, error) {
+// account name × currency). An actor whose card is refused or not read is left out of the details;
+// unread counts the cards lost for any reason but a refusal, which the person should hear about.
+func (c *Client) digestCards(ctx context.Context, ids []string) (cards map[string]digestCard, unread int, err error) {
 	params := make([]any, len(ids))
 	for i, id := range ids {
 		params[i] = map[string]any{"accId": c.workspace(), "actorId": id, "fields": []string{"actor", "data", "accounts", "neighbors"}, "perType": digestPerType}
 	}
 	found, err := c.eachItems(ctx, "actor/context/get", params)
 	if err != nil {
-		return nil, fmt.Errorf("actor cards: %w", err)
+		return nil, 0, fmt.Errorf("actor cards: %w", err)
 	}
-	out := map[string]digestCard{}
+	cards = map[string]digestCard{}
 	for i, f := range found {
 		var card digestCard
-		if f.err == nil && json.Unmarshal(f.raw, &card) == nil {
-			out[ids[i]] = card
+		switch {
+		case f.err == nil && json.Unmarshal(f.raw, &card) == nil:
+			cards[ids[i]] = card
+		case f.err == nil || f.err.Reason != "accessDenied":
+			unread++
 		}
 	}
-	return out, nil
+	return cards, unread, nil
 }
 
 // completeMoney reads again, along that one money type, every outgoing money group a card cut: a card
 // lists at most 200 neighbors and spends them on the hierarchy and other links before the money
-// edges, so a hub's payments came back as hasMore with none or a few listed. One non-atomic batch per
-// 100 (actor, type) reads; it answers how many it left unread (past digestMoneyReads). A failed read
+// edges, so a hub's payments came back as hasMore with none or a few listed. The (actor, type) reads go
+// in eachItems' non-atomic batches; it answers how many it left unread (past digestMoneyReads). A failed read
 // leaves the card as it was.
 func (c *Client) completeMoney(ctx context.Context, ids []string, cards map[string]digestCard) int {
 	type want struct {

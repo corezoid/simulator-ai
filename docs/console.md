@@ -50,14 +50,15 @@ sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), an
 list lacks and whose edge has a weight is `role: transactions`; a failed read leaves the answer as it is.
 
 `layer_digest {layerId, full?}` reads the layer actor (`data.accounts`), `graph/layer/stats/get`, every node placement
-and one non-atomic `batch` of `actor/context/get` (`actor`, `data`, `accounts`, `neighbors` over every edge type, 50 per
-type and direction) per 100 actors (at most 500). Levels come from each actor's hierarchy parent on the layer.
+and each actor's `actor/context/get` (`actor`, `data`, `accounts`, `neighbors` over every edge type, 50 per type and
+direction; at most 500 actors) in non-atomic `batch`es of 25, four sent at once. A card it could not read for any
+reason but `accessDenied` leaves its actor listed by id only, at level 0, and a note says how many. Levels come from each actor's hierarchy parent on the layer.
 `balances` are each actor's fact credit − debit of the pairs the layer shows (every non-zero pair without such
 settings, or with `full`); `balanceSums` add them per template and account (`sumOfBalances`), never across templates.
 `transfers` sum the outgoing money edges (`transfersAmount_*`, every account) between two actors of the layer per payer,
 receiver and account, with `count`; the 40 largest in a compact answer. A card lists at most 200 neighbors and spends
 them on the hierarchy and other links first, so an outgoing money group it cut (`hasMore`, under 50 listed) is read
-again alone (`edgeTypeIds: [that type]`, one more non-atomic `batch` per 100, at most 300 such reads). A full answer
+again alone (`edgeTypeIds: [that type]`, in the same kind of batches, at most 300 such reads). A full answer
 stays within 256 KiB: past it the deepest actors, then the smallest transfers, then the deepest balances are left out,
 each with a note.
 

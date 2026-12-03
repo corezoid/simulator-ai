@@ -3,45 +3,9 @@ package publicapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 )
-
-// itemResult is one item of a non-atomic batch: its result or its error.
-type itemResult struct {
-	raw json.RawMessage
-	err *APIError
-}
-
-// eachItems runs one method per item in non-atomic public batches of up to 100 (reads: one item's
-// refusal leaves the others), in order.
-func (c *Client) eachItems(ctx context.Context, method string, params []any) ([]itemResult, error) {
-	out := make([]itemResult, 0, len(params))
-	for start := 0; start < len(params); start += 100 {
-		chunk := params[start:min(start+100, len(params))]
-		req := atomicRequest{List: make([]atomicItem, len(chunk))}
-		for i, p := range chunk {
-			req.List[i] = atomicItem{ID: strconv.Itoa(i), Method: method, Params: p}
-		}
-		wire, err := call[atomicRequest, atomicWire](ctx, c, "batch", req)
-		if err != nil {
-			return nil, err
-		}
-		if len(wire.List) != len(chunk) {
-			return nil, errors.New("batch returned a different number of items")
-		}
-		for _, item := range wire.List {
-			r := itemResult{raw: item.Result}
-			if item.Error != nil {
-				r.raw, r.err = nil, c.apiError(item.Error)
-			}
-			out = append(out, r)
-		}
-	}
-	return out, nil
-}
 
 // recognize looks for each new actor among what exists, before it is created: the actor an earlier
 // call of this operationId created (its ref), then actors of its template with the same title or
