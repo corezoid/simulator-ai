@@ -27,7 +27,10 @@ var longTaskDescriptions = map[string]string{
 		"task of it may write into: template — a new layer from one of its templates; scratch — a new empty layer, the agent builds the " +
 		"structure; layer — an existing layer the person names; none — no layer), defaultTarget and templates ({ref, title}, the default " +
 		"first). lang (the person's language, a two-letter code) gives the title and description in it where the profile has them. " +
-		"Read before long_task_prepare; an empty list: no long tasks here. Skill simulator-ai-long-tasks.",
+		"Read before long_task_prepare; an empty list: no long tasks here. Read it too before you move the facts of files, statements " +
+		"or sites into the graph yourself: a request that names a kind (its title, in any language, or the work it names) or one of " +
+		"its targets (a new layer from a template, a new empty layer) is a long task whatever the size of its sources — prepare it, " +
+		"never do that work in the turn. Skill simulator-ai-long-tasks.",
 	"long_task_prepare": "Prepare a long task for the person to start: kind (an id of long_task_kinds whose description fits the " +
 		"request), a short title, target — one of the kind's targets: {mode: template, template: a ref of its templates} | " +
 		"{mode: scratch} | {mode: layer, layerId: an existing layer the person named (check it with layer_get)} | {mode: none}; " +
