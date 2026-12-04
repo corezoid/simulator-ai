@@ -1,7 +1,22 @@
 {
- "source": "sim-api develop 87dd69ce, internal/server/testdata/public-openrpc.json",
+ "aiDialogs": {
+  "source": "sim-api develop cf12b49c (AI Console knowledge base), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "e2e313a05840761fd0dea91b2bb2a3c5406bafcf66a5263f969a903b0a924255",
+  "methods": [
+   "actor/search/list"
+  ],
+  "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
+ },
  "documentSha256": "987fd9d40b36adaa175f9cf7b2936b39ea4612381e4b2f66f7e24c148722d006",
- "note": "Each method comes from source unless a record below names it.",
+ "groupDetails": {
+  "source": "sim-api develop 5f3357a5 (group details: group/actor/stats/get, group/list saIds; pong/sim-api!620), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "763154efae7c57b27fa5ed822acf2fb9cb5f9e7af0f0c7b729964afeb7a6a329",
+  "methods": [
+   "group/list",
+   "group/actor/stats/get"
+  ],
+  "note": "Only these two are projected from this document; the next whole-projection re-pin from develop drops this record."
+ },
  "knowledgeBase": {
   "source": "sim-api develop ced32dfa (AI Console knowledge base, review follow-ups), internal/server/testdata/public-openrpc.json",
   "documentSha256": "99935d36b36511347b95e1eb07d3ba02bb5b76d1f4e73133625896ad386455dd",
@@ -18,23 +33,14 @@
   "note": "Only these methods are projected from the knowledge-base document; the other 156 keep the develop 87dd69ce pin until the next whole-projection re-pin. Re-pinned from cf12b49c to ced32dfa: their projected params and summaries are identical (ontology/get gained only the result field accountsHasMore, which the projection does not carry)."
  },
  "ledgerDates": {
-  "source": "sim-api develop cf12b49c (AI Console knowledge base; dateBy), internal/server/testdata/public-openrpc.json",
-  "documentSha256": "e2e313a05840761fd0dea91b2bb2a3c5406bafcf66a5263f969a903b0a924255",
+  "documentSha256": "4457d7facb6e1e9b347b4881bd757ca1664caa4b056ab4ba590ad58946420ca6",
   "methods": [
    "transfer/filter",
    "transfer/filter/count"
   ],
-  "note": "Only these two are re-projected from this document (dateBy, the business date); the next whole-projection re-pin from develop drops this record."
+  "note": "CE-16378: exact actor pair and capped count; preserves dateBy. Only these methods are re-projected.",
+  "source": "sim-api feature/CE-16378-transfer-panel pending-review, internal/server/testdata/public-openrpc.json"
  },
- "aiDialogs": {
-  "source": "sim-api develop cf12b49c (AI Console knowledge base), internal/server/testdata/public-openrpc.json",
-  "documentSha256": "e2e313a05840761fd0dea91b2bb2a3c5406bafcf66a5263f969a903b0a924255",
-  "methods": [
-   "actor/search/list"
-  ],
-  "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
- },
- "methods": 168,
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
   "documentSha256": "5834af889384bf9a534d2cbfe90065c858a659455dde1d6ded052d89c709b0e4",
@@ -43,6 +49,8 @@
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  },
+ "methods": 168,
+ "note": "Each method comes from source unless a record below names it.",
  "pictureFromURL": {
   "source": "sim-api develop f232b934 (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture; CE-16314), internal/server/testdata/public-openrpc.json",
   "documentSha256": "db8568d3c36c4ed1771dc89aaf94a24b341a370bbaee1634dff2761a93265ef3",
@@ -50,7 +58,8 @@
    "actor/picture/set_from_url"
   ],
   "note": "actor_picture_set_from_url; only this method is projected from this document (re-pinned from the feature branch c0bed28c: its projection is identical on develop), the next whole-projection re-pin from develop drops this record."
-  },
+ },
+ "source": "sim-api develop 87dd69ce, internal/server/testdata/public-openrpc.json",
  "treeBound": {
   "source": "sim-api develop c002b5b3 (legacy 100-reaction tree bound), internal/server/testdata/public-openrpc.json",
   "documentSha256": "649bc6f4ffeb0373712bdd6bd7ee988c83f79388698f0f772f155377fdd0fa15",
@@ -58,14 +67,5 @@
    "reaction/list"
   ],
   "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
- },
- "groupDetails": {
-  "source": "sim-api develop 5f3357a5 (group details: group/actor/stats/get, group/list saIds; pong/sim-api!620), internal/server/testdata/public-openrpc.json",
-  "documentSha256": "763154efae7c57b27fa5ed822acf2fb9cb5f9e7af0f0c7b729964afeb7a6a329",
-  "methods": [
-   "group/list",
-   "group/actor/stats/get"
-  ],
-  "note": "Only these two are projected from this document; the next whole-projection re-pin from develop drops this record."
  }
 }
