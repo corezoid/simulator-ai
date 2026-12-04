@@ -39,7 +39,7 @@
    "transfer/filter/count"
   ],
   "note": "CE-16378: exact actor pair and capped count; preserves dateBy. Only these methods are re-projected.",
-  "source": "sim-api feature/CE-16378-transfer-panel pending-review, internal/server/testdata/public-openrpc.json"
+  "source": "sim-api develop 640cb0546a45f0759033ed3a43be8ffce1b8c360 (CE-16378), internal/server/testdata/public-openrpc.json"
  },
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
