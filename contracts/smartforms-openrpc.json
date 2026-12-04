@@ -860,6 +860,28 @@
                   "integrations": {
                     "type": "object",
                     "properties": {
+                      "googleAnalytics": {
+                        "type": "object",
+                        "properties": {
+                          "debugMode": {
+                            "type": "boolean",
+                            "description": "True: events carry debug_mode, so they show in the property's DebugView"
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "Whether page/render hands this configuration to the runtime"
+                          },
+                          "measurementId": {
+                            "type": "string",
+                            "description": "Measurement ID of a GA4 web data stream (G-\u2026). Public by design: every visitor's browser receives it. A Tag Manager container (GTM-\u2026), a Universal Analytics property (UA-\u2026) or a Google Ads tag (AW-\u2026) is refused"
+                          },
+                          "serverContainerUrl": {
+                            "type": "string",
+                            "description": "Server-side Tag Manager container the events are sent through, an https origin (https://host[:port]). Must be one of the workspace's allowed hosts (workspace/integrations/get \u2192 hosts.googleAnalytics). Absent: events go to Google directly"
+                          }
+                        },
+                        "description": "Google Analytics 4: {enabled, measurementId, debugMode?, serverContainerUrl?}. Absent when the environment has no Google Analytics configuration"
+                      },
                       "posthog": {
                         "type": "object",
                         "properties": {
@@ -895,7 +917,7 @@
                         "description": "PostHog: {enabled, projectKey, region, host?}. Absent when the environment has no PostHog configuration"
                       }
                     },
-                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
+                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}, googleAnalytics?: {enabled, measurementId, debugMode?, serverContainerUrl?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
                   },
                   "isSystem": {
                     "type": "boolean",
@@ -994,6 +1016,28 @@
                   "integrations": {
                     "type": "object",
                     "properties": {
+                      "googleAnalytics": {
+                        "type": "object",
+                        "properties": {
+                          "debugMode": {
+                            "type": "boolean",
+                            "description": "True: events carry debug_mode, so they show in the property's DebugView"
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "Whether page/render hands this configuration to the runtime"
+                          },
+                          "measurementId": {
+                            "type": "string",
+                            "description": "Measurement ID of a GA4 web data stream (G-\u2026). Public by design: every visitor's browser receives it. A Tag Manager container (GTM-\u2026), a Universal Analytics property (UA-\u2026) or a Google Ads tag (AW-\u2026) is refused"
+                          },
+                          "serverContainerUrl": {
+                            "type": "string",
+                            "description": "Server-side Tag Manager container the events are sent through, an https origin (https://host[:port]). Must be one of the workspace's allowed hosts (workspace/integrations/get \u2192 hosts.googleAnalytics). Absent: events go to Google directly"
+                          }
+                        },
+                        "description": "Google Analytics 4: {enabled, measurementId, debugMode?, serverContainerUrl?}. Absent when the environment has no Google Analytics configuration"
+                      },
                       "posthog": {
                         "type": "object",
                         "properties": {
@@ -1029,7 +1073,7 @@
                         "description": "PostHog: {enabled, projectKey, region, host?}. Absent when the environment has no PostHog configuration"
                       }
                     },
-                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
+                    "description": "Product-analytics providers of the environment, keyed by provider: {posthog?: {enabled, projectKey, region, host?}, googleAnalytics?: {enabled, measurementId, debugMode?, serverContainerUrl?}}. {} when none is configured. Not masked for view-only callers: a project key is public and reaches every visitor's browser. Changed only by application/env/integrations/update; a copy of the Smart Form, a release and a remote deploy do not carry it"
                   },
                   "isSystem": {
                     "type": "boolean",

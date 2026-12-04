@@ -187,16 +187,18 @@ The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 
 ## Integrations (product analytics)
 
-Only when the user asks for it. A page hands its views and events to the service enabled for its
-Smart Form through one invisible `Integration` block (it renders nothing) naming one provider. The
-runtime runs one configuration per tab: a second, different block (another provider, key or
-config) gets status `ignored` and sends nothing. Which providers exist and what each takes come
-only from `smart_form_components {types: ["Integration"]}` (the `provider` enum, the `config`
-variants), never from memory: a provider or option missing there is not offered, so say so and
-never imitate it with a script. Today that is product analytics with `posthog`. No `Integration`
-there means the stand has no integrations yet: say so, and use neither the block nor
-`integration.capture` (saving refuses both). A whole page:
-`smart_form_reference_read {doc: "examples/E37-analytics-integration"}`.
+Only when the user asks for it. A page hands its views and events to the services enabled for its
+Smart Form through an invisible `Integration` block (it renders nothing) per provider: blocks of
+different providers run side by side under one consent prompt, while a second block of the same
+provider with another key or config gets status `ignored` and sends nothing. Which providers
+exist and what each takes come only from `smart_form_components {types: ["Integration"]}` (the
+`provider` enum, the `config` variants), never from memory: a provider or option missing there is
+not offered, so say so and never imitate it with a script. Today that is product analytics with
+`posthog` and, where the catalog lists it, Google Analytics 4 (`googleAnalytics`). No
+`Integration` there means the stand has no integrations yet: say so, and use neither the block
+nor `integration.capture` (saving refuses both). A whole page:
+`smart_form_reference_read {doc: "examples/E37-analytics-integration"}`; both providers on one
+page: `examples/E38-analytics-ga4`.
 
 ```json
 {"id":"analytics","type":"Integration","props":{"provider":"posthog","consentMode":"required",
@@ -214,32 +216,42 @@ there means the stand has no integrations yet: say so, and use neither the block
   has its own entry calling `widget.call {target: "analytics", method: "openPrivacySettings"}`:
   without one nobody can withdraw. A page with its own consent controls calls `grantConsent` /
   `revokeConsent` the same way and reads `$block.analytics.state.status` (`waiting-consent`,
-  `ready`, ...).
+  `ready`, ...). With two providers' blocks the platform still asks once, in the words of the
+  newest block that sets them: put the copy and the policy link on one block only, but
+  `privacyButton: false` on every block (on one alone the button stays).
 - **What it collects.** `pageview` (each page view) and `respectDnt` (Do Not Track / Global
   Privacy Control counts as a refusal) are the block's own for any provider, both `true` by
   default; leave `respectDnt` on. `config` holds the provider's own options, tagged by the same
-  `provider` (for `posthog`: `autocapture`, `sessionRecording`, `maskAllInputs`, `persistence`):
+  `provider` (for `posthog`: `autocapture`, `sessionRecording`, `maskAllInputs`, `persistence`;
+  `googleAnalytics` has none, its Measurement ID and server container are the environment's):
   turn on only what the user asked to collect.
 - **Events of your own:** `integration.capture {event, properties?}` in a node's `actions` or a
   binding. `event` is a name (a letter or digit first, then letters, digits, `_ . : -` and
   spaces, up to 200) or an expression; `properties` are flat values (string, number, boolean,
   null) under names of up to 64, any string an expression such as `{{ vm.plan }}`. Never send
   personal data or secrets: the runtime drops names and values that look like either. The step
-  never stops a chain; without an integration or consent it does nothing. A "page opened" event
-  goes in a binding on `$block.analytics.event.ready` (once per page). The rules in full:
+  never stops a chain; without an integration or consent it does nothing. It reaches every
+  provider on the page, and GA4 drops what it cannot take: with `googleAnalytics`, give events and
+  properties `snake_case` names that start with a letter, up to 40 characters and not reserved
+  (`page_view`, `session_start`, `currency`, `user_id`, `session_id`, `ga_…`, `google_…`,
+  `firebase_…`); it keeps 23 of the page's properties (the platform adds two) and cuts values to
+  100 characters. A "page opened" event goes in a binding on one block's `ready`
+  (`$block.analytics.event.ready`, once per page; each block emits its own). The rules in full:
   `smart_form_reference_read {doc: "protocol/integration.capture"}`.
 - **Credentials are not page content.** A person sets each provider's credentials per environment
   in the Smart Form editor («Analytics…»), for `posthog` the project key and region or a
-  self-hosted host; develop and production have their own. No tool here sets credentials or the
-  workspace's rules: never promise to, ask the user. Never put a key (`phc_…` or any other), a
-  token or a host in a page, view model, locale or any file.
-- **It can be off.** A workspace admin can switch integrations off for all the workspace's forms
-  or stop allowing a self-hosted host; the page then gets none (or not that provider) and the
-  block's status stays `disabled`. `IntegrationSettings` is that admin's workspace settings
-  block, not part of a form people fill in.
-- **Check:** `smart_form_page_render` answers `integrations: ["posthog"]`, the providers that env
-  hands the runtime. A page's provider missing there has no enabled credentials in that env, or
-  the workspace's rules withhold it: the page is fine; tell the user rather than changing it.
+  self-hosted host, for `googleAnalytics` the Measurement ID (`G-…`), DebugView and an optional
+  server-side Tag Manager container; develop and production have their own. No tool here sets
+  credentials or the workspace's rules: never promise to, ask the user. Never put a key (`phc_…`,
+  `G-…` or any other), a token or a host in a page, view model, locale or any file.
+- **It can be off.** A workspace admin can switch integrations off for all the workspace's forms,
+  turn one provider off, or stop allowing a self-hosted PostHog host or a GA4 server container; the
+  page then gets none (or not that provider) and the block's status stays `disabled`.
+  `IntegrationSettings` is that admin's workspace settings block, not part of a form people fill in.
+- **Check:** `smart_form_page_render` answers `integrations: ["googleAnalytics", "posthog"]`, the
+  providers that env hands the runtime. A page's provider missing there has no enabled credentials
+  in that env, or the workspace's rules withhold it: the page is fine; tell the user rather than
+  changing it.
 
 ## Release and show it
 

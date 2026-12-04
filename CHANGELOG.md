@@ -4,6 +4,19 @@
 
 - CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
   across long-period windows. Public schemas, tool descriptions and finance guidance updated.
+- Smart Forms integrations: Google Analytics 4 (`googleAnalytics`) next to PostHog. The pinned `application/create`
+  and `application/env/list` results in `contracts/smartforms-openrpc.json` carry `envs[].integrations.googleAnalytics`
+  (`{enabled, measurementId, debugMode?, serverContainerUrl?}`) from sim-api's public contract on the Google Analytics
+  merge request branch; nothing else in the projection changes, and `smartforms-source.json` records that revision
+  and the hash of its baseline. The CDU reference is regenerated from that sim-api revision and the simulator-ui-kit
+  Google Analytics branch: `Integration.provider` takes `googleAnalytics`, consent is one answer for every provider on
+  the page, `ignored` is a second configuration of the same provider only, `IntegrationSettings.saved` carries
+  `disabledProviders` and `hosts.googleAnalytics`, and the example `E38-analytics-ga4` (both providers on one page)
+  joins the embedded examples. The `simulator-ai-smart-forms` skill says one block per provider, GA4's Measurement ID
+  and server-side Tag Manager container are the environment's (never the block's props), GA4's event-name limits, and
+  that an admin can turn one provider off. `smart_form_page_render` already names whichever providers a render hands
+  the runtime: its test and the Smart Forms tools' test now feed a Measurement ID and a server container too, and
+  neither reaches any tool output.
 
 ## [0.3.0] - 2026-12-03
 
