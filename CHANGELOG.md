@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
+  across long-period windows. Public schemas, tool descriptions and finance guidance updated.
 - Smart Forms integrations: Google Analytics 4 (`googleAnalytics`) next to PostHog. The pinned `application/create`
   and `application/env/list` results in `contracts/smartforms-openrpc.json` carry `envs[].integrations.googleAnalytics`
   (`{enabled, measurementId, debugMode?, serverContainerUrl?}`) from sim-api's public contract on the Google Analytics
