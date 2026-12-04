@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
+  across long-period windows. Public schemas, tool descriptions and finance guidance updated.
+
 ## [0.3.0] - 2026-12-03
 
 - Reads run per item (`layer_digest`'s cards, the ontology lookups, `actor/get` by id lists) go out in batches of 25,

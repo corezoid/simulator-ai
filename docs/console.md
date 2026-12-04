@@ -80,6 +80,10 @@ longer `from`/`to` into 366-day windows, newest first, at most 5 (the filters re
 `from <= t <= to`: the windows meet without a gap or an overlap on either) (about five years back from `to`; `note` names what was
 left unread). Counts are summed (`windows` says how many); pages are joined up to `limit` (default 50), keeping the first
 window's other keys, and `next {from, to, cursor?}` is the call that reads on. `offset` is refused for such a period.
+`transfers_filter_count` also accepts `cap` (1..1000) across the combined windows. `capped: true` means
+the total is a lower bound; `windows` counts only the queries actually issued. When the cap stops a
+request longer than five windows, `note` distinguishes the oldest queried window from the planned
+five-window ceiling, without claiming the intervening windows were read.
 
 **AI Console dialogs** are Events actors whose `metaInfo.aiDialogParentId` names the layer or Smart Form they belong
 to; the console's messages are comments under them. sim-api leaves them (and the comments under them) out of

@@ -101,6 +101,14 @@ and its `linkedActorId` the transfer's Transfers actor (the tools below name the
    `createdAt`. Over 366 days the tools read windows as usual, each with `dateBy`.
 `graph_get` names the money edges of its answer in `transfers` too.
 
+For exact history between two actors, use `transfers_filter {between: {a, b,
+direction: "aToB"}, from, to}`; `bToA` reverses it and `both` (default) includes both.
+`actorIds: [a,b]` means either actor and also includes third parties; never use it for a pair.
+Account filters match the pair's own legs. `between` cannot accompany `actorIds`, `formFields`
+or `kind`. `transfers_filter_count` accepts the same pair and optional `cap: 100`;
+`capped: true` means show “100+”, not an exact total. Across long windows the cap bounds the
+combined count, while the usual five-year ceiling remains reported separately.
+
 ## Record a transaction
 
 `transaction_create {accountId, amount, ref, comment}` posts to one row — the row of the side the
