@@ -7,8 +7,8 @@ import (
 )
 
 // A render answers a summary unless full is sent; what the server left unresolved is a warning, and
-// the integrations it hands the runtime are named by provider, whichever they are, without a key or
-// the viewer, in the summary and in the whole render alike.
+// the integrations it hands the runtime are named by provider, whichever they are, without a key, a
+// Measurement ID, a host or the viewer, in the summary and in the whole render alike.
 func TestRenderSummary(t *testing.T) {
 	render := `{"schemaVersion":"2.0","pageId":"index","title":"Leave","tree":{"id":"root","type":"Stack","children":{"header":[{"id":"h","type":"Label"}],"body":[{"id":"r","$ref":"#/definitions/row"}]}},"bindings":[{"on":"x","do":[]}],"viewModel":{"b":1,"a":2},"locale":{"en":{},"uk":{}}}`
 	send, calls := consoleServer(t, map[string]string{"page/render": `"result":` + render})
@@ -20,18 +20,27 @@ func TestRenderSummary(t *testing.T) {
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"tree":{"id":"root"`) {
 		t.Fatal(reply)
 	}
-	integrations := `"integrations":{"env":"develop","viewer":"3f9c0a7d21b84e6c95d1a0b2c7e4f816","viewerEmail":"viewer@example.com","groups":{"workspace":"w","app":"leave_form"},"providers":{"posthog":{"projectKey":"phc_test","apiHost":"https://eu.i.posthog.com"},"acme":{"writeKey":"acme_test","apiHost":"https://ingest.acme.example"}}}`
+	integrations := `"integrations":{"env":"develop","viewer":"3f9c0a7d21b84e6c95d1a0b2c7e4f816","viewerEmail":"viewer@example.com","groups":{"workspace":"w","app":"leave_form"},"providers":{"posthog":{"projectKey":"phc_test","apiHost":"https://eu.i.posthog.com"},"googleAnalytics":{"measurementId":"G-TEST","debugMode":true,"serverContainerUrl":"https://sgtm.example.com"},"acme":{"writeKey":"acme_test","apiHost":"https://ingest.acme.example"}}}`
+	// leaks is true when a reply carries a provider's key, Measurement ID or host.
+	leaks := func(reply string) bool {
+		for _, secret := range []string{"phc_test", "acme_test", "G-TEST", "apiHost", "serverContainerUrl", "sgtm.example.com"} {
+			if strings.Contains(reply, secret) {
+				return true
+			}
+		}
+		return false
+	}
 	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"viewModel":{},"locale":{},` + integrations + `}`})
-	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","googleAnalytics","posthog"]`) || leaks(reply) || strings.Contains(reply, "viewer") {
 		t.Fatal(reply)
 	}
 	// The whole render names them the same way; the rest of it is as it came.
-	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"tree":{"id":"root"`) || !strings.Contains(reply, `"pageId":"index"`) || !strings.Contains(reply, `"viewModel":{}`) || !strings.Contains(reply, `"locale":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") || strings.Contains(reply, "groups") {
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"integrations":["acme","googleAnalytics","posthog"]`) || !strings.Contains(reply, `"tree":{"id":"root"`) || !strings.Contains(reply, `"pageId":"index"`) || !strings.Contains(reply, `"viewModel":{}`) || !strings.Contains(reply, `"locale":{}`) || leaks(reply) || strings.Contains(reply, "viewer") || strings.Contains(reply, "groups") {
 		t.Fatal(reply)
 	}
 	// A render the summary cannot read is answered as it came, its integrations named all the same.
 	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"bindings":{},"viewModel":{},"locale":{},` + integrations + `}`})
-	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"bindings":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {
+	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","googleAnalytics","posthog"]`) || !strings.Contains(reply, `"bindings":{}`) || leaks(reply) || strings.Contains(reply, "viewer") {
 		t.Fatal(reply)
 	}
 	for _, other := range []string{`"integrations":{"env":"develop","providers":{}}`, `"integrations":{"providers":{"posthog":null}}`, `"integrations":"posthog"`} {
