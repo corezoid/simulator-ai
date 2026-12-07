@@ -4,13 +4,13 @@
   "methods": 13,
   "refresh": "Select these exact public method descriptors (name, params, result, x-audience, x-scope) from the reviewed local public API artifact. Do not copy deployment metadata or private contracts. Update typed projections and contract tests together.",
   "integrations": {
-    "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on the Google Analytics 4 merge request branch, based on develop 38e261200eafe7dce8ad51e061397ed3f883769b",
-    "revision": "5497651f2a68038c3c7db84537ce87b6e1c37609",
-    "documentSha256": "3ea80db4ed47383977d1b5f39875da7d40d816e932990d5d6f071834e9a967c9",
+    "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline)",
+    "revision": "308f82dc408dda4a2bd3f6d3cb28e96362ecf0f1",
+    "documentSha256": "9b64c59842ddc1c39752fe479e5aab75396f91ad8a9772de675cf74c78d11956",
     "methods": [
       "application/create",
       "application/env/list"
     ],
-    "note": "Only envs[].integrations in these two results comes from that baseline at that revision (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256): providers posthog and googleAnalytics. Apart from it, that baseline's params, result, x-audience and x-scope of both methods are the same as on the develop it is based on; the projection keeps its earlier pin of them, as of every other descriptor, including the receipt methods and parameters the baseline does not publish, so a refresh must not replace the projection wholesale."
+    "note": "Only envs[].integrations in these two results comes from that baseline at that develop revision (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256): providers posthog and googleAnalytics. Every other descriptor keeps its earlier pin, including the receipt methods and parameters the baseline does not publish, so a refresh must not replace the projection wholesale."
   }
 }
