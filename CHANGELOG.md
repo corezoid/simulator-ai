@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api CE-16410: placements carry
+  `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
+  and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass
+  them through; the graph skill explains them. No tool writes them.
 - CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
   across long-period windows. Public schemas, tool descriptions and finance guidance updated.
 

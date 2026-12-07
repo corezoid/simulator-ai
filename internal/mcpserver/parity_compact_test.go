@@ -30,6 +30,20 @@ func TestPlacementRowsDropPicturesAndShapes(t *testing.T) {
 	}
 }
 
+// A meeting card (sim-api CE-16410) keeps its marker, and a denied card keeps the frame sim-api
+// sends instead of the actor — the AI must see that a placement it cannot open is a meeting card.
+func TestPlacementRowsKeepMeetingCard(t *testing.T) {
+	in := `{"list":[{"laId":1,"id":"a","layerSettings":{"expand":true,"expandType":"meeting","meeting":{"focusUserId":7,"focusSource":"camera","room":true}},"actor":{"id":"a","title":"Office Cams"}},` +
+		`{"laId":2,"id":"a","accessDenied":true,"layerSettings":{"expand":true,"expandType":"meeting","nestedFrame":{"w":13},"meeting":{"room":true}}}]}`
+	got := string(placementRows(json.RawMessage(in)))
+	for _, kept := range []string{`"meeting":{"focusUserId":7,"focusSource":"camera","room":true}`, `"expandType":"meeting"`,
+		`"accessDenied":true`, `"nestedFrame":{"w":13}`, `"meeting":{"room":true}`} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("lost %s: %s", kept, got)
+		}
+	}
+}
+
 func TestEdgeRowsKeepTypeEndsAndLabel(t *testing.T) {
 	in := `{"list":[{"laId":5,"id":"e","laIdSource":1,"laIdTarget":2,"edge":{"id":"e","edgeTypeId":1,"source":"a","target":"b","userId":1,"name":"","formField":false,"createdAt":1,"updatedAt":1,"pinned":false}},` +
 		`{"laId":6,"id":"f","edge":{"edgeTypeId":2,"source":"b","target":"c","name":"yes","hole":true}}]}`

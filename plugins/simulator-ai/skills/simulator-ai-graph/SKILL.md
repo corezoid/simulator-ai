@@ -212,6 +212,15 @@ through on a create, and a broken one fails the whole call with `invalidParams` 
 (`items[0].data.layerSettings.ganttPhase: not an actor id (uuid)`; a negative date, `startDate`
 after `endDate`, over 100 `neighbors`), so leave them out when you copy a bag from a read.
 
+**Meeting cards.** An Events actor placed with `layerSettings.meeting` is a meeting card: open
+(`expand: true`, `expandType: "meeting"`) it shows the live call on the layer. `meeting.focusUserId`
+(and `focusSource`: `camera` or `screen_share`, which needs `focusUserId`) is the participant the
+card keeps featured; `meeting.room` is true for a persistent room. One room may be placed several
+times, each card focused on someone else. `null` turns the card back into an ordinary event. A
+caller without access to the actor still gets a card's frame (`expand`, `expandType`, `nestedFrame`,
+`expandPushed`, `meeting.room`) beside `accessDenied`, never its focus. Users set these in the Graph
+Editor; no tool here writes them.
+
 ## Holes
 
 A hole stands on a layer for an actor (or a link) that is expected but not known yet. **Closing**
