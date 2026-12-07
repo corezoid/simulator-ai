@@ -1,7 +1,7 @@
 {
   "repository": "pong/sim-api",
-  "revision": "b2d4aeb9cfd6ede2b4f81826ede8ff2b59660ef5",
-  "publicOpenRPCSHA256": "bb20739b181a842029304e7b864ff343799ba28aa9af05254b4c615fe1fc74f6",
+  "revision": "ab655082eca8dac46195882ab9f2771c590d3060",
+  "publicOpenRPCSHA256": "72f03224040ada642685a4616a0ff35c3baff07f54d96a3b5fe823a5813fcad9",
   "projection": ["actor/get", "form/get", "graph/layer/actors/list"],
   "scope": "R1.1 metadata subset, no full legacy parity"
 }
