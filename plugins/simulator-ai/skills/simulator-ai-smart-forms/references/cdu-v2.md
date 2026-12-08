@@ -34,6 +34,13 @@ release.
 In `console`, the whole protocol, every component and complete example pages are searchable:
 `smart_form_reference_grep` and `smart_form_reference_read`.
 
+Blocks that talk to outside services are opt-in: `Integration` (invisible, product analytics)
+and `IntegrationWidget` (a visible third-party widget; today an Amazon Connect softphone with
+`config: {provider: "amazonConnect", ccpUrl, phone, immediateCall?}`). An `IntegrationWidget`
+starts only on a published runtime page, and only when a workspace admin allowed the instance
+its `ccpUrl` points to; otherwise it stays `disabled` or `blocked`. Read their props with
+`smart_form_components` before using either.
+
 This is a display-only starter. A form that saves records is `smart_form_data_form_create` in
 `console`; Corezoid-backed data and submits are `simulator-ai-smart-forms-logic`. Never put API
 keys or Corezoid credentials in view models or sources. The `smart-forms` profile does not run `page/render`

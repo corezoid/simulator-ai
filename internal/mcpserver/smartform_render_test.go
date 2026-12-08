@@ -29,6 +29,21 @@ func TestRenderSummary(t *testing.T) {
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop","full":true}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"tree":{"id":"root"`) || !strings.Contains(reply, `"pageId":"index"`) || !strings.Contains(reply, `"viewModel":{}`) || !strings.Contains(reply, `"locale":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") || strings.Contains(reply, "groups") {
 		t.Fatal(reply)
 	}
+	// The integration widgets a page may open are named beside the analytics providers, without
+	// the instances the workspace allows; a widgets-only render names them alone.
+	widgets := `"widgets":{"amazonConnect":{"origins":["https://acme.my.connect.aws"]},"other":null}`
+	for _, tc := range []struct{ integrations, want string }{
+		{`"integrations":{"env":"develop","groups":{"workspace":"w","app":"leave_form"},"providers":{},` + widgets + `}`, `"integrations":["amazonConnect"]`},
+		{`"integrations":{"env":"develop","providers":{"posthog":{"projectKey":"phc_test","apiHost":"https://eu.i.posthog.com"}},` + widgets + `}`, `"integrations":["amazonConnect","posthog"]`},
+		{`"integrations":{"env":"develop","providers":{"posthog":{"projectKey":"phc_test"}},"widgets":"amazonConnect"}`, `"integrations":["posthog"]`},
+	} {
+		send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"viewModel":{},"locale":{},` + tc.integrations + `}`})
+		for _, args := range []string{`{"ref":"leave_form"}`, `{"ref":"leave_form","full":true}`} {
+			if reply = callTool(send, "smart_form_page_render", args); !strings.Contains(reply, tc.want) || strings.Contains(reply, "connect.aws") || strings.Contains(reply, "origins") || strings.Contains(reply, "phc_test") || strings.Contains(reply, "other") {
+				t.Fatal(args, reply)
+			}
+		}
+	}
 	// A render the summary cannot read is answered as it came, its integrations named all the same.
 	send, _ = consoleServer(t, map[string]string{"page/render": `"result":{"pageId":"index","tree":{"id":"root","type":"Stack"},"bindings":{},"viewModel":{},"locale":{},` + integrations + `}`})
 	if reply = callTool(send, "smart_form_page_render", `{"ref":"leave_form","envTitle":"develop"}`); !strings.Contains(reply, `"integrations":["acme","posthog"]`) || !strings.Contains(reply, `"bindings":{}`) || strings.Contains(reply, "phc_test") || strings.Contains(reply, "acme_test") || strings.Contains(reply, "apiHost") || strings.Contains(reply, "viewer") {

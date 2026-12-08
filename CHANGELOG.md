@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Smart Forms integration widgets. The CDU reference is regenerated with the `IntegrationWidget` block (an Amazon
+  Connect softphone: `config` `{provider, ccpUrl, phone, immediateCall?}`, `labels`, the `invoke` commands, its
+  events and states). `smart_form_page_render` names the widget providers a page's render may open
+  (`integrations.widgets`, e.g. `amazonConnect`) beside the analytics providers, never the allowed instances. The
+  `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow the instance,
+  and the widget starts only on a published runtime page. The same refresh carries the catalog's other new entries
+  (the `googleAnalytics` provider of `Integration`, newer GraphEditor, ChatWidget and Select props); the skill's
+  analytics section now says one `Integration` block per provider may run side by side.
 - CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
   `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
   and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass

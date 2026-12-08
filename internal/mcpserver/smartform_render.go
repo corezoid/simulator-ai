@@ -23,7 +23,8 @@ type renderedPage struct {
 	VMKeys   []string `json:"vmKeys"`
 	Locales  []string `json:"locales"`
 	Bytes    int      `json:"bytes"`
-	// Integrations names the providers the render hands the runtime for this env, never their keys.
+	// Integrations names the providers the render hands the runtime for this env (analytics and
+	// integration widgets), never their keys or hosts.
 	Integrations []string `json:"integrations,omitempty"`
 	Warnings     []string `json:"warnings,omitempty"`
 }
@@ -39,8 +40,9 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 		Bindings  []json.RawMessage          `json:"bindings"`
 		ViewModel map[string]json.RawMessage `json:"viewModel"`
 		Locale    map[string]json.RawMessage `json:"locale"`
-		// Integrations is absent when the env has no provider enabled with its credentials or the
-		// workspace's rules withhold them all. Read apart, so its shape never fails the summary.
+		// Integrations is absent when the env has no provider enabled with its credentials, the
+		// workspace's rules withhold them all and the page opens no integration widget. Read
+		// apart, so its shape never fails the summary.
 		Integrations json.RawMessage `json:"integrations"`
 	}
 	if err := json.Unmarshal(v, &r); err != nil {
@@ -63,28 +65,34 @@ func renderSummary(local map[string]json.RawMessage, v json.RawMessage) (json.Ra
 }
 
 // integrationNames are the providers a render's integrations hand the runtime (a null one is not
-// handed), never their keys: nil for none, or for a shape that is not one.
+// handed): its analytics providers and the integration widget providers it may open (their allowed
+// origins stay out), never their keys: nil for none, or for a shape that is not one.
 func integrationNames(raw json.RawMessage) []string {
-	var integrations struct {
-		Providers map[string]json.RawMessage `json:"providers"`
-	}
+	var integrations map[string]json.RawMessage
 	if json.Unmarshal(raw, &integrations) != nil {
 		return nil
 	}
-	for name, provider := range integrations.Providers {
-		if string(provider) == "null" {
-			delete(integrations.Providers, name)
+	handed := map[string]json.RawMessage{}
+	for _, key := range []string{"providers", "widgets"} {
+		var group map[string]json.RawMessage
+		if json.Unmarshal(integrations[key], &group) != nil {
+			continue // absent or not a map: that group hands nothing
+		}
+		for name, provider := range group {
+			if string(provider) != "null" {
+				handed[name] = provider
+			}
 		}
 	}
-	if len(integrations.Providers) == 0 {
+	if len(handed) == 0 {
 		return nil
 	}
-	return keysOf(integrations.Providers)
+	return keysOf(handed)
 }
 
 // fullRender answers the whole render with its integrations named as in the summary: the
-// providers' keys and hosts, the viewer's pseudonym and email never reach the model. A render
-// without integrations, or that is not an object, is answered as it came.
+// providers' keys and hosts, the widgets' origins, the viewer's pseudonym and email never reach
+// the model. A render without integrations, or that is not an object, is answered as it came.
 func fullRender(v json.RawMessage) (json.RawMessage, error) {
 	var page map[string]json.RawMessage
 	if json.Unmarshal(v, &page) != nil {

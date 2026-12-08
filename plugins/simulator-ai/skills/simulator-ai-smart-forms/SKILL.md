@@ -188,12 +188,13 @@ The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 ## Integrations (product analytics)
 
 Only when the user asks for it. A page hands its views and events to the service enabled for its
-Smart Form through one invisible `Integration` block (it renders nothing) naming one provider. The
-runtime runs one configuration per tab: a second, different block (another provider, key or
-config) gets status `ignored` and sends nothing. Which providers exist and what each takes come
+Smart Form through an invisible `Integration` block (it renders nothing) naming one provider; a
+page may hold one block of each provider, and they run side by side. The runtime runs one
+configuration per provider in a tab: a second block of the same provider with another key or
+config gets status `ignored` and sends nothing. Which providers exist and what each takes come
 only from `smart_form_components {types: ["Integration"]}` (the `provider` enum, the `config`
 variants), never from memory: a provider or option missing there is not offered, so say so and
-never imitate it with a script. Today that is product analytics with `posthog`. No `Integration`
+never imitate it with a script. Today that is product analytics (`posthog`, `googleAnalytics`). No `Integration`
 there means the stand has no integrations yet: say so, and use neither the block nor
 `integration.capture` (saving refuses both). A whole page:
 `smart_form_reference_read {doc: "examples/E37-analytics-integration"}`.
@@ -231,8 +232,10 @@ there means the stand has no integrations yet: say so, and use neither the block
 - **Credentials are not page content.** A person sets each provider's credentials per environment
   in the Smart Form editor («Analytics…»), for `posthog` the project key and region or a
   self-hosted host; develop and production have their own. No tool here sets credentials or the
-  workspace's rules: never promise to, ask the user. Never put a key (`phc_…` or any other), a
-  token or a host in a page, view model, locale or any file.
+  workspace's rules: never promise to, ask the user. Never put an analytics key (`phc_…` or any
+  other), a token or an analytics host in a page, view model, locale or any file. (An
+  `IntegrationWidget`'s `ccpUrl`, below, is page content: it is checked against the workspace's
+  list, not a secret.)
 - **It can be off.** A workspace admin can switch integrations off for all the workspace's forms
   or stop allowing a self-hosted host; the page then gets none (or not that provider) and the
   block's status stays `disabled`. `IntegrationSettings` is that admin's workspace settings
@@ -240,6 +243,36 @@ there means the stand has no integrations yet: say so, and use neither the block
 - **Check:** `smart_form_page_render` answers `integrations: ["posthog"]`, the providers that env
   hands the runtime. A page's provider missing there has no enabled credentials in that env, or
   the workspace's rules withhold it: the page is fine; tell the user rather than changing it.
+
+## Integration widgets (softphone)
+
+Only when the user asks for it. A visible `IntegrationWidget` block puts a third-party widget on
+the page; today that is an Amazon Connect softphone (`provider: "amazonConnect"`). Its props and
+the provider's `config` come only from `smart_form_components {types: ["IntegrationWidget"]}`
+(no such type there: the stand does not have it, say so). For Amazon Connect `config` repeats the
+`provider` and takes `ccpUrl` (the instance's softphone address), `phone` (usually an expression
+such as `{{ vm.lead.phone }}`, never a number you made up) and optional `immediateCall` (dial once
+as soon as the agent is signed in); `labels` overrides the card's texts through `$locale`.
+
+```json
+{"id":"softphone","type":"IntegrationWidget","props":{"provider":"amazonConnect",
+ "config":{"provider":"amazonConnect","ccpUrl":"https://example.my.connect.aws/ccp-v2","phone":"{{ vm.lead.phone }}"}}}
+```
+
+- **Commands:** `widget.call {target: "softphone", method: "invoke", args: {command: "call"}}`
+  (also `hangUp`, `setMuted` with `args: {muted}`, `signIn` from a click). The block's events
+  `ready`, `changed` (`value`: `connecting`, `connected`, `ended`) and `failed` (`code`) feed
+  bindings; keep the call's result with `state`, then `form.submit` it if it must be saved.
+- **The workspace decides.** The instance (`ccpUrl`'s origin) must be on the list a workspace
+  admin allows; otherwise the block's status is `blocked` and nothing loads. No tool here edits
+  that list: ask the user.
+- **Only a published page runs it.** Outside the runtime page (the editor preview, a page not
+  served by `page/render`) the status stays `disabled` and the widget does not start.
+- **Check:** render the page that holds the block (`smart_form_page_render {ref, envTitle, page}`;
+  an empty `page` renders the start page). `integrations` then names `amazonConnect` when the
+  workspace allows at least one instance, not necessarily the one in `ccpUrl` (never the
+  instances themselves). Missing there: the rendered page holds no `IntegrationWidget`, or the
+  workspace allows no instance; tell the user rather than changing the page.
 
 ## Release and show it
 
