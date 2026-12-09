@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- CE-16382: `access_rule/actor/share` keeps a direct (p2p) chat to two people with `view`. The `access_rules_save`
+  description and the access skill say that a rule for a third person, or removing or narrowing the peer's `view`,
+  fails with `notAllowed` (the owner always keeps `view`).
 - CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
   `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
   and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass

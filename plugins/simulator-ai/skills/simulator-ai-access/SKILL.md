@@ -41,6 +41,16 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
 Sharing notifies people only with `isNotify`; still confirm with the user before giving
 someone modify or remove, and before a `replace` that revokes others.
 
+## Direct (1:1) chats
+
+A direct chat (an Events actor with `data.chatType: "p2p"`) holds exactly two people, the owner
+and the peer, both with `view`. The owner always keeps `view`. `access_rules_save` is refused
+with `notAllowed` when it would give a rule to a third person or a group, remove the peer's rule
+(`remove`, all-false privileges, or `mode: "replace"` without naming the peer), or narrow it
+below `view`; a rule without `view` for anyone outside the two fails the same way and can only
+be deleted. A chat that already holds more people can only shrink. Do not retry: leave the chat
+as it is, and for more people open a group chat (`simulator-ai-chat`).
+
 ## Templates of system forms
 
 A `templateActors` rule on a system form (Events, Layers, ...) is restricted by the backend:
