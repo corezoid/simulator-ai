@@ -86,16 +86,24 @@ aggregate, never page placements and count them yourself (a page is not the laye
   (put on the layer), `field` (`formId` + `fieldId`). Take `formId` and field ids from `form_get`
   (or the `form` facet first); a field's `class` decides what it answers: `number` / `date` as
   buckets with min/max/median, `values` / `check` / `text` (filled/empty) as counts. `total` is the
-  actors the caller may see (each once), `matched` those passing `filter`; a facet's own `matched`
-  ignores that facet's condition, so "of the verified ones, how do they split by template" is ONE
+  actors the caller may see (each once) and every `count` is the whole layer — `filter` never
+  narrows them; only `matched` follows it. A facet's own `matched` ignores that facet's condition, so "of the verified ones, how do they split by template" is ONE
   call: `filter: {statuses: ["verified"]}`, facet `form`. Dates are unix seconds; pass the user's
   `timeZoneOffset` (JavaScript sign, Kyiv summer `-180`) when days or weeks matter.
 - `layer_filter_match {layerId, fields}` — WHICH placements pass up to 8 field conditions
   (`range` `[min, max)`, `values`, `filled`): `mode` pass|fail names the side `laIds` lists (the
-  shorter one; with `fail` every OTHER actor placement passes), `count` that side's size. Then read
-  the rows you need by `laId` (`layer_placements_list`, `graph_elements_get`). For a count of
-  actors, use the histogram's `matched` instead — an actor placed twice has two laIds.
-- Both leave out what the caller cannot see and the layer's decoration (holes, text, images,
+  shorter one; with `fail` every OTHER actor placement passes), `count` that side's size. With
+  `truncated` only the first 500 are listed and an unlisted placement may be on either side; a
+  placement with `laId` above `maxLaId` was added after the answer and is on neither. Then read the
+  rows you need by `laId` (`layer_placements_list`). For a count of actors, use the histogram's
+  `matched` instead — an actor placed twice has two laIds.
+- `layer_timeline_get {layerId, from?, to?, limit?}` — what LEFT the layer and when: "who was
+  removed last week", "which link joined A and B before". Actor and edge intervals `addedAt` →
+  `removedAt` (unix seconds), newest removal first, `limit` rows of each (100, at most 500);
+  `from`/`to` keep the intervals overlapping that window. What is still on the layer is not here:
+  combine with `layer_placements_list` / `layer_edges_list` for "what was on the layer on <date>".
+  `addedAt` absent = placed before the history journal; an empty title = withheld from the caller.
+- The histogram and the mask leave out what the caller cannot see and the layer's decoration (holes, text, images,
   drawings). Say so when it matters: "of the actors you can see". A refusal for a layer too large
   to filter means: narrow by histogram, or by `actors_filter` on the template.
 - `layer_digest` stays the first call to SUMMARISE a layer (structure, fields, money); the
@@ -442,7 +450,7 @@ Both need the `import_export:management` workspace permission.
   known node/edge laIds, 1–100 per call) and `graph_layer_stats_get` (with
   `SIMULATOR_AI_ACTOR` it is the only tool and takes `{}`), the collapse reads
   `layer_collapse_get` / `layer_collapse_count` (the folding itself is the console's), and the
-  layer analysis `layer_histogram_get` / `layer_filter_match` (section above).
+  layer analysis `layer_histogram_get` / `layer_filter_match` / `layer_timeline_get` (section above).
 - `graph-create` creates a flowchart with recovery receipts: `graph_flowchart_plan` (the
   plan: positions and payloads) → `graph_actor_create` → `graph_edge_create` →
   `graph_placements_create`. Give every write its own stable `operationId`, save the plan and

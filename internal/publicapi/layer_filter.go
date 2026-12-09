@@ -9,7 +9,7 @@ import (
 // The layer analysis reads (sim-api CE-16488, public graph/layer/histogram/get and
 // graph/layer/filter/match). Both answer for the whole layer in one call; the tools pass the
 // agent what it reasons with and leave out what only the Graph Editor's filter panel draws with
-// (a template's color, maxLaId).
+// (a template's color).
 
 // Response bounds: an agent reads a summary, not a dump. Past them the tool says how much it left out.
 const (
@@ -148,18 +148,22 @@ type layerFilterMatchRequest struct {
 }
 
 type layerFilterMatchWire struct {
-	Mode  string  `json:"mode"`
-	LaIDs []int64 `json:"laIds"`
+	Mode    string  `json:"mode"`
+	LaIDs   []int64 `json:"laIds"`
+	MaxLaID int64   `json:"maxLaId"`
 }
 
 // LayerFilterMatch is the layer_filter_match answer: Mode says which side LaIDs lists (the shorter),
-// Count how many that side holds, Truncated that LaIDs is only its first maxMatchLaIDs.
+// Count how many that side holds, Truncated that LaIDs is only its first maxMatchLaIDs (so a
+// placement not listed may be on either side). MaxLaID is the newest placement the answer decided:
+// one placed later (laId > MaxLaID) is on neither side.
 type LayerFilterMatch struct {
 	LayerID   string  `json:"layerId"`
 	Mode      string  `json:"mode"`
 	Count     int     `json:"count"`
 	LaIDs     []int64 `json:"laIds"`
 	Truncated bool    `json:"truncated"`
+	MaxLaID   int64   `json:"maxLaId"`
 }
 
 // MatchLayerFilter lists the actor placements of the layer that pass (or fail) field conditions.
@@ -178,7 +182,7 @@ func (c *Client) MatchLayerFilter(ctx context.Context, in LayerFilterMatchInput)
 	if wire.Mode != "pass" && wire.Mode != "fail" {
 		return LayerFilterMatch{}, fmt.Errorf("graph/layer/filter/match: unknown mode %q", wire.Mode)
 	}
-	out := LayerFilterMatch{LayerID: in.LayerID, Mode: wire.Mode, Count: len(wire.LaIDs), LaIDs: nonNil(wire.LaIDs)}
+	out := LayerFilterMatch{LayerID: in.LayerID, Mode: wire.Mode, Count: len(wire.LaIDs), LaIDs: nonNil(wire.LaIDs), MaxLaID: wire.MaxLaID}
 	if len(out.LaIDs) > maxMatchLaIDs {
 		out.LaIDs, out.Truncated = out.LaIDs[:maxMatchLaIDs], true
 	}

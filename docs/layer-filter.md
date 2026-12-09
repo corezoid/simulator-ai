@@ -1,8 +1,9 @@
 # Layer analysis
 
-`layer_histogram_get` and `layer_filter_match` read a whole layer in one call, through public
-sim-api `graph/layer/histogram/get` and `graph/layer/filter/match` (CE-16488 — the methods behind the
-Graph Editor's filter panel). They are in `graph-read` (unbound) and `console-full` (group
+`layer_histogram_get`, `layer_filter_match` and `layer_timeline_get` read a whole layer in one call,
+through public sim-api `graph/layer/histogram/get`, `graph/layer/filter/match` and
+`graph/layer/timeline/get` (CE-16488 — the methods behind the Graph Editor's filter panel and its
+timeline). They are in `graph-read` (unbound) and `console-full` (group
 `graph_extra`), read-only, and need `actors.readonly` and current View on the layer. The workspace is
 host configuration: the tools take `layerId` and inject `accId`.
 
@@ -17,26 +18,51 @@ recipients.
 
 Up to 16 facets: `form`, `status`, `created`, `changed`, `placed` and `field` (`formId` + `fieldId`).
 `total` counts actors (one per actor however often it is placed), `matched` those passing `filter`
-(templates, statuses, date windows `[from, to)` in unix seconds, up to 8 field conditions). Each
-facet's `matched` applies every condition except its own (crossfilter). A field's `class` comes
+(templates, statuses, date windows `[from, to)` in unix seconds, up to 8 field conditions). The
+filter never narrows `total` or any `count`: they describe the whole layer, and only the `matched`
+numbers follow the filter. Each facet's `matched` applies every condition except its own
+(crossfilter). A field's `class` comes
 from the form: `number`, `date`, `values`, `check`, `text`. Date facets and number fields answer
 dense `buckets` with `min` / `max` / `median`; dates follow `step` (`auto` by default) on
 `timeZoneOffset` minutes (JavaScript sign).
 
 The tool leaves out the template `color` the panel draws with and keeps at most 50 `values` per
-facet (`moreValues` counts the rest, the smallest). Buckets are not cut: sim-api caps an explicit
-step at 400 bars and `auto` at 120.
+facet (`moreValues` counts the rest, the smallest). Buckets are not cut: sim-api answers at most 400
+bars per facet (an explicit `day` / `week` / `month` that would need more is refused; `auto` and
+`year` always answer).
 
 ## `layer_filter_match`
 
 Up to 8 field conditions (`range`, `values`, `filled`), ANDed. sim-api answers the shorter side:
 `mode: "pass"` lists the placements that pass, `mode: "fail"` those that fail. The tool passes
-`mode` on with `count` (that side's size) and at most 500 `laIds` (`truncated` when more). It leaves
-out `maxLaId`, which only the panel uses to tell a placement added after the answer. A layer larger
-than one skeleton read is refused by sim-api.
+`mode` on with `count` (that side's size) and at most 500 `laIds`. `truncated` says more were left
+out — then a placement not listed may be on either side. `maxLaId` is the newest placement the answer
+decided: a placement with a greater `laId` was put on the layer later and is on neither side. A layer
+larger than one skeleton read is refused by sim-api.
 
 ```json
 {"name":"layer_filter_match","arguments":{"layerId":"LAYER_ACTOR_ID","fields":[{"formId":7,"fieldId":"score","kind":"range","min":10}]}}
+```
+
+## `layer_timeline_get`
+
+The actor and edge placements that **left** the layer, each as an interval `addedAt` → `removedAt`
+(unix seconds), replayed from the layer's history journal; the ones still on the layer are read with
+`layer_placements_list` / `layer_edges_list` (and `graph_elements_get` gives their `createdAt`).
+`from` / `to` keep the intervals overlapping `[from, to)`. sim-api answers in columns, oldest removal
+first, at most 20000 of each kind; the tool turns them into rows `actors` (`actorId`, `title`,
+`formId`, `laId`, `addedAt`, `removedAt`) and `edges` (`edgeId`, `sourceId`, `targetId`, `laId`,
+`addedAt`, `removedAt`), the most recently removed first, at most `limit` of each (100 by default,
+500 at most). `actorCount` / `edgeCount` are the intervals sim-api returned; `truncated` says rows
+were left out, by the limit or by sim-api's own cap. The last positions `xs` / `ys` the editor replays
+with are left out.
+
+`addedAt` is absent when the placement predates the journal. Titles, templates and edge ends are as
+the journal recorded them; a title is empty when the actor still exists and the caller may not see it
+(a deleted actor keeps its recorded title).
+
+```json
+{"name":"layer_timeline_get","arguments":{"layerId":"LAYER_ACTOR_ID","from":1767225600,"to":1767312000,"limit":50}}
 ```
 
 ## Contract source
@@ -45,5 +71,6 @@ than one skeleton read is refused by sim-api.
 `cmd/gen-graph-contract -profile layer-filter` from the reviewed public OpenRPC of sim-api, and
 `contracts/layer-filter-source.json` pins its revision and digest. `contracts.LayerFilterSchemas`
 refuses a projection whose methods, audience, scope, params, result fields or condition kinds
-drifted, and restates sim-api's item bounds as JSON Schema. The scripted tests are not live ACL
+drifted (nested result keys included), and restates sim-api's item bounds — the status values, the
+template list, the field conditions — as JSON Schema. The scripted tests are not live ACL
 evidence; see [live authorization checks](live-backend-acceptance.md).

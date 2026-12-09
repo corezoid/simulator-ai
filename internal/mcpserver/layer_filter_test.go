@@ -19,7 +19,7 @@ import (
 func TestLayerFilterCatalog(t *testing.T) {
 	for _, profile := range []string{"console-full", "graph-read"} {
 		tools := consoleTools(t, profile).ListTools()
-		for _, name := range []string{"layer_histogram_get", "layer_filter_match"} {
+		for _, name := range []string{"layer_histogram_get", "layer_filter_match", "layer_timeline_get"} {
 			tool := tools[name]
 			if tool == nil {
 				t.Fatalf("%s lacks %s", profile, name)
@@ -33,7 +33,7 @@ func TestLayerFilterCatalog(t *testing.T) {
 		}
 	}
 	for _, profile := range []string{"console", "graph-create"} {
-		if consoleTools(t, profile).ListTools()["layer_histogram_get"] != nil {
+		if tools := consoleTools(t, profile).ListTools(); tools["layer_histogram_get"] != nil || tools["layer_timeline_get"] != nil {
 			t.Errorf("%s grew the layer analysis tools", profile)
 		}
 	}
@@ -140,8 +140,43 @@ func TestLayerFilterMatch(t *testing.T) {
 	if (*methods)[0] != "graph/layer/filter/match" || (*sent)[0]["accId"] != "workspace" || (*sent)[0]["actorId"] != "L" {
 		t.Fatal(*methods, *sent)
 	}
-	if out["mode"] != "fail" || out["count"] != float64(600) || len(out["laIds"].([]any)) != 500 || out["truncated"] != true || out["maxLaId"] != nil {
+	if out["mode"] != "fail" || out["count"] != float64(600) || len(out["laIds"].([]any)) != 500 || out["truncated"] != true || out["maxLaId"] != float64(900) {
 		t.Fatalf("projection %v", out)
+	}
+}
+
+// The timeline turns sim-api's columns (oldest removal first) into rows, newest first, bounded by
+// limit, and leaves the positions out.
+func TestLayerTimelineGet(t *testing.T) {
+	s, sent, methods := layerFilterBackend(t, `"result":{"actorIds":["a1","a2","a3"],"titles":["One","","Three"],"formIds":[7,7,0],`+
+		`"laIds":[11,null,13],"addedAt":[100,null,300],"removedAt":[150,250,350],"xs":[1,null,3],"ys":[1,null,3],`+
+		`"edges":{"edgeIds":["e1"],"sourceIds":["a1"],"targetIds":["a2"],"laIds":[21],"addedAt":[null],"removedAt":[200]},"truncated":false}`)
+	out := callLayerTool(t, s, "layer_timeline_get", `{"layerId":"L","from":100,"to":400,"limit":2}`)
+	if (*methods)[0] != "graph/layer/timeline/get" || (*sent)[0]["accId"] != "workspace" || (*sent)[0]["actorId"] != "L" ||
+		(*sent)[0]["from"] != float64(100) || (*sent)[0]["to"] != float64(400) || (*sent)[0]["limit"] != nil {
+		t.Fatal(*methods, *sent)
+	}
+	raw, _ := json.Marshal(out)
+	if strings.Contains(string(raw), `"xs"`) || out["actorCount"] != float64(3) || out["edgeCount"] != float64(1) || out["truncated"] != true {
+		t.Fatalf("projection %s", raw)
+	}
+	actors := out["actors"].([]any)
+	first, second := actors[0].(map[string]any), actors[1].(map[string]any)
+	if len(actors) != 2 || first["actorId"] != "a3" || first["formId"] != nil || second["actorId"] != "a2" || second["addedAt"] != nil || second["laId"] != nil {
+		t.Fatalf("actors %v", actors)
+	}
+	if e := out["edges"].([]any)[0].(map[string]any); e["edgeId"] != "e1" || e["sourceId"] != "a1" || e["targetId"] != "a2" || e["addedAt"] != nil || e["removedAt"] != float64(200) {
+		t.Fatalf("edges %v", out["edges"])
+	}
+}
+
+// Columns of different lengths are a broken answer, not rows to guess at.
+func TestLayerTimelineRefusesRaggedColumns(t *testing.T) {
+	s, _, _ := layerFilterBackend(t, `"result":{"actorIds":["a1","a2"],"titles":["One"],"formIds":[7,7],"laIds":[1,2],"addedAt":[1,2],"removedAt":[5,6],`+
+		`"edges":{"edgeIds":[],"sourceIds":[],"targetIds":[],"laIds":[],"addedAt":[],"removedAt":[]},"truncated":false}`)
+	raw, _ := json.Marshal(s.HandleMessage(context.Background(), json.RawMessage(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"layer_timeline_get","arguments":{"layerId":"L"}}}`)))
+	if !strings.Contains(string(raw), `"isError":true`) || !strings.Contains(string(raw), "differ in length") {
+		t.Fatalf("ragged answer accepted: %s", raw)
 	}
 }
 
@@ -151,6 +186,7 @@ func TestLayerFilterRefusesBadArguments(t *testing.T) {
 	for name, args := range map[string]string{
 		"layer_histogram_get": `{"layerId":"L","facets":[{"facet":"form"}],"accId":"other"}`,
 		"layer_filter_match":  `{"layerId":"L","fields":[{"formId":7,"fieldId":"x","kind":"like"}]}`,
+		"layer_timeline_get":  `{"layerId":"L","limit":501}`,
 	} {
 		raw, _ := json.Marshal(s.HandleMessage(context.Background(), json.RawMessage(fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, args))))
 		if !strings.Contains(string(raw), `"isError":true`) && !strings.Contains(string(raw), `"error"`) {

@@ -24,17 +24,17 @@ func TestLayerFilterSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "77d40f53d3bafc058644390128e22fbd542dfe4b" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(LayerFilterSource)) || source.Methods != len(layerFilterParams) {
+	if source.Revision != "58e83ae2cb138c9bb088f8ef0f4f9ae4d063a602" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(LayerFilterSource)) || source.Methods != len(layerFilterParams) {
 		t.Fatal("layer filter contract source pin drift")
 	}
 }
 
 func TestLayerFilterSchemas(t *testing.T) {
-	histogram, match, err := LayerFilterSchemas()
+	histogram, match, timeline, err := LayerFilterSchemas()
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := string(histogram) + string(match)
+	all := string(histogram) + string(match) + string(timeline)
 	if strings.Contains(all, "x-validation-rules") || strings.Contains(all, `"accId"`) || strings.Contains(all, `"actorId"`) {
 		t.Fatal("schemas carry backend tags or backend names")
 	}
@@ -55,10 +55,15 @@ func TestLayerFilterSchemas(t *testing.T) {
 			`{"layerId":"L","facets":[{"facet":"form"}],"filter":{"fields":` + nine + `}}`,
 			`{"layerId":"L","facets":[{"facet":"form"}],"filter":{"owner":"me"}}`,
 			`{"layerId":"L","facets":[{"facet":"form"}],"accId":"other"}`,
+			`{"layerId":"L","facets":[{"facet":"form"}],"filter":{"statuses":["approved"]}}`,
+			`{"layerId":"L","facets":[{"facet":"form"}],"filter":{"forms":[0]}}`,
+			`{"layerId":"L","facets":[{"facet":"form"}],"filter":{"created":{"from":1,"until":2}}}`,
 		}},
 		{match, []string{`{"layerId":"L","fields":[` + cond + `]}`, `{"layerId":"L","fields":[{"formId":7,"fieldId":"kind","kind":"values","values":["a","b"]}]}`},
 			[]string{`{"layerId":"L","fields":[]}`, `{"layerId":"L","fields":` + nine + `}`, `{"layerId":"L","fields":[{"formId":7,"fieldId":"kind","kind":"values","values":[]}]}`,
 				`{"layerId":"L","fields":[{"formId":7,"fieldId":"kind","kind":"like"}]}`, `{"layerId":"L","fields":[{"formId":7,"fieldId":"x","kind":"filled","extra":1}]}`}},
+		{timeline, []string{`{"layerId":"L"}`, `{"layerId":"L","from":1,"to":2,"limit":500}`},
+			[]string{`{}`, `{"layerId":"L","limit":501}`, `{"layerId":"L","limit":0}`, `{"layerId":"L","from":"yesterday"}`, `{"layerId":"L","accId":"x"}`}},
 	} {
 		var doc any
 		if err := json.Unmarshal(tc.schema, &doc); err != nil {
@@ -100,12 +105,15 @@ func TestLayerFilterContractDrift(t *testing.T) {
 		func(s string) string { return strings.Replace(s, `"name": "timeZoneOffset"`, `"name": "tz"`, 1) },
 		func(s string) string { return strings.Replace(s, `"maxLaId"`, `"newestLaId"`, 1) },
 		func(s string) string { return strings.Replace(s, `"filled"`+"\n", `"empty"`+"\n", 1) },
+		func(s string) string { return strings.Replace(s, `"median"`, `"middle"`, 1) },
+		func(s string) string { return strings.Replace(s, `"sourceIds"`, `"fromIds"`, 1) },
+		func(s string) string { return strings.Replace(s, `"removedAt"`, `"deletedAt"`, 1) },
 	} {
 		LayerFilterSource = []byte(mutate(string(saved)))
 		if string(LayerFilterSource) == string(saved) {
 			t.Fatal("mutation did not apply")
 		}
-		if _, _, err := LayerFilterSchemas(); err == nil {
+		if _, _, _, err := LayerFilterSchemas(); err == nil {
 			t.Error("drifted contract accepted")
 		}
 	}

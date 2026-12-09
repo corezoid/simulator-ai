@@ -1,6 +1,6 @@
 {
   "source": "reviewed committed public OpenRPC projection",
-  "revision": "77d40f53d3bafc058644390128e22fbd542dfe4b",
-  "projectionSha256": "6a100492942f130f829c274d80c83da7c3ccd465909829bb1ba5357c92b8a63d",
-  "methods": 2
+  "revision": "58e83ae2cb138c9bb088f8ef0f4f9ae4d063a602",
+  "projectionSha256": "bf528fb00ac9a1857a2f57406917345241706489cabc3b169a56fce03fecc375",
+  "methods": 3
 }

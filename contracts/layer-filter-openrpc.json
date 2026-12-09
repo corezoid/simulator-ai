@@ -526,6 +526,169 @@
       },
       "x-audience": "public",
       "x-scope": "actors.readonly"
+    },
+    {
+      "name": "graph/layer/timeline/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer actor identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "from",
+          "schema": {
+            "type": "integer",
+            "description": "Only intervals overlapping [from, to): those removed after from, unix seconds; omitted is unbounded"
+          }
+        },
+        {
+          "name": "to",
+          "schema": {
+            "type": "integer",
+            "description": "Only intervals added before to (or of unknown start), unix seconds; omitted is unbounded"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "actorIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "For each interval, the actor; an actor placed and removed twice has two intervals"
+            },
+            "addedAt": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "For each interval, when the placement was added, unix seconds; null when it predates the journal"
+            },
+            "edges": {
+              "type": "object",
+              "properties": {
+                "addedAt": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "For each interval, when the edge was added to the layer, unix seconds; null when it predates the journal"
+                },
+                "edgeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "For each interval, the edge"
+                },
+                "laIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "For each interval, the edge placement identifier; null when the journal did not record it"
+                },
+                "removedAt": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "For each interval, when it was removed, unix seconds; the intervals are ordered by it, then by addedAt"
+                },
+                "sourceIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "For each interval, the edge's source actor as the journal recorded it"
+                },
+                "targetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "For each interval, the edge's target actor as the journal recorded it"
+                }
+              },
+              "description": "The edge placements that left the layer, as intervals of their own"
+            },
+            "formIds": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "For each interval, the actor's account template as the journal recorded it; 0 when not recorded"
+            },
+            "laIds": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "For each interval, the placement identifier; null when the journal did not record it"
+            },
+            "removedAt": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "For each interval, when it was removed, unix seconds; the intervals are ordered by it, then by addedAt"
+            },
+            "titles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "For each interval, the actor title as the journal recorded it; empty when not recorded, or withheld because the caller may not see the actor (a deleted actor keeps its recorded title)"
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "More than 20000 actor or edge intervals matched (only the most recently removed 20000 of each are listed), or the journal was too long to replay whole"
+            },
+            "xs": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "For each interval, X of the placement's last recorded position in graph units; null when unknown (no laId, or its move trail expired after 30 days or was never written)"
+            },
+            "ys": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "For each interval, Y of the last recorded position; null exactly when xs is null"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
     }
   ]
 }

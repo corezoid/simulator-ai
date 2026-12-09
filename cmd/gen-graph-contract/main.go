@@ -111,6 +111,6 @@ var longTaskNames = []string{"ai/long_task/prepare", "ai/long_task/get", "ai/lon
 // (sim-api CE-16489); contracts.LayoutSchemas checks the projection.
 var layoutNames = []string{"graph/layer/layout/plan", "graph/layer/layout/apply", "graph/layer/layout/revert"}
 
-// layerFilterNames are the public layer analysis methods behind layer_histogram_get and
-// layer_filter_match (sim-api CE-16488); contracts.LayerFilterSchemas checks the projection.
-var layerFilterNames = []string{"graph/layer/histogram/get", "graph/layer/filter/match"}
+// layerFilterNames are the public layer analysis methods behind layer_histogram_get,
+// layer_filter_match and layer_timeline_get (sim-api CE-16488); contracts.LayerFilterSchemas checks the projection.
+var layerFilterNames = []string{"graph/layer/histogram/get", "graph/layer/filter/match", "graph/layer/timeline/get"}

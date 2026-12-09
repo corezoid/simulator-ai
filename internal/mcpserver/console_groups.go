@@ -44,7 +44,7 @@ var consoleGroups = map[string][]string{
 		"layer_node_expand", "layer_settings_update", "layer_stats_get", "layer_compact", "layer_layout", "layer_layout_revert", "layer_prune_long_edges",
 		"layer_collapse_get", "layer_collapse_count", "layer_collapse_update",
 		// The whole layer in numbers: distributions with crossfilter, the placements passing field conditions, and what left it.
-		"layer_histogram_get", "layer_filter_match"},
+		"layer_histogram_get", "layer_filter_match", "layer_timeline_get"},
 	"smart_forms": {"smart_form_components", "smart_form_create", "smart_form_data_form_create", "smart_form_files_get",
 		"smart_form_files_update", "smart_form_files_create", "smart_form_folders_create", "smart_form_release", "smart_form_release_get",
 		"smart_form_releases_list", "smart_form_release_diff", "smart_form_release_rollback", "smart_form_file_versions_list",
