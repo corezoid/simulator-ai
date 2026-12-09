@@ -184,6 +184,8 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `layer_edges_list` | `graph-read`, `console-full` |  |
 | `layer_element_exist` | `graph-read`, `console-full` |  |
 | `layer_get` | `console`, `console-full` |  |
+| `layer_layout` |  | `console-full` |
+| `layer_layout_revert` |  | `console-full` |
 | `layer_node_expand` |  | `console`, `console-full` |
 | `layer_placements_all` | `graph-read`, `console-full` |  |
 | `layer_placements_create` |  | `console`, `console-full` |

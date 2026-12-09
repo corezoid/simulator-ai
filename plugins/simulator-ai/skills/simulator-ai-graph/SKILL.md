@@ -348,7 +348,9 @@ edges stay the way to model a process.
 | Delete an actor | `actor_delete` (trash, with its placements and edges) |
 | Move nodes to another layer | `layer_actors_move` (1–10, with edges between them) |
 | Empty a layer (actors stay) | `layer_clean` |
-| Re-lay a plain-actor layer into clusters | `layer_compact` (never on a flowchart; any size) |
+| Sort a layer into blocks by template, status or a field value, nothing overlapping | `layer_layout` (dry run first; see Group layout below) |
+| Re-lay a plain-actor layer into clusters around the actors with many incoming links | `layer_compact` (never on a flowchart; any size) |
+| Undo (or redo) a group layout | `layer_layout_revert {layerId, layoutId}` (24 hours) |
 | Remove what one `graph_build` built | `graph_build_delete {layerId, operationId}` (`console`; `dryRun` first) |
 | Drop long edges | `layer_prune_long_edges` (`dryRun` first) |
 
@@ -357,6 +359,23 @@ edge, `edge_exist {source, target, edgeTypeId}` (`edge_create` also returns an e
 that type and direction). Adding a step to a flowchart: create and place the new block next to
 the neighbours' positions, then re-point or add the edges. Confirm every delete, clean or prune
 with the user first.
+
+**Group layout.** `layer_layout` puts the layer's actors into one block per group: `groupBy`
+`{kind: "form"}` (template), `{kind: "status"}` (verified, pending, rejected, none) or
+`{kind: "field", formId, key}` (one field of one template; only that template's actors move).
+`scope.laIds` lays out a selection only; `density` `compact` or `comfortable`; `arrange` `keep`
+(blocks near their actors) or `rows` (by group name). Use it when the user wants the layer sorted
+by kind, status or value; use `layer_compact` when they want clusters around hubs (incoming links).
+Never on a flowchart layer. Pinned, open, inside-a-State, pictures, text, shapes, drawings,
+flowchart blocks and actors the user cannot see stay put (`fixed`).
+1. Call it without `apply` (a dry run, nothing moves) and show the user the groups (`label`,
+   `count`; an empty label is "no status" / "no value", `__other__` the smallest groups merged past
+   24) with `moved` and `fixed`.
+2. With their yes call it again with the same arguments, `apply: true` and that `planHash`.
+   `conflict: true` means the layer changed meanwhile and nothing moved: show the fresh plan and ask
+   again. `layoutBusy`: another layout of the layer is being written, retry.
+3. Give the user the `layoutId`: `layer_layout_revert` with it undoes the layout within 24 hours
+   (placements moved since stay, `skipped`); reverting the revert's own `layoutId` redoes it.
 
 An edge's look on one layer: `layer_edge_settings_save {actorId: <layerId>, laEdgeId: <its laId>,
 layerSettings: {lineStyle: solid|dashed|dotted, width, color: "#RRGGBB", curveStyle, name}}`

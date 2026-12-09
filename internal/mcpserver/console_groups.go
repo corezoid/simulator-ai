@@ -18,7 +18,7 @@ const groupsMeta = "simulator-ai/groups"
 // consoleGroups lists each group's tools. core is the minimum of any request: read an actor or a
 // template, find one, create or change one, comment, find a person, read a file, run a saved skill,
 // link what was made. graph builds and reads a layer; graph_extra holds the graph tools a run rarely
-// needs (holes, pencil drawings, opening a node, layer settings, the prune and compact engines), split
+// needs (holes, pencil drawings, opening a node, layer settings, the prune, compact and group layout engines), split
 // out when graph_build would have taken graph past maxGroupBytes. A new group name needs sim-api's
 // router and the Hermes relay to know it.
 var consoleGroups = map[string][]string{
@@ -41,7 +41,7 @@ var consoleGroups = map[string][]string{
 		"layer_digest"},
 	// layer_stats_get is in graph too: a large build is verified by its counts.
 	"graph_extra": {"hole_conditions_get", "hole_reopen", "edge_hole_close", "edge_hole_reopen", "layer_draw",
-		"layer_node_expand", "layer_settings_update", "layer_stats_get", "layer_compact", "layer_prune_long_edges",
+		"layer_node_expand", "layer_settings_update", "layer_stats_get", "layer_compact", "layer_layout", "layer_layout_revert", "layer_prune_long_edges",
 		"layer_collapse_get", "layer_collapse_count", "layer_collapse_update"},
 	"smart_forms": {"smart_form_components", "smart_form_create", "smart_form_data_form_create", "smart_form_files_get",
 		"smart_form_files_update", "smart_form_files_create", "smart_form_folders_create", "smart_form_release", "smart_form_release_get",

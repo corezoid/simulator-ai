@@ -1,0 +1,7 @@
+{
+  "source": "sim-api feature/CE-16489-layer-group-layout, internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline), projected by cmd/gen-graph-contract -profile layout",
+  "revision": "8bffbe669c07db1f3197535e3423b666186a8730",
+  "projectionSha256": "e6f9312afcead4ed11508cd1d34661d99c361702795df4d8c321f43a9414235b",
+  "methods": 3,
+  "note": "Pinned from the sim-api feature branch that serves graph/layer/layout/* first; re-pin from sim-api develop once it is merged there."
+}

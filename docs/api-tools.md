@@ -49,6 +49,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `graph_list` [getRelatedActors] (hierarchy by default) | `graph/list` |
 | `graph_get` [getActorLinks, getLinkedActors] | `graph/get` |
 | `layer_compact` [compactGraphLayout] · `layer_prune_long_edges` [pruneLongEdges] | layer reads + `…/positions/update` · `edge/delete` |
+| `layer_layout` (group layout by template, status or field; a dry run by default, `apply` writes the plan by its `planHash`, a stale plan writes nothing and answers the fresh one; `console-full` only) · `layer_layout_revert` (undo within 24 h; reverting a revert redoes) | `graph/layer/layout/plan` (`fields` without `moves`) + `graph/layer/layout/apply` · `graph/layer/layout/revert` (`actors.management`, `modify` on the layer; pinned in `contracts/layout-openrpc.json`) |
 
 ## Access and collaboration
 

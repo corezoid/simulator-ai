@@ -152,6 +152,7 @@ func addGraphEngines(s *server.MCPServer, c *publicapi.Client) {
 			`{"type":"object","properties":{`+layerArg+`,"maxDistance":{"type":"number","exclusiveMinimum":0},"bucketThreshold":{"type":"integer","minimum":1},"preserveParentEdges":{"type":"boolean"},"dryRun":{"type":"boolean"}},"required":["layerId"],"additionalProperties":false}`,
 			true, func(ctx context.Context, in pruneInput) (graphplan.PruneStats, error) { return prune(ctx, c, in) })
 	}
+	addLayerLayout(s, c)
 }
 
 func rawObject(v any) map[string]json.RawMessage {
