@@ -46,7 +46,7 @@ func TestLayoutSchemas(t *testing.T) {
 			[]string{`{"layerId":"L"}`, `{"groupBy":{"kind":"form"}}`, `{"layerId":"L","groupBy":{"kind":"color"}}`, `{"layerId":"L","groupBy":{}}`,
 				`{"layerId":"L","groupBy":{"kind":"form"},"scope":{"laIds":[]}}`, `{"layerId":"L","groupBy":{"kind":"form"},"scope":{"laIds":[0]}}`,
 				`{"layerId":"L","groupBy":{"kind":"form"},"density":"wide"}`, `{"layerId":"L","groupBy":{"kind":"form"},"planHash":""}`,
-				`{"layerId":"L","groupBy":{"kind":"form"},"moves":true}`}},
+				`{"layerId":"L","groupBy":{"kind":"form"},"moves":true}`, `{"layerId":"L","groupBy":{"kind":"field","formId":5,"field":"stage"}}`}},
 		{revert, []string{`{"layerId":"L","layoutId":"5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d"}`},
 			[]string{`{"layerId":"L"}`, `{"layerId":"L","layoutId":"x"}`, `{"layoutId":"5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d"}`}},
 	} {

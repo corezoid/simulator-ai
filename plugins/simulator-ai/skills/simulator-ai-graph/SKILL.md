@@ -364,7 +364,8 @@ with the user first.
 `{kind: "form"}` (template), `{kind: "status"}` (verified, pending, rejected, none) or
 `{kind: "field", formId, key}` (one field of one template; only that template's actors move). `key` is the
 field's item id for the template's own fields, `__form__<parentFormId>:<id>` for an inherited one.
-`scope.laIds` lays out a selection only; `density` `compact` or `comfortable`; `arrange` `keep`
+`scope.laIds` lays out a selection only (a layer too big for one read is refused with `invalidRequest`:
+lay out a selection); `density` `compact` (3×2 cells an actor) or `comfortable` (4×3); `arrange` `keep`
 (blocks near their actors) or `rows` (by group name). With `keep` the layer's links pull linked groups
 next to each other and turn linked actors toward their partners. Use it when the user wants the layer sorted
 by kind, status or value; use `layer_compact` when they want clusters around hubs (incoming links).

@@ -11,7 +11,7 @@ import (
 
 const layerLayoutDescription = "Lay out a layer into one block per group, nothing overlapping. groupBy kind: form (the template), " +
 	"status (verified, pending, rejected, none) or field (formId + key: one field of one template; only its actors move). " +
-	"scope.laIds: only these placements; density compact (2x2 cells an actor) or comfortable; arrange keep (each block near its " +
+	"scope.laIds: only these placements; density compact (3x2 cells an actor) or comfortable (4x3); arrange keep (each block near its " +
 	"actors) or rows (by group name). Plain actors and holes move; pinned, open, inside-a-State, pictures, text, shapes, drawings, " +
 	"flowchart blocks and actors you cannot view stay (fixed). Default is a dry run, nothing moves: plan {planHash, total, moved, " +
 	"fixed, groups [{key, label, count}]}. Show the user the groups, then call again with apply true and that planHash: exactly " +

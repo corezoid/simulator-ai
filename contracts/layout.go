@@ -80,6 +80,15 @@ func LayoutSchemas() (layout, revert json.RawMessage, err error) {
 	if kind == nil || fmt.Sprint(kind["enum"]) != "[form status field]" {
 		return nil, nil, errors.New("layout groupBy drift")
 	}
+	// A misspelt formId or key would otherwise be dropped and group by something else.
+	groupBy["additionalProperties"] = false
+	density := withoutExtensions(plan["density"]).(map[string]any)
+	if fmt.Sprint(density["enum"]) != "[compact comfortable]" {
+		return nil, nil, errors.New("layout density drift")
+	}
+	// sim-api's param text gives the cells of an earlier grid; its method doc and
+	// layoutgroups give compact 3×2 and comfortable 4×3.
+	density["description"] = "Room per actor: compact (3×2 cells) or comfortable (4×3 cells)"
 	scope, err := layoutScope(plan["scope"])
 	if err != nil {
 		return nil, nil, err
@@ -89,7 +98,7 @@ func LayoutSchemas() (layout, revert json.RawMessage, err error) {
 			"layerId":  layerIDSchema,
 			"groupBy":  groupBy,
 			"scope":    scope,
-			"density":  compact(withoutExtensions(plan["density"]), 0),
+			"density":  compact(density, 0),
 			"arrange":  compact(withoutExtensions(plan["arrange"]), 0),
 			"planHash": compact(withoutExtensions(apply["planHash"]), 0),
 			"apply": map[string]any{"type": "boolean",

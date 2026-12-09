@@ -7,9 +7,8 @@
   `…/apply`: a dry run by default answers the plan's `planHash`, totals and groups (never coordinates: the plan is
   read without `moves`); `apply: true` writes exactly that plan, and a layer changed since writes nothing and answers
   the fresh plan to review. `layer_layout_revert` (`…/revert`) undoes a layout within 24 hours and its own `layoutId`
-  redoes it. Contract pinned in `contracts/layout-openrpc.json` from sim-api `feature/CE-16489-layer-group-layout`
-  `8bffbe66` (`cmd/gen-graph-contract -profile layout`); re-pin from develop once merged. The graph skill says when to
-  use it instead of `layer_compact`.
+  redoes it. Contract pinned in `contracts/layout-openrpc.json` from sim-api develop `da34454e`
+  (`cmd/gen-graph-contract -profile layout`). The graph skill says when to use it instead of `layer_compact`.
 - CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
   `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
   and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass
