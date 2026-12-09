@@ -57,3 +57,22 @@ func TestLongTaskProfileReproducesTheProjection(t *testing.T) {
 		t.Fatalf("profile %v, reviewed %v", longTaskNames, want)
 	}
 }
+
+// The layout profile projects exactly the methods contracts.LayoutSchemas reviews, in the committed
+// projection's order.
+func TestLayoutProfileReproducesTheProjection(t *testing.T) {
+	committed, err := os.ReadFile("../../contracts/layout-openrpc.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := projectNames(committed, layoutNames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(append(got, '\n')) != string(committed) {
+		t.Fatal("the layout profile does not reproduce contracts/layout-openrpc.json")
+	}
+	if want := contracts.LayoutMethods(); !slices.Equal(slices.Sorted(slices.Values(layoutNames)), want) {
+		t.Fatalf("profile %v, reviewed %v", layoutNames, want)
+	}
+}

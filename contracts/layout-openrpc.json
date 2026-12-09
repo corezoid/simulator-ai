@@ -1,0 +1,484 @@
+{
+  "methods": [
+    {
+      "name": "graph/layer/layout/plan",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer identifier (the id of the layer actor)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "algorithm",
+          "schema": {
+            "type": "string",
+            "description": "Layout algorithm; groups is the only one",
+            "default": "groups",
+            "enum": [
+              "groups"
+            ],
+            "x-validation-rules": [
+              "oneof=groups"
+            ]
+          }
+        },
+        {
+          "name": "groupBy",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "formId": {
+                "type": "integer",
+                "description": "With kind field: the form whose field groups; only actors of this form move",
+                "minimum": 1,
+                "x-validation-rules": [
+                  "min=1"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "description": "With kind field: the field id (the key in the actors' data)",
+                "maxLength": 200,
+                "x-validation-rules": [
+                  "max=200"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "description": "What makes a group: form (the actor's form), status (verified, pending, rejected or none) or field (a value of one field of one form)",
+                "enum": [
+                  "form",
+                  "status",
+                  "field"
+                ],
+                "x-validation-rules": [
+                  "required",
+                  "oneof=form status field"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "What makes a group"
+          }
+        },
+        {
+          "name": "scope",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "laIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Lay out only these placements (laId) — every other placement stays and is an obstacle. Absent: the whole layer",
+                "x-validation-rules": [
+                  "min=1",
+                  "max=20000",
+                  "dive",
+                  "min=1"
+                ]
+              }
+            },
+            "description": "Which placements to lay out. Absent: the whole layer"
+          }
+        },
+        {
+          "name": "density",
+          "schema": {
+            "type": "string",
+            "description": "Room per actor: compact (2×2 cells) or comfortable (3×2 cells)",
+            "default": "compact",
+            "enum": [
+              "compact",
+              "comfortable"
+            ],
+            "x-validation-rules": [
+              "oneof=compact comfortable"
+            ]
+          }
+        },
+        {
+          "name": "arrange",
+          "schema": {
+            "type": "string",
+            "description": "Where the blocks go: keep (each near where its actors were, largest first) or rows (in rows by group name from the top-left of the actors)",
+            "default": "keep",
+            "enum": [
+              "keep",
+              "rows"
+            ],
+            "x-validation-rules": [
+              "oneof=keep rows"
+            ]
+          }
+        },
+        {
+          "name": "fields",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Projection of the answer: any of planHash, total, moved, fixed, groups, moves. Absent: all"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "fixed": {
+              "type": "integer",
+              "description": "Placements in scope that stay: pinned, open, inside a State, pictures, text, shapes, flowchart blocks, actors you cannot view, and in field mode actors of other forms"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "box": {
+                    "type": "object",
+                    "properties": {
+                      "x1": {
+                        "type": "number",
+                        "description": "Left edge, graph units"
+                      },
+                      "x2": {
+                        "type": "number",
+                        "description": "Right edge, graph units"
+                      },
+                      "y1": {
+                        "type": "number",
+                        "description": "Top edge, graph units"
+                      },
+                      "y2": {
+                        "type": "number",
+                        "description": "Bottom edge, graph units"
+                      }
+                    },
+                    "description": "The group's block on grid lines, the label row on top included"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "Actors in the group"
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "Group key: the form id, the status, or the field value as text; empty for actors with no status or no value; __other__ for the smallest groups merged when there are more than 24"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Group name: the form title, the field option title, the status; empty for the empty key and for __other__ (the client words them)"
+                  }
+                }
+              },
+              "description": "The blocks, in the order they were placed"
+            },
+            "moved": {
+              "type": "integer",
+              "description": "Placements that move"
+            },
+            "moves": {
+              "type": "object",
+              "properties": {
+                "laIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Placements that move (laId), ascending"
+                },
+                "xs": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "New x of each placement in laIds (the center, graph units)"
+                },
+                "ys": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "New y of each placement in laIds"
+                }
+              },
+              "description": "The moves, as three parallel arrays"
+            },
+            "planHash": {
+              "type": "string",
+              "description": "Identifies the plan; send it to graph/layer/layout/apply with the same params"
+            },
+            "total": {
+              "type": "integer",
+              "description": "Placements in scope with a position"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "graph/layer/layout/apply",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer identifier (the id of the layer actor)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "algorithm",
+          "schema": {
+            "type": "string",
+            "description": "Layout algorithm; groups is the only one",
+            "default": "groups",
+            "enum": [
+              "groups"
+            ],
+            "x-validation-rules": [
+              "oneof=groups"
+            ]
+          }
+        },
+        {
+          "name": "groupBy",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "formId": {
+                "type": "integer",
+                "description": "With kind field: the form whose field groups; only actors of this form move",
+                "minimum": 1,
+                "x-validation-rules": [
+                  "min=1"
+                ]
+              },
+              "key": {
+                "type": "string",
+                "description": "With kind field: the field id (the key in the actors' data)",
+                "maxLength": 200,
+                "x-validation-rules": [
+                  "max=200"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "description": "What makes a group: form (the actor's form), status (verified, pending, rejected or none) or field (a value of one field of one form)",
+                "enum": [
+                  "form",
+                  "status",
+                  "field"
+                ],
+                "x-validation-rules": [
+                  "required",
+                  "oneof=form status field"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "description": "What makes a group — as in the plan"
+          }
+        },
+        {
+          "name": "scope",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "laIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Lay out only these placements (laId) — every other placement stays and is an obstacle. Absent: the whole layer",
+                "x-validation-rules": [
+                  "min=1",
+                  "max=20000",
+                  "dive",
+                  "min=1"
+                ]
+              }
+            },
+            "description": "Which placements to lay out — as in the plan"
+          }
+        },
+        {
+          "name": "density",
+          "schema": {
+            "type": "string",
+            "description": "Room per actor — as in the plan",
+            "default": "compact",
+            "enum": [
+              "compact",
+              "comfortable"
+            ],
+            "x-validation-rules": [
+              "oneof=compact comfortable"
+            ]
+          }
+        },
+        {
+          "name": "arrange",
+          "schema": {
+            "type": "string",
+            "description": "Where the blocks go — as in the plan",
+            "default": "keep",
+            "enum": [
+              "keep",
+              "rows"
+            ],
+            "x-validation-rules": [
+              "oneof=keep rows"
+            ]
+          }
+        },
+        {
+          "name": "planHash",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "planHash of the plan to apply",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=200"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "layoutId": {
+              "type": "string",
+              "description": "Identifies this layout for 24 hours: graph/layer/layout/revert with it undoes it"
+            },
+            "moved": {
+              "type": "integer",
+              "description": "Placements moved"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "graph/layer/layout/revert",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer identifier (the id of the layer actor)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "layoutId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "layoutId from graph/layer/layout/apply or from an earlier revert (reverting a revert redoes the layout)",
+            "x-validation-rules": [
+              "required",
+              "uuid"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "layoutId": {
+              "type": "string",
+              "description": "Identifies this revert for 24 hours: reverting it redoes the layout"
+            },
+            "restored": {
+              "type": "integer",
+              "description": "Placements moved back"
+            },
+            "skipped": {
+              "type": "integer",
+              "description": "Placements left where they are: moved (or removed) since the layout"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    }
+  ]
+}

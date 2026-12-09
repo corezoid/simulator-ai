@@ -50,7 +50,7 @@ func projectNames(raw []byte, selectedNames []string) ([]byte, error) {
 }
 
 func main() {
-	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command or long-tasks")
+	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks or layout")
 	input := flag.String("input", "", "reviewed local public OpenRPC artifact")
 	revision := flag.String("revision", "", "reviewed backend commit")
 	output := flag.String("output", "contracts/graph-openrpc.json", "projection destination")
@@ -79,6 +79,8 @@ func main() {
 		selected = []string{"ai/console/command"}
 	} else if *profile == "long-tasks" {
 		selected = longTaskNames
+	} else if *profile == "layout" {
+		selected = layoutNames
 	} else if *profile != "read" {
 		fail(fmt.Errorf("unsupported profile"))
 	}
@@ -102,3 +104,7 @@ var collapseNames = []string{"graph/layer/collapse/children", "graph/layer/colla
 // contracts.LongTaskSchemas checks the projection.
 var longTaskNames = []string{"ai/long_task/prepare", "ai/long_task/get", "ai/long_task/list", "ai/long_task/message",
 	"ai/long_task/source/add", "ai/long_task/cancel", "ai/long_task/kinds"}
+
+// layoutNames are the public group-layout methods behind layer_layout and layer_layout_revert
+// (sim-api CE-16489); contracts.LayoutSchemas checks the projection.
+var layoutNames = []string{"graph/layer/layout/plan", "graph/layer/layout/apply", "graph/layer/layout/revert"}
