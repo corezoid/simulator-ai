@@ -46,6 +46,8 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `layer_positions_update` [updateLayerPositions] · `layer_actors_move` [moveActors] · `layer_clean` [cleanGraphLayer] | `…/positions/update` · `…/actors/move` · `graph/layer/clean` |
 | `layer_element_exist` [existLayerElement] · `layer_actors_search` [searchLayerActors] | `graph/layer/element/exist` · `graph/layer/actors/search/list` |
 | `layer_stats_get` [layerStats] | `graph/layer/stats/get` |
+| `layer_histogram_get` | `graph/layer/histogram/get` ([layer analysis](layer-filter.md)) |
+| `layer_filter_match` | `graph/layer/filter/match` ([layer analysis](layer-filter.md)) |
 | `graph_list` [getRelatedActors] (hierarchy by default) | `graph/list` |
 | `graph_get` [getActorLinks, getLinkedActors] | `graph/get` |
 | `layer_compact` [compactGraphLayout] · `layer_prune_long_edges` [pruneLongEdges] | layer reads + `…/positions/update` · `edge/delete` |

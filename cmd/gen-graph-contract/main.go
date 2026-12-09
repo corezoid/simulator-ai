@@ -50,7 +50,7 @@ func projectNames(raw []byte, selectedNames []string) ([]byte, error) {
 }
 
 func main() {
-	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks or layout")
+	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks, layout or layer-filter")
 	input := flag.String("input", "", "reviewed local public OpenRPC artifact")
 	revision := flag.String("revision", "", "reviewed backend commit")
 	output := flag.String("output", "contracts/graph-openrpc.json", "projection destination")
@@ -71,6 +71,8 @@ func main() {
 		selected = []string{"reaction/stats/get"}
 	} else if *profile == "layer-stats" {
 		selected = []string{"graph/layer/stats/get"}
+	} else if *profile == "layer-filter" {
+		selected = layerFilterNames
 	} else if *profile == "dashboard" {
 		selected = []string{"dashboard/get"}
 	} else if *profile == "collapse" {
@@ -108,3 +110,7 @@ var longTaskNames = []string{"ai/long_task/prepare", "ai/long_task/get", "ai/lon
 // layoutNames are the public group-layout methods behind layer_layout and layer_layout_revert
 // (sim-api CE-16489); contracts.LayoutSchemas checks the projection.
 var layoutNames = []string{"graph/layer/layout/plan", "graph/layer/layout/apply", "graph/layer/layout/revert"}
+
+// layerFilterNames are the public layer analysis methods behind layer_histogram_get and
+// layer_filter_match (sim-api CE-16488); contracts.LayerFilterSchemas checks the projection.
+var layerFilterNames = []string{"graph/layer/histogram/get", "graph/layer/filter/match"}

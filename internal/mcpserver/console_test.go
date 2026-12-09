@@ -133,7 +133,7 @@ func TestConsoleCatalog(t *testing.T) {
 		"form_fields_patch,form_get,form_linked_get,form_status_update,form_update,forms_count,forms_list,forms_tree_get,graph_build,graph_build_delete," +
 		"graph_export_create,graph_file_upload,graph_get,graph_import_create,graph_list,graph_path_find,graph_traverse,graph_tree_get,group_actor_stats_get,groups_list,history_list,hole_close," +
 		"hole_conditions_get,hole_reopen,layer_actors_move,layer_actors_search,layer_clean,layer_collapse_count,layer_collapse_get,layer_collapse_update," +
-		"layer_compact,layer_create,layer_digest,layer_draw,layer_edge_settings_save,layer_edges_list,layer_element_exist,layer_get,layer_layout,layer_layout_revert,layer_node_expand,layer_placements_all," +
+		"layer_compact,layer_create,layer_digest,layer_draw,layer_edge_settings_save,layer_edges_list,layer_element_exist,layer_filter_match,layer_get,layer_histogram_get,layer_layout,layer_layout_revert,layer_node_expand,layer_placements_all," +
 		"layer_placements_create,layer_placements_list,layer_placements_manage,layer_positions_update,layer_prune_long_edges,layer_settings_update," +
 		"layer_skeleton_get,layer_stats_get,layer_viewport,long_task_add_source,long_task_cancel,long_task_get,long_task_kinds,long_task_list,long_task_message,long_task_prepare,meet_transcription_list,memory_get,memory_save,ontology_apply,ontology_get,public_link_create," +
 		"public_link_get,public_link_revoke,reaction_create,reaction_delete,reaction_update,reactions_count,reactions_list,reactions_mark_read," +

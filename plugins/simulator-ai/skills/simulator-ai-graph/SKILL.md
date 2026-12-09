@@ -1,6 +1,6 @@
 ---
 name: simulator-ai-graph
-description: "Draw or read a layer or flowchart, what is on it, how many: Simulator nodes, edges, settings, holes, collapse, export. Triggers: \"build a flowchart\", \"що на шарі\", \"підсумуй шар\", \"свернуть ветку\"."
+description: "Draw or read a layer or flowchart: what is on it, how it splits, nodes, edges, holes, collapse, export. Triggers: \"build a flowchart\", \"що на шарі\", \"підсумуй шар\", \"свернуть ветку\"."
 ---
 
 Use the installed `simulator-ai` catalog. `console` draws and reads flowcharts (`flowchart_*`,
@@ -74,6 +74,32 @@ read further only for what they say is left out (`full: true`).
   paged and repeat on every page, so ask for them in a separate call.
 - A short page does not prove the end: follow `hasMore`/`offset` under a finite budget and say
   when the read is incomplete.
+
+## Layer analysis: how a layer splits, which placements pass
+
+For a question about the WHOLE layer by numbers — "how many tasks per status", "who was created
+last week", "what score do the orders have", "which deals are over 10 000" — read the server's
+aggregate, never page placements and count them yourself (a page is not the layer).
+
+- `layer_histogram_get {layerId, facets, filter?, timeZoneOffset?}` — distributions in one call.
+  Facets: `form` (templates, with titles), `status`, `created` / `changed` (actor dates), `placed`
+  (put on the layer), `field` (`formId` + `fieldId`). Take `formId` and field ids from `form_get`
+  (or the `form` facet first); a field's `class` decides what it answers: `number` / `date` as
+  buckets with min/max/median, `values` / `check` / `text` (filled/empty) as counts. `total` is the
+  actors the caller may see (each once), `matched` those passing `filter`; a facet's own `matched`
+  ignores that facet's condition, so "of the verified ones, how do they split by template" is ONE
+  call: `filter: {statuses: ["verified"]}`, facet `form`. Dates are unix seconds; pass the user's
+  `timeZoneOffset` (JavaScript sign, Kyiv summer `-180`) when days or weeks matter.
+- `layer_filter_match {layerId, fields}` — WHICH placements pass up to 8 field conditions
+  (`range` `[min, max)`, `values`, `filled`): `mode` pass|fail names the side `laIds` lists (the
+  shorter one; with `fail` every OTHER actor placement passes), `count` that side's size. Then read
+  the rows you need by `laId` (`layer_placements_list`, `graph_elements_get`). For a count of
+  actors, use the histogram's `matched` instead — an actor placed twice has two laIds.
+- Both leave out what the caller cannot see and the layer's decoration (holes, text, images,
+  drawings). Say so when it matters: "of the actors you can see". A refusal for a layer too large
+  to filter means: narrow by histogram, or by `actors_filter` on the template.
+- `layer_digest` stays the first call to SUMMARISE a layer (structure, fields, money); the
+  histogram answers how the layer is distributed, the mask which placements match.
 
 ## Show the user on their screen
 
@@ -414,8 +440,9 @@ Both need the `import_export:management` workspace permission.
 - `graph-read` adds read-only native metadata: `graph_system_form_get` (Graphs/Layers ids),
   `graph_edge_types_list`, `flowchart_blocks_search`, `graph_elements_get` (exact geometry of
   known node/edge laIds, 1–100 per call) and `graph_layer_stats_get` (with
-  `SIMULATOR_AI_ACTOR` it is the only tool and takes `{}`), and the collapse reads
-  `layer_collapse_get` / `layer_collapse_count` (the folding itself is the console's).
+  `SIMULATOR_AI_ACTOR` it is the only tool and takes `{}`), the collapse reads
+  `layer_collapse_get` / `layer_collapse_count` (the folding itself is the console's), and the
+  layer analysis `layer_histogram_get` / `layer_filter_match` (section above).
 - `graph-create` creates a flowchart with recovery receipts: `graph_flowchart_plan` (the
   plan: positions and payloads) → `graph_actor_create` → `graph_edge_create` →
   `graph_placements_create`. Give every write its own stable `operationId`, save the plan and

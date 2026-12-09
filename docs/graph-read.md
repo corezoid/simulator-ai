@@ -78,3 +78,5 @@ profile separation and real stdio calls against a scripted loopback public API. 
 are not live workspace ACL/revoke or Graph Editor acceptance evidence. Hosted CI runs the scripted checks; it does not replace live acceptance.
 
 `graph_layer_stats_get` adds six recipient-eligible [layer counters](layer-stats.md). Host-bound graph-read exposes only this statistics tool with `{}`.
+
+`layer_histogram_get` and `layer_filter_match` read a whole layer's distributions and field masks ([layer analysis](layer-filter.md)).

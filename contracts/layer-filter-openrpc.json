@@ -1,0 +1,531 @@
+{
+  "methods": [
+    {
+      "name": "graph/layer/histogram/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer actor identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "facets",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "buckets": {
+                  "type": "integer",
+                  "description": "Number field: how many bars to aim at (default 20); the width is rounded to 1, 2 or 5 x 10^k",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "x-validation-rules": [
+                    "min=1",
+                    "max=100"
+                  ]
+                },
+                "facet": {
+                  "type": "string",
+                  "description": "Facet: form (account template), status, created (actor createdAt), changed (actor updatedAt), placed (placement createdAt), field (a form field, named by formId and fieldId)",
+                  "enum": [
+                    "form",
+                    "status",
+                    "created",
+                    "changed",
+                    "placed",
+                    "field"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=form status created changed placed field"
+                  ]
+                },
+                "fieldId": {
+                  "type": "string",
+                  "description": "field: the field id",
+                  "maxLength": 256,
+                  "x-validation-rules": [
+                    "max=256"
+                  ]
+                },
+                "formId": {
+                  "type": "integer",
+                  "description": "field: the account template of the field; its facet counts only actors of this template",
+                  "minimum": 1,
+                  "x-validation-rules": [
+                    "min=1"
+                  ]
+                },
+                "step": {
+                  "type": "string",
+                  "description": "Date facets (created, changed, placed, a date field): bucket width, auto when omitted; auto picks by the span (day up to 62 bars, week up to 106, month up to 120, else year). auto and year always answer: values outside the densest span that fits go into the first or last bar, widened to hold them. An explicit day, week or month step needing more than 400 bars is invalid params",
+                  "default": "auto",
+                  "enum": [
+                    "auto",
+                    "day",
+                    "week",
+                    "month",
+                    "year"
+                  ],
+                  "x-validation-rules": [
+                    "oneof=auto day week month year"
+                  ]
+                }
+              },
+              "required": [
+                "facet"
+              ]
+            },
+            "description": "Facets to aggregate (1..16)",
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=16",
+              "dive"
+            ]
+          }
+        },
+        {
+          "name": "filter",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "changed": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "integer",
+                    "description": "Inclusive start, unix seconds; omitted is unbounded"
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Exclusive end, unix seconds; omitted is unbounded"
+                  }
+                },
+                "description": "Only actors last changed in this window (actor updatedAt); an actor never changed passes no window"
+              },
+              "created": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "integer",
+                    "description": "Inclusive start, unix seconds; omitted is unbounded"
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Exclusive end, unix seconds; omitted is unbounded"
+                  }
+                },
+                "description": "Only actors created in this window (actor createdAt)"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fieldId": {
+                      "type": "string",
+                      "description": "Field id (the key under which actors store its value in data)",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "x-validation-rules": [
+                        "required",
+                        "min=1",
+                        "max=256"
+                      ]
+                    },
+                    "filled": {
+                      "type": "boolean",
+                      "description": "filled: true keeps actors with the field filled in, false those with it empty or absent"
+                    },
+                    "formId": {
+                      "type": "integer",
+                      "description": "Account template the field belongs to; an actor of another template never passes the condition",
+                      "minimum": 1,
+                      "x-validation-rules": [
+                        "required",
+                        "min=1"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "Condition kind: range (number or date field: min \u003c= value \u003c max), values (option field or checkbox: the value is one of values), filled (any field: it is filled in, or empty)",
+                      "enum": [
+                        "range",
+                        "values",
+                        "filled"
+                      ],
+                      "x-validation-rules": [
+                        "required",
+                        "oneof=range values filled"
+                      ]
+                    },
+                    "max": {
+                      "type": "number",
+                      "description": "range: exclusive upper bound (a date field in unix seconds); omitted is unbounded"
+                    },
+                    "min": {
+                      "type": "number",
+                      "description": "range: inclusive lower bound (a date field in unix seconds); omitted is unbounded. At least one of min and max"
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "values: the option values that pass, any of them (1..100); a checkbox takes true and false",
+                      "x-validation-rules": [
+                        "max=100",
+                        "dive",
+                        "max=1000"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "formId",
+                    "fieldId",
+                    "kind"
+                  ]
+                },
+                "description": "Conditions on form fields, all of which must pass (0..8)",
+                "x-validation-rules": [
+                  "max=8",
+                  "dive"
+                ]
+              },
+              "forms": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Only actors of one of these account templates",
+                "x-validation-rules": [
+                  "max=500",
+                  "dive",
+                  "min=1"
+                ]
+              },
+              "placed": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "integer",
+                    "description": "Inclusive start, unix seconds; omitted is unbounded"
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Exclusive end, unix seconds; omitted is unbounded"
+                  }
+                },
+                "description": "Only actors placed on the layer in this window (the first placement's createdAt); an old placement without a time passes no window"
+              },
+              "statuses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Only actors with one of these statuses; none is an actor without a status",
+                "x-validation-rules": [
+                  "max=4",
+                  "dive",
+                  "oneof=verified pending rejected none"
+                ]
+              }
+            },
+            "description": "The selection that matched counts follow; omitted selects every actor"
+          }
+        },
+        {
+          "name": "timeZoneOffset",
+          "schema": {
+            "type": "integer",
+            "description": "Timezone offset in minutes that day, week, month and year boundaries follow, with the JavaScript Date#getTimezoneOffset sign, UTC minus local (Kyiv summer -180), -840..720; a fixed offset, DST is not followed",
+            "minimum": -840,
+            "maximum": 720,
+            "x-validation-rules": [
+              "min=-840",
+              "max=720"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "facets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "buckets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "description": "Actors in the bar"
+                        },
+                        "from": {
+                          "type": "number",
+                          "description": "Inclusive start: unix seconds for a date facet, the field's value for a number field"
+                        },
+                        "matched": {
+                          "type": "integer",
+                          "description": "Actors in the bar that pass every filter condition except this facet's own (crossfilter)"
+                        },
+                        "to": {
+                          "type": "number",
+                          "description": "Exclusive end; [from, to) sent back as a range condition selects exactly this bar"
+                        }
+                      }
+                    },
+                    "description": "Date facets and number fields: dense bars from the minimum to the maximum, empty ones included"
+                  },
+                  "class": {
+                    "type": "string",
+                    "description": "field: how the field is read, from the form structure: number (edit int/float), date (calendar), values (select, multiSelect, radio), check (checkbox), text (any other field: filled / empty)"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "Actors with a value in this facet (a date facet skips unknown dates, a field facet counts actors of its template)"
+                  },
+                  "facet": {
+                    "type": "string",
+                    "description": "The facet, as requested"
+                  },
+                  "fieldId": {
+                    "type": "string",
+                    "description": "field: the field id"
+                  },
+                  "formId": {
+                    "type": "integer",
+                    "description": "field: the account template"
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "Date facets and number fields: largest value"
+                  },
+                  "median": {
+                    "type": "number",
+                    "description": "Date facets and number fields: median value (the lower middle of an even count)"
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "Date facets and number fields: smallest value (unix seconds for dates)"
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "Date facets: the bucket width used (auto resolved)"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "color": {
+                          "type": "string",
+                          "description": "form: the account template's color"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "description": "Actors in the category (a multi-select actor counts in each of its options)"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "The category: a form id (form), verified / pending / rejected / none (status), an option value (option field), true / false (checkbox), filled / empty (other fields)"
+                        },
+                        "matched": {
+                          "type": "integer",
+                          "description": "Actors in the category that pass every filter condition except this facet's own (crossfilter)"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "form: the account template's title"
+                        }
+                      }
+                    },
+                    "description": "form, status and option, checkbox and text fields: the categories, most actors first (statuses, true / false and filled / empty always all, in that order)"
+                  }
+                }
+              },
+              "description": "One per requested facet, in request order"
+            },
+            "matched": {
+              "type": "integer",
+              "description": "Of them, the actors that pass every filter condition"
+            },
+            "total": {
+              "type": "integer",
+              "description": "Actors on the layer the caller may see (one per actor, decoration such as text, images, State, drawings and holes excluded)"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "graph/layer/filter/match",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Layer actor identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "fields",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fieldId": {
+                  "type": "string",
+                  "description": "Field id (the key under which actors store its value in data)",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "x-validation-rules": [
+                    "required",
+                    "min=1",
+                    "max=256"
+                  ]
+                },
+                "filled": {
+                  "type": "boolean",
+                  "description": "filled: true keeps actors with the field filled in, false those with it empty or absent"
+                },
+                "formId": {
+                  "type": "integer",
+                  "description": "Account template the field belongs to; an actor of another template never passes the condition",
+                  "minimum": 1,
+                  "x-validation-rules": [
+                    "required",
+                    "min=1"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Condition kind: range (number or date field: min \u003c= value \u003c max), values (option field or checkbox: the value is one of values), filled (any field: it is filled in, or empty)",
+                  "enum": [
+                    "range",
+                    "values",
+                    "filled"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=range values filled"
+                  ]
+                },
+                "max": {
+                  "type": "number",
+                  "description": "range: exclusive upper bound (a date field in unix seconds); omitted is unbounded"
+                },
+                "min": {
+                  "type": "number",
+                  "description": "range: inclusive lower bound (a date field in unix seconds); omitted is unbounded. At least one of min and max"
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "values: the option values that pass, any of them (1..100); a checkbox takes true and false",
+                  "x-validation-rules": [
+                    "max=100",
+                    "dive",
+                    "max=1000"
+                  ]
+                }
+              },
+              "required": [
+                "formId",
+                "fieldId",
+                "kind"
+              ]
+            },
+            "description": "Conditions on form fields, all of which must pass (1..8); the same model as filter.fields of graph/layer/histogram/get",
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=8",
+              "dive"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "laIds": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Actor placement identifiers (laId), ascending. Every placement of an actor placed twice is listed; a placement whose actor the caller may not see fails; decoration (text, images, State, drawings, holes) is in neither list"
+            },
+            "maxLaId": {
+              "type": "integer",
+              "description": "The newest actor placement (laId) this answer considered, 0 on a layer with none. laIds only grow, so a placement with a greater laId was put on the layer after this answer: it is in neither list and the answer says nothing about it (neither pass nor fail) until asked again"
+            },
+            "mode": {
+              "type": "string",
+              "description": "Which list laIds is: pass (the placements that pass; every other actor placement fails) or fail (the placements that fail; every other actor placement passes) — whichever is shorter, pass on a tie"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    }
+  ]
+}
