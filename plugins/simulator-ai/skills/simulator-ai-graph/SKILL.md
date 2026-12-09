@@ -362,9 +362,11 @@ with the user first.
 
 **Group layout.** `layer_layout` puts the layer's actors into one block per group: `groupBy`
 `{kind: "form"}` (template), `{kind: "status"}` (verified, pending, rejected, none) or
-`{kind: "field", formId, key}` (one field of one template; only that template's actors move).
+`{kind: "field", formId, key}` (one field of one template; only that template's actors move). `key` is the
+field's item id for the template's own fields, `__form__<parentFormId>:<id>` for an inherited one.
 `scope.laIds` lays out a selection only; `density` `compact` or `comfortable`; `arrange` `keep`
-(blocks near their actors) or `rows` (by group name). Use it when the user wants the layer sorted
+(blocks near their actors) or `rows` (by group name). With `keep` the layer's links pull linked groups
+next to each other and turn linked actors toward their partners. Use it when the user wants the layer sorted
 by kind, status or value; use `layer_compact` when they want clusters around hubs (incoming links).
 Never on a flowchart layer. Pinned, open, inside-a-State, pictures, text, shapes, drawings,
 flowchart blocks and actors the user cannot see stay put (`fixed`).
