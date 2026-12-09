@@ -102,10 +102,14 @@ aggregate, never page placements and count them yourself (a page is not the laye
   `removedAt` (unix seconds), newest removal first, `limit` rows of each (100, at most 500);
   `from`/`to` keep the intervals overlapping that window. What is still on the layer is not here:
   combine with `layer_placements_list` / `layer_edges_list` for "what was on the layer on <date>".
-  `addedAt` absent = placed before the history journal; an empty title = withheld from the caller.
-- The histogram and the mask leave out what the caller cannot see and the layer's decoration (holes, text, images,
-  drawings). Say so when it matters: "of the actors you can see". A refusal for a layer too large
-  to filter means: narrow by histogram, or by `actors_filter` on the template.
+  `addedAt` absent = placed before the history journal; an empty title = not recorded, or withheld
+  from the caller.
+- Both skip the layer's decoration (holes, text, images, drawings) AND flowchart nodes (placements
+  with a `blockId`): on a flowchart layer they answer empty — summarise it with `layer_digest` /
+  `layer_stats_get` instead. The histogram leaves out actors the caller cannot see; the mask puts
+  them on the FAIL side, so pass + fail is not "the actors you can see". Say "of the actors you can
+  see" when it matters. A refusal for a layer too large to filter means: narrow by histogram, or by
+  `actors_filter` on the template.
 - `layer_digest` stays the first call to SUMMARISE a layer (structure, fields, money); the
   histogram answers how the layer is distributed, the mask which placements match.
 

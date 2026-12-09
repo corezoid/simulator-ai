@@ -149,7 +149,8 @@ func layerFilterColumns(props map[string]any) error {
 	formItems["minimum"], forms["maxItems"] = 1, maxFilterForms
 	for _, name := range []string{"created", "changed", "placed"} {
 		window, ok := props[name].(map[string]any)
-		if !ok || window["type"] != "object" {
+		bounds, _ := window["properties"].(map[string]any)
+		if !ok || window["type"] != "object" || !slices.Equal(slices.Sorted(maps.Keys(bounds)), []string{"from", "to"}) {
 			return errors.New("layer filter window drift")
 		}
 		window["additionalProperties"] = false

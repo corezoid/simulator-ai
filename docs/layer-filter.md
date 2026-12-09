@@ -9,9 +9,11 @@ host configuration: the tools take `layerId` and inject `accId`.
 
 ## What counts
 
-Only actor placements: holes, text, images, drawings, the system forms `State` and `FlowchartBlock`
-and actors inside a block are left out. An actor the caller may not see is neither counted nor
-matched — a condition never reveals what such an actor holds. API users do not inherit a person's
+Only actor placements: holes, text, images, drawings, the system form `State` and flowchart nodes
+(placements with a `blockId`, the `FlowchartBlock` form) are left out — a flowchart layer reads as
+empty, so summarise it with `layer_digest` / `layer_stats_get`. The histogram neither counts nor
+matches an actor the caller may not see; the mask puts its placements on the fail side. A
+condition never reveals what such an actor holds. API users do not inherit a person's
 recipients.
 
 ## `layer_histogram_get`
@@ -27,9 +29,13 @@ dense `buckets` with `min` / `max` / `median`; dates follow `step` (`auto` by de
 `timeZoneOffset` minutes (JavaScript sign).
 
 The tool leaves out the template `color` the panel draws with and keeps at most 50 `values` per
-facet (`moreValues` counts the rest, the smallest). Buckets are not cut: sim-api answers at most 400
+facet (`moreValues` counts the rest; form and option values come most actors first, `status`,
+`check` and `text` in their fixed order). Buckets are not cut: sim-api answers at most 400
 bars per facet (an explicit `day` / `week` / `month` that would need more is refused; `auto` and
 `year` always answer).
+
+Tool arguments are capped at 32 KB, below what the schema could express (8 conditions × 100
+values).
 
 ## `layer_filter_match`
 

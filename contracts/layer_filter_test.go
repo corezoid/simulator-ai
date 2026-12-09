@@ -106,6 +106,7 @@ func TestLayerFilterContractDrift(t *testing.T) {
 		func(s string) string { return strings.Replace(s, `"maxLaId"`, `"newestLaId"`, 1) },
 		func(s string) string { return strings.Replace(s, `"filled"`+"\n", `"empty"`+"\n", 1) },
 		func(s string) string { return strings.Replace(s, `"median"`, `"middle"`, 1) },
+		func(s string) string { return strings.Replace(s, `"from"`, `"since"`, 1) },
 		func(s string) string { return strings.Replace(s, `"sourceIds"`, `"fromIds"`, 1) },
 		func(s string) string { return strings.Replace(s, `"removedAt"`, `"deletedAt"`, 1) },
 	} {
