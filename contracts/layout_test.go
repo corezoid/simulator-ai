@@ -36,6 +36,9 @@ func TestLayoutSchemas(t *testing.T) {
 	if strings.Contains(all, "x-validation-rules") || strings.Contains(all, `"accId"`) || strings.Contains(all, `"actorId"`) || strings.Contains(all, `"fields"`) {
 		t.Fatal("schemas carry backend tags, backend names or the plan projection")
 	}
+	if !strings.Contains(string(layout), "compact (3×2 cells) or comfortable (4×3 cells") {
+		t.Fatal("density describes the old cell sizes")
+	}
 	for _, tc := range []struct {
 		schema []byte
 		valid  []string
