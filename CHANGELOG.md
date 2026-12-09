@@ -2,12 +2,35 @@
 
 ## [Unreleased]
 
+- Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU
+  reference is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config`
+  `{provider, ccpUrl, phone, immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`,
+  `labels`, the `invoke` commands, the `ready`/`changed`/`failed` events and the states; the examples
+  `E39-amazon-connect` and `E40-onfido` join the embedded examples. `smart_form_page_render` names the widget
+  providers whose lists the render hands the page (`integrations.widgets`: `amazonConnect` for any page with an
+  `IntegrationWidget`, once the workspace allows an instance) beside the analytics providers, never the allowed
+  instances; Onfido needs no workspace list, so it is never named there. The
+  `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow an Amazon
+  Connect instance; Onfido's SDK token is always a binding to the view model the page's backend fills, never a
+  value in the page, and `complete` is not a verdict; either widget starts only on a published runtime page.
 - CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
   `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
   and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass
   them through; the graph skill explains them. No tool writes them.
 - CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
   across long-period windows. Public schemas, tool descriptions and finance guidance updated.
+- Smart Forms integrations: Google Analytics 4 (`googleAnalytics`) next to PostHog. The pinned `application/create`
+  and `application/env/list` results in `contracts/smartforms-openrpc.json` carry `envs[].integrations.googleAnalytics`
+  (`{enabled, measurementId, debugMode?, serverContainerUrl?}`) from the backend's public contract on develop; nothing
+  else in the projection changes, and `smartforms-source.json` records that revision and the hash of its baseline. The
+  CDU reference is regenerated from the backend's and the frontend's develop: `Integration.provider` takes
+  `googleAnalytics`, consent is one answer for every provider on the page, `ignored` is a second configuration of the
+  same provider only, `IntegrationSettings.saved` carries `disabledProviders` and `hosts.googleAnalytics`, and the
+  example `E38-analytics-ga4` (both providers on one page) joins the embedded examples. The `simulator-ai-smart-forms`
+  skill says one block per provider, GA4's Measurement ID and server-side Tag Manager container are the environment's
+  (never the block's props), GA4's event and property name limits, and that an admin can turn one provider off.
+  `smart_form_page_render` already names whichever providers a render hands the runtime: its test and the Smart Forms
+  tools' test now feed a Measurement ID and a server container too, and neither reaches any tool output.
 
 ## [0.3.0] - 2026-12-03
 

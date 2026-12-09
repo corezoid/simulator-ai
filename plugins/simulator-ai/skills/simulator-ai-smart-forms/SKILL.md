@@ -187,16 +187,18 @@ The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 
 ## Integrations (product analytics)
 
-Only when the user asks for it. A page hands its views and events to the service enabled for its
-Smart Form through one invisible `Integration` block (it renders nothing) naming one provider. The
-runtime runs one configuration per tab: a second, different block (another provider, key or
-config) gets status `ignored` and sends nothing. Which providers exist and what each takes come
-only from `smart_form_components {types: ["Integration"]}` (the `provider` enum, the `config`
-variants), never from memory: a provider or option missing there is not offered, so say so and
-never imitate it with a script. Today that is product analytics with `posthog`. No `Integration`
-there means the stand has no integrations yet: say so, and use neither the block nor
-`integration.capture` (saving refuses both). A whole page:
-`smart_form_reference_read {doc: "examples/E37-analytics-integration"}`.
+Only when the user asks for it. A page hands its views and events to the services enabled for its
+Smart Form through an invisible `Integration` block (it renders nothing) per provider: blocks of
+different providers run side by side under one consent prompt, while a second block of the same
+provider with another key or config gets status `ignored` and sends nothing. Which providers
+exist and what each takes come only from `smart_form_components {types: ["Integration"]}` (the
+`provider` enum, the `config` variants), never from memory: a provider or option missing there is
+not offered, so say so and never imitate it with a script. Today that is product analytics with
+`posthog` and, where the catalog lists it, Google Analytics 4 (`googleAnalytics`). No
+`Integration` there means the stand has no integrations yet: say so, and use neither the block
+nor `integration.capture` (saving refuses both). A whole page:
+`smart_form_reference_read {doc: "examples/E37-analytics-integration"}`; both providers on one
+page: `examples/E38-analytics-ga4`.
 
 ```json
 {"id":"analytics","type":"Integration","props":{"provider":"posthog","consentMode":"required",
@@ -214,32 +216,126 @@ there means the stand has no integrations yet: say so, and use neither the block
   has its own entry calling `widget.call {target: "analytics", method: "openPrivacySettings"}`:
   without one nobody can withdraw. A page with its own consent controls calls `grantConsent` /
   `revokeConsent` the same way and reads `$block.analytics.state.status` (`waiting-consent`,
-  `ready`, ...).
+  `ready`, ...). With two providers' blocks the platform still asks once, in the words of the
+  newest block that sets them: put the copy and the policy link on one block only, but
+  `privacyButton: false` on every block (on one alone the button stays).
 - **What it collects.** `pageview` (each page view) and `respectDnt` (Do Not Track / Global
   Privacy Control counts as a refusal) are the block's own for any provider, both `true` by
   default; leave `respectDnt` on. `config` holds the provider's own options, tagged by the same
-  `provider` (for `posthog`: `autocapture`, `sessionRecording`, `maskAllInputs`, `persistence`):
+  `provider` (for `posthog`: `autocapture`, `sessionRecording`, `maskAllInputs`, `persistence`;
+  `googleAnalytics` has none, its Measurement ID and server container are the environment's):
   turn on only what the user asked to collect.
 - **Events of your own:** `integration.capture {event, properties?}` in a node's `actions` or a
   binding. `event` is a name (a letter or digit first, then letters, digits, `_ . : -` and
   spaces, up to 200) or an expression; `properties` are flat values (string, number, boolean,
   null) under names of up to 64, any string an expression such as `{{ vm.plan }}`. Never send
   personal data or secrets: the runtime drops names and values that look like either. The step
-  never stops a chain; without an integration or consent it does nothing. A "page opened" event
-  goes in a binding on `$block.analytics.event.ready` (once per page). The rules in full:
+  never stops a chain; without an integration or consent it does nothing. It reaches every
+  provider on the page, and GA4 drops what it cannot take: with `googleAnalytics`, give events and
+  properties `snake_case` names that start with a letter, up to 40 characters and not reserved
+  (`page_view`, `session_start`, `currency`, `user_id`, `session_id`, `ga_…`, `google_…`,
+  `firebase_…`); it keeps 23 of the page's properties (the platform adds two) and cuts values to
+  100 characters. A "page opened" event goes in a binding on one block's `ready`
+  (`$block.analytics.event.ready`, once per page; each block emits its own). The rules in full:
   `smart_form_reference_read {doc: "protocol/integration.capture"}`.
 - **Credentials are not page content.** A person sets each provider's credentials per environment
   in the Smart Form editor («Analytics…»), for `posthog` the project key and region or a
-  self-hosted host; develop and production have their own. No tool here sets credentials or the
-  workspace's rules: never promise to, ask the user. Never put a key (`phc_…` or any other), a
-  token or a host in a page, view model, locale or any file.
-- **It can be off.** A workspace admin can switch integrations off for all the workspace's forms
-  or stop allowing a self-hosted host; the page then gets none (or not that provider) and the
-  block's status stays `disabled`. `IntegrationSettings` is that admin's workspace settings
-  block, not part of a form people fill in.
-- **Check:** `smart_form_page_render` answers `integrations: ["posthog"]`, the providers that env
-  hands the runtime. A page's provider missing there has no enabled credentials in that env, or
-  the workspace's rules withhold it: the page is fine; tell the user rather than changing it.
+  self-hosted host, for `googleAnalytics` the Measurement ID (`G-…`), DebugView and an optional
+  server-side Tag Manager container; develop and production have their own. No tool here sets
+  credentials or the workspace's rules: never promise to, ask the user. Never put an analytics key
+  (`phc_…`, `G-…` or any other), a token or an analytics host in a page, view model, locale or any
+  file. (An `IntegrationWidget`'s `ccpUrl`, below, is page content: it is checked against the
+  workspace's list, not a secret. Onfido's SDK token, below, is never written either: the page
+  binds it, and its backend fills the view model at render.)
+- **It can be off.** A workspace admin can switch integrations off for all the workspace's forms,
+  turn one provider off, or stop allowing a self-hosted PostHog host or a GA4 server container; the
+  page then gets none (or not that provider) and the block's status stays `disabled`.
+  `IntegrationSettings` is that admin's workspace settings block, not part of a form people fill in.
+- **Check:** `smart_form_page_render` answers `integrations: ["googleAnalytics", "posthog"]`, the
+  providers that env hands the runtime. A page's provider missing there has no enabled credentials
+  in that env, or the workspace's rules withhold it: the page is fine; tell the user rather than
+  changing it.
+
+## Integration widgets (softphone, identity verification)
+
+Only when the user asks for it. A visible `IntegrationWidget` block puts a third-party widget on
+the page: today an Amazon Connect softphone (`provider: "amazonConnect"`) or an Onfido identity
+verification (`provider: "onfido"`). Its props and the provider's `config` come only from
+`smart_form_components {types: ["IntegrationWidget"]}` (no such type, or no such provider there:
+the stand does not have it, say so). `config` repeats the `provider`; `labels` overrides the
+block's own texts through `$locale`. Each node reports its own result: two Amazon Connect nodes
+on the same instance share one softphone but not each other's call (a node naming another
+instance in the same tab stays `ignored`), two Onfido nodes are two verifications. Its events
+`ready` (once per page), `changed` (`value`, `detail`)
+and `failed` (`code`) feed bindings: keep the result with `state`, then `form.submit` it if it
+must be saved. Commands go through `widget.call {target: "<node id>", method: "invoke", args:
+{command}}`; a command the widget cannot run now does nothing.
+
+**Amazon Connect.** `config` takes `ccpUrl` (the instance's softphone address), `phone` (usually
+an expression such as `{{ vm.lead.phone }}`, never a number you made up) and optional
+`immediateCall` (dial once as soon as the agent is signed in).
+
+```json
+{"id":"softphone","type":"IntegrationWidget","props":{"provider":"amazonConnect",
+ "config":{"provider":"amazonConnect","ccpUrl":"https://example.my.connect.aws/ccp-v2","phone":"{{ vm.lead.phone }}"}}}
+```
+
+- **Commands:** `call`, `hangUp`, `setMuted` with `args: {muted}`, `signIn` (from a click, or the
+  browser blocks its pop-up). `changed` reports `connecting`, `connected`, `ended`.
+- **The workspace decides.** The instance (`ccpUrl`'s origin) must be on the list a workspace
+  admin allows; otherwise the block's status is `blocked` and nothing loads. No tool here edits
+  that list: ask the user. A whole page: `smart_form_reference_read {doc: "examples/E39-amazon-connect"}`.
+
+**Onfido.** `config` takes `initOptions`, the options of the Onfido Web SDK's `Onfido.init`
+(`token` required; for example `workflowRunId` of an Onfido Studio workflow, `steps`, `language`,
+`useModal`), and optional `sdkVersion`, a release name such as `v14`, `v14.91` or `v14.91.1`
+(leave it out for the release the platform was tested with; a value that is not a release name
+leaves the block `blocked`).
+
+```json
+{"id":"kyc","type":"IntegrationWidget","props":{"provider":"onfido",
+ "config":{"provider":"onfido","initOptions":{"token":"{{ vm.kyc.token }}","workflowRunId":"{{ vm.kyc.workflowRunId }}"}}}}
+```
+
+- **The token is the backend's.** Bind `initOptions.token` (and `workflowRunId`) to the view model,
+  never write a token: the page's configuration is stored and every viewer can read it. The
+  page's backend (the Corezoid process behind it, `meta.initViaCorezoid`) creates the applicant,
+  asks Onfido for an SDK token whose referrer is the page's address and puts it in the view model
+  at render. No tool here issues one: never ask the user for a token, and never repeat one you
+  see.
+- **Outcome:** `changed` carries `{outcome: "complete", data}` (`data`: the captures' ids and
+  kinds, never the images), `{outcome: "error", type, message}` or `{outcome: "exit", code}`, with
+  `detail` naming the outcome; `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or
+  `sdkError`. Only the backend has a fresh token: after `expiredToken` it hands one back, for
+  example by patching `kyc.token` in its answer to the submitted outcome, and the flow starts
+  again with it, so the person repeats the captures. Only while the flow runs without an error
+  does a new token reach it in place.
+  `complete` means the person finished the captures, not that they passed: the verdict reaches
+  the backend from Onfido, so submit the outcome and let the backend decide what comes next.
+- **Commands:** `restart`, and `open` / `close` of the SDK's modal (with `initOptions.useModal`).
+- **No workspace list.** The SDK loads from Onfido's own host only, so there is nothing for an
+  admin to allow. `loadFailed` on a site with its own Content Security Policy means that site
+  must allow Onfido's hosts: tell the user, the page is fine. A whole page:
+  `smart_form_reference_read {doc: "examples/E40-onfido"}`. It shows the page side only: its view
+  model starts with an empty `kyc.token`, so a real page also sets `meta: {initViaCorezoid: true}`
+  in its config and needs a Corezoid `/get` that fills `kyc` (`simulator-ai-smart-forms-logic`);
+  without both the token stays empty and the block reports `invalidConfig`.
+
+For both:
+
+- **Only a published page runs it.** Outside the runtime page (the editor preview, a page not
+  served by `page/render`) the status stays `disabled` and the widget does not start.
+- **Check:** render the page that holds the block (`smart_form_page_render {ref, envTitle, page}`;
+  an empty `page` renders the start page). `integrations` then names `amazonConnect` for a page
+  with any `IntegrationWidget` (an Onfido one too) once the workspace allows at least one
+  instance, not necessarily the one in `ccpUrl` (never the instances themselves). Missing there:
+  the rendered page holds no `IntegrationWidget`, or the workspace allows no instance; tell the
+  user rather than changing the page. `onfido` is never named, since it needs no list, and the
+  summary cannot show whether the backend filled the token (`vmKeys` lists `kyc` as soon as the
+  stored view model has it): ask the user to open the published page, where a missing token
+  shows `invalidConfig`. A render runs the page's backend, which may start a new applicant each
+  time: render it once. Keep to the summary: `full: true` hands over the view model, the token
+  with it.
 
 ## Release and show it
 
