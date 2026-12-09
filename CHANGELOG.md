@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- CE-16489: layout contract re-pinned at sim-api develop `ac7025f7`: `density` now says compact 3×2 and comfortable
+  4×3 cells (the backend's param text was stale), so the tool schema takes it from the contract again.
 - CE-16489: group layout of a layer. `layer_layout` (`console-full`, graph_extra) sorts a layer into one block per
   template, status or field value with nothing overlapping, over the new public `graph/layer/layout/plan` and
   `…/apply`: a dry run by default answers the plan's `planHash`, totals and groups (never coordinates: the plan is

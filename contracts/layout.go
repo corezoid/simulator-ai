@@ -86,9 +86,6 @@ func LayoutSchemas() (layout, revert json.RawMessage, err error) {
 	if fmt.Sprint(density["enum"]) != "[compact comfortable]" {
 		return nil, nil, errors.New("layout density drift")
 	}
-	// sim-api's param text gives the cells of an earlier grid; its method doc and
-	// layoutgroups give compact 3×2 and comfortable 4×3.
-	density["description"] = "Room per actor: compact (3×2 cells) or comfortable (4×3 cells)"
 	scope, err := layoutScope(plan["scope"])
 	if err != nil {
 		return nil, nil, err

@@ -110,7 +110,7 @@
           "name": "density",
           "schema": {
             "type": "string",
-            "description": "Room per actor: compact (2×2 cells) or comfortable (3×2 cells)",
+            "description": "Room per actor: compact (3×2 cells) or comfortable (4×3 cells; more for an S2/S3 actor)",
             "default": "compact",
             "enum": [
               "compact",
