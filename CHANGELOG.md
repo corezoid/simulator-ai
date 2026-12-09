@@ -5,7 +5,7 @@
 - CE-16489: group layout of a layer. `layer_layout` (`console-full`, graph_extra) sorts a layer into one block per
   template, status or field value with nothing overlapping, over the new public `graph/layer/layout/plan` and
   `…/apply`: a dry run by default answers the plan's `planHash`, totals and groups (never coordinates: the plan is
-  read without `moves`); `apply: true` writes exactly that plan, and a layer changed since writes nothing and answers
+  read without `moves`); `apply: true` with that `planHash` (required) writes exactly that plan, and a layer changed since writes nothing and answers
   the fresh plan to review. `layer_layout_revert` (`…/revert`) undoes a layout within 24 hours and its own `layoutId`
   redoes it. Contract pinned in `contracts/layout-openrpc.json` from sim-api develop `da34454e`
   (`cmd/gen-graph-contract -profile layout`). The graph skill says when to use it instead of `layer_compact`.

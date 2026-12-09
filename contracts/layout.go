@@ -102,7 +102,7 @@ func LayoutSchemas() (layout, revert json.RawMessage, err error) {
 			"arrange":  compact(withoutExtensions(plan["arrange"]), 0),
 			"planHash": compact(withoutExtensions(apply["planHash"]), 0),
 			"apply": map[string]any{"type": "boolean",
-				"description": "Write the layout (default false: a dry run that only plans). With planHash, writes exactly that plan"},
+				"description": "Write the layout (default false: a dry run that only plans). Needs planHash: writes exactly that plan"},
 		}})
 	if err != nil {
 		return nil, nil, err

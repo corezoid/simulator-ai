@@ -364,8 +364,8 @@ with the user first.
 `{kind: "form"}` (template), `{kind: "status"}` (verified, pending, rejected, none) or
 `{kind: "field", formId, key}` (one field of one template; only that template's actors move). `key` is the
 field's item id for the template's own fields, `__form__<parentFormId>:<id>` for an inherited one.
-`scope.laIds` lays out a selection only (a layer too big for one read is refused with `invalidRequest`:
-lay out a selection); `density` `compact` (3×2 cells an actor) or `comfortable` (4×3); `arrange` `keep`
+`scope.laIds` lays out a selection only (a layer too big for one read is refused, "too many
+placements": lay out a selection); `density` `compact` (3×2 cells an actor) or `comfortable` (4×3); `arrange` `keep`
 (blocks near their actors) or `rows` (by group name). With `keep` the layer's links pull linked groups
 next to each other and turn linked actors toward their partners. Use it when the user wants the layer sorted
 by kind, status or value; use `layer_compact` when they want clusters around hubs (incoming links).
@@ -374,7 +374,8 @@ flowchart blocks and actors the user cannot see stay put (`fixed`).
 1. Call it without `apply` (a dry run, nothing moves) and show the user the groups (`label`,
    `count`; an empty label is "no status" / "no value", `__other__` the smallest groups merged past
    24) with `moved` and `fixed`.
-2. With their yes call it again with the same arguments, `apply: true` and that `planHash`.
+2. With their yes call it again with the same arguments, `apply: true` and that `planHash` (apply
+   without a `planHash` is refused).
    `conflict: true` means the layer changed meanwhile and nothing moved: show the fresh plan and ask
    again. `layoutBusy`: another layout of the layer is being written, retry.
 3. Give the user the `layoutId`: `layer_layout_revert` with it undoes the layout within 24 hours

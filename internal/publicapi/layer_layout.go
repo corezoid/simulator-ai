@@ -71,8 +71,8 @@ type LayoutPlan struct {
 	Groups   []LayoutGroup `json:"groups"`
 }
 
-// LayerLayout is layer_layout's answer: the plan summary (a dry run, a plan applied in the same call,
-// or the fresh plan after a conflict) and, when written, the layoutId that reverts it. Moved counts
+// LayerLayout is layer_layout's answer: the plan summary (a dry run, or the fresh plan after a
+// conflict) and, when written, the layoutId that reverts it. Moved counts
 // placements actually moved (0 unless Applied); plan.moved is how many the plan moves.
 type LayerLayout struct {
 	Applied  bool        `json:"applied"`
@@ -145,8 +145,8 @@ func (c *Client) planLayout(ctx context.Context, req layoutRequest) (*LayoutPlan
 	return &plan, nil
 }
 
-// LayerLayout plans a group layout and, with Apply, writes it: the planHash given (the plan the user
-// saw) or a fresh plan's. A layer changed since the plan writes nothing and answers the fresh plan.
+// LayerLayout plans a group layout (a dry run) or, with Apply, writes the plan the user saw (its
+// planHash). A layer changed since the plan writes nothing and answers the fresh plan.
 func (c *Client) LayerLayout(ctx context.Context, in LayerLayoutInput) (LayerLayout, error) {
 	if !c.ParityAllowed("graph/layer/layout/plan") {
 		return LayerLayout{}, errors.New("graph/layer/layout/plan is not available in this profile")
@@ -158,21 +158,21 @@ func (c *Client) LayerLayout(ctx context.Context, in LayerLayoutInput) (LayerLay
 	if in.PlanHash != "" && !in.Apply {
 		return LayerLayout{}, errors.New("planHash goes with apply true; a dry run plans afresh")
 	}
-	if in.Apply && !c.ParityAllowed("graph/layer/layout/apply") {
-		return LayerLayout{}, errors.New("graph/layer/layout/apply is not available in this profile")
-	}
-	var plan *LayoutPlan
-	if in.PlanHash == "" {
-		if plan, err = c.planLayout(ctx, req); err != nil {
+	if !in.Apply {
+		plan, err := c.planLayout(ctx, req)
+		if err != nil {
 			return LayerLayout{}, err
 		}
-		if !in.Apply {
-			return LayerLayout{Plan: plan, Note: layoutDryRunNote}, nil
-		}
-		req.PlanHash = plan.PlanHash
-	} else {
-		req.PlanHash = in.PlanHash
+		return LayerLayout{Plan: plan, Note: layoutDryRunNote}, nil
 	}
+	// apply writes only a plan the user was shown: what was previewed is what lands.
+	if in.PlanHash == "" {
+		return LayerLayout{}, errors.New("apply needs the planHash of a dry run the user saw: call layer_layout without apply first")
+	}
+	if !c.ParityAllowed("graph/layer/layout/apply") {
+		return LayerLayout{}, errors.New("graph/layer/layout/apply is not available in this profile")
+	}
+	req.PlanHash = in.PlanHash
 	applied, err := call[layoutRequest, layoutApplied](ctx, c, "graph/layer/layout/apply", req)
 	var api *APIError
 	if errors.As(err, &api) && api.Reason == "layoutPlanConflict" {
@@ -188,7 +188,7 @@ func (c *Client) LayerLayout(ctx context.Context, in LayerLayoutInput) (LayerLay
 	if applied.LayoutID == "" {
 		return LayerLayout{}, errors.New("graph/layer/layout/apply answered no layoutId")
 	}
-	return LayerLayout{Applied: true, LayoutID: applied.LayoutID, Moved: applied.Moved, Plan: plan, Note: layoutAppliedNote}, nil
+	return LayerLayout{Applied: true, LayoutID: applied.LayoutID, Moved: applied.Moved, Note: layoutAppliedNote}, nil
 }
 
 // RevertLayerLayout undoes a layout (or redoes one, given a revert's layoutId).

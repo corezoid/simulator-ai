@@ -104,24 +104,16 @@ func TestLayerLayoutDryRun(t *testing.T) {
 	}
 }
 
+// Apply writes the plan the user saw, by its planHash, and nothing else is asked first.
 func TestLayerLayoutApply(t *testing.T) {
 	applied := `"result":{"layoutId":"5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d","moved":5}`
-	// Without a planHash: plan, then apply that plan.
-	call, calls := layoutBackend(t, map[string][]string{"graph/layer/layout/plan": {layoutPlanReply}, "graph/layer/layout/apply": {applied}})
-	out, failed := call("layer_layout", `{"layerId":"L","groupBy":{"kind":"field","formId":1203,"key":"stage"},"apply":true}`)
+	call, calls := layoutBackend(t, map[string][]string{"graph/layer/layout/apply": {applied}})
+	out, failed := call("layer_layout", `{"layerId":"L","groupBy":{"kind":"field","formId":1203,"key":"stage"},"apply":true,"planHash":"s2:seen"}`)
 	if failed || !strings.Contains(out, `"applied":true`) || !strings.Contains(out, `"layoutId":"5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d"`) || !strings.Contains(out, `"moved":5`) {
 		t.Fatal(out)
 	}
-	if len(*calls) != 2 || (*calls)[1].Method != "graph/layer/layout/apply" || (*calls)[1].Params["planHash"] != "s2:aa" ||
-		(*calls)[1].Params["fields"] != nil || fmt.Sprint((*calls)[1].Params["groupBy"]) != "map[formId:1203 key:stage kind:field]" {
-		t.Fatalf("calls %+v", *calls)
-	}
-	// With the planHash the user saw: apply only.
-	call, calls = layoutBackend(t, map[string][]string{"graph/layer/layout/apply": {applied}})
-	if out, failed = call("layer_layout", `{"layerId":"L","groupBy":{"kind":"status"},"apply":true,"planHash":"s2:seen"}`); failed {
-		t.Fatal(out)
-	}
-	if len(*calls) != 1 || (*calls)[0].Params["planHash"] != "s2:seen" {
+	if len(*calls) != 1 || (*calls)[0].Method != "graph/layer/layout/apply" || (*calls)[0].Params["planHash"] != "s2:seen" ||
+		(*calls)[0].Params["fields"] != nil || fmt.Sprint((*calls)[0].Params["groupBy"]) != "map[formId:1203 key:stage kind:field]" {
 		t.Fatalf("calls %+v", *calls)
 	}
 }
@@ -137,6 +129,12 @@ func TestLayerLayoutConflict(t *testing.T) {
 	}
 	if len(*calls) != 2 || (*calls)[1].Method != "graph/layer/layout/plan" || (*calls)[1].Params["planHash"] != nil {
 		t.Fatalf("calls %+v", *calls)
+	}
+	// The fresh plan fails too: an error that says nothing moved.
+	call, _ = layoutBackend(t, map[string][]string{"graph/layer/layout/apply": {conflict},
+		"graph/layer/layout/plan": {`"error":{"code":1,"message":"too many placements","data":{"reason":"invalidRequest"}}`}})
+	if out, failed = call("layer_layout", `{"layerId":"L","groupBy":{"kind":"form"},"apply":true,"planHash":"s2:old"}`); !failed || !strings.Contains(out, "nothing moved") {
+		t.Fatal(out)
 	}
 	busy := `"error":{"code":1,"message":"busy","data":{"reason":"layoutBusy"}}`
 	call, _ = layoutBackend(t, map[string][]string{"graph/layer/layout/apply": {busy}})
@@ -154,6 +152,7 @@ func TestLayerLayoutRefusesBadInput(t *testing.T) {
 		`{"layerId":"L","groupBy":{"kind":"form"},"planHash":"s2:aa"}`,
 		`{"layerId":"L","groupBy":{"kind":"form"},"moves":true}`,
 		`{"layerId":"L","groupBy":{"kind":"form"},"scope":{"laIds":[]}}`,
+		`{"layerId":"L","groupBy":{"kind":"form"},"apply":true}`,
 	} {
 		if out, failed := call("layer_layout", args); !failed {
 			t.Errorf("%s accepted: %s", args, out)
@@ -175,5 +174,18 @@ func TestLayerLayoutRevert(t *testing.T) {
 	}
 	if p := (*calls)[0].Params; len(*calls) != 1 || p["accId"] != "ws" || p["actorId"] != "L" || p["layoutId"] != "5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d" || len(p) != 3 {
 		t.Fatalf("calls %+v", *calls)
+	}
+}
+
+// notFound (unknown, expired or another layer's layout) and layoutBusy reach the model by name.
+func TestLayerLayoutRevertErrors(t *testing.T) {
+	call, _ := layoutBackend(t, map[string][]string{"graph/layer/layout/revert": {
+		`"error":{"code":1,"message":"layout not found","data":{"reason":"notFound"}}`,
+		`"error":{"code":1,"message":"busy","data":{"reason":"layoutBusy"}}`}})
+	for _, reason := range []string{"notFound", "layoutBusy"} {
+		out, failed := call("layer_layout_revert", `{"layerId":"L","layoutId":"5b0e7d2c-3a41-4f6e-9c8d-2e1f0a9b8c7d"}`)
+		if !failed || !strings.Contains(out, reason) {
+			t.Errorf("%s: %s", reason, out)
+		}
 	}
 }

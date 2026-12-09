@@ -36,8 +36,9 @@ var ParityMethods = map[string]ParityMethod{
 	"graph/layer/clean": {"graph", true}, "graph/layer/element/exist": {"graph", false},
 	"graph/layer/stats/get": {"graph", false}, "graph/layer/actors/search/list": {"graph", false},
 	"graph/list": {"graph", false}, "graph/get": {"graph", false},
-	// The group layout (CE-16489): plan reads, apply and revert move placements (reversibly).
-	"graph/layer/layout/plan": {"graph", false}, "graph/layer/layout/apply": {"graph", true}, "graph/layer/layout/revert": {"graph", true},
+	// The group layout (CE-16489): apply and revert move placements (reversibly); plan writes nothing
+	// but needs modify on the layer (actors.management), so no read-only profile may call it.
+	"graph/layer/layout/plan": {"graph", true}, "graph/layer/layout/apply": {"graph", true}, "graph/layer/layout/revert": {"graph", true},
 	"cdu/catalog/get": {"smartform", false}, "app_folder/create": {"smartform", true},
 	"release/list": {"smartform", false}, "release/diff": {"smartform", false}, "release/rollback": {"smartform", true},
 	"file_version/list": {"smartform", false}, "file_version/get": {"smartform", false}, "file/rollback": {"smartform", true},
