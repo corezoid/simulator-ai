@@ -183,7 +183,9 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `layer_edge_settings_save` |  | `console-full` |
 | `layer_edges_list` | `graph-read`, `console-full` |  |
 | `layer_element_exist` | `graph-read`, `console-full` |  |
+| `layer_filter_match` | `graph-read`, `console-full` |  |
 | `layer_get` | `console`, `console-full` |  |
+| `layer_histogram_get` | `graph-read`, `console-full` |  |
 | `layer_layout` |  | `console-full` |
 | `layer_layout_revert` |  | `console-full` |
 | `layer_node_expand` |  | `console`, `console-full` |
@@ -196,6 +198,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `layer_settings_update` |  | `console`, `console-full` |
 | `layer_skeleton_get` | `graph-read`, `console-full` |  |
 | `layer_stats_get` | `console`, `console-full` |  |
+| `layer_timeline_get` | `graph-read`, `console-full` |  |
 | `layer_viewport` | `console`, `console-full` |  |
 | `login` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |
 | `logout` |  | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |

@@ -126,6 +126,10 @@
                     },
                     "description": "The edge hole this placement closed, when it was dropped onto one"
                   },
+                  "createdAt": {
+                    "type": "integer",
+                    "description": "When the edge was placed on the layer (Unix seconds); absent when unknown"
+                  },
                   "edge": {
                     "type": "object",
                     "properties": {

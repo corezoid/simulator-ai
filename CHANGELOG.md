@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
+  statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
+  placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
+  the layer, as intervals. Public sim-api `graph/layer/histogram/get`, `graph/layer/filter/match` and
+  `graph/layer/timeline/get`, pinned in `contracts/layer-filter-openrpc.json` (`cmd/gen-graph-contract -profile
+  layer-filter`, sim-api develop `af69c2c7`). Read-only, in `graph-read` and `console-full` (`graph_extra`); at
+  most 50 categories per facet, 500 laIds per answer and 500 timeline rows of each kind, with the panel-only
+  `color`, `colors` and `xs`/`ys` left out. The graph skill says when to use which. `graph_elements_get` now returns
+  each placement's `createdAt` (`contracts/graph-elements-openrpc.json` refreshed from sim-api develop).
 - CE-16489: layout contract re-pinned at sim-api develop `ac7025f7`: `density` now says compact 3×2 and comfortable
   4×3 cells (the backend's param text was stale), so the tool schema takes it from the contract again.
 - CE-16489: group layout of a layer. `layer_layout` (`console-full`, graph_extra) sorts a layer into one block per
