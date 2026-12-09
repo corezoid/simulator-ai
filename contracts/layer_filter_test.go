@@ -24,7 +24,7 @@ func TestLayerFilterSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "58e83ae2cb138c9bb088f8ef0f4f9ae4d063a602" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(LayerFilterSource)) || source.Methods != len(layerFilterParams) {
+	if source.Revision != "af69c2c76369ab4acdde04fb4c34f50d63887e28" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(LayerFilterSource)) || source.Methods != len(layerFilterParams) {
 		t.Fatal("layer filter contract source pin drift")
 	}
 }

@@ -11,7 +11,8 @@ import (
 // The layer timeline read (sim-api CE-16488, public graph/layer/timeline/get): the actor and edge
 // placements that left a layer, each as an interval. sim-api answers in columns, oldest removal
 // first, up to 20000 of each kind; the tool turns them into rows, newest removal first, bounded by
-// the agent's limit, and leaves out the last positions the Graph Editor replays with (xs, ys).
+// the agent's limit, and leaves out what only the Graph Editor replays with: the last positions (xs,
+// ys) and the actors' current colors.
 
 const defaultTimelineRows = 100
 

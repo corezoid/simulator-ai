@@ -33,7 +33,7 @@ var layerFilterParams = map[string][]string{
 var layerFilterResults = map[string][]string{
 	layerHistogramMethod: {"facets", "matched", "total"},
 	layerMatchMethod:     {"laIds", "maxLaId", "mode"},
-	layerTimelineMethod:  {"actorIds", "addedAt", "edges", "formIds", "laIds", "removedAt", "titles", "truncated", "xs", "ys"},
+	layerTimelineMethod:  {"actorIds", "addedAt", "colors", "edges", "formIds", "laIds", "removedAt", "titles", "truncated", "xs", "ys"},
 }
 
 // layerNestedResults pins the nested result objects the tools read: a renamed key there would

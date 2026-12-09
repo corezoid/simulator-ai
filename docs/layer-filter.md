@@ -60,8 +60,8 @@ first, at most 20000 of each kind; the tool turns them into rows `actors` (`acto
 `formId`, `laId`, `addedAt`, `removedAt`) and `edges` (`edgeId`, `sourceId`, `targetId`, `laId`,
 `addedAt`, `removedAt`), the most recently removed first, at most `limit` of each (100 by default,
 500 at most). `actorCount` / `edgeCount` are the intervals sim-api returned; `truncated` says rows
-were left out, by the limit or by sim-api's own cap. The last positions `xs` / `ys` the editor replays
-with are left out.
+were left out, by the limit or by sim-api's own cap. The last positions `xs` / `ys` and the actors'
+current `colors` the editor replays with are left out.
 
 `addedAt` is absent when the placement predates the journal. Titles, templates and edge ends are as
 the journal recorded them; a title is empty when the actor still exists and the caller may not see it

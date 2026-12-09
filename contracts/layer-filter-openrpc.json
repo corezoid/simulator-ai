@@ -590,6 +590,13 @@
               },
               "description": "For each interval, when the placement was added, unix seconds; null when it predates the journal"
             },
+            "colors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "For each interval, the actor's own color now (the journal records none), so a replay draws it as the canvas does; empty when it has none, is deleted or the caller may not see it"
+            },
             "edges": {
               "type": "object",
               "properties": {
