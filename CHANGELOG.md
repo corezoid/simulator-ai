@@ -18,6 +18,10 @@
   edges as failures and they stay. The `actor_create`, `edge_delete` and `edges_by_nodes_delete` descriptions say it
   in a few words within the unchanged console catalog and graph group budgets (their other text is compacted to make
   room). Tool input schemas and pinned contracts are unchanged.
+- CE-16382: the chat skill states the direct-chat refusals of sim-api: creating a chat needs `actors:management`
+  (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
+  access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
+  more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
