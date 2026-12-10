@@ -18,6 +18,10 @@ import (
 type formAccountBackend struct {
 	total    int
 	failFrom int
+	failAll  bool
+	// beforeBatch is called with the number of batches received so far, before one is answered.
+	beforeBatch func(n int)
+	received    int
 
 	mu        sync.Mutex
 	batchSize []int
@@ -69,7 +73,12 @@ func (b *formAccountBackend) client(t *testing.T) *Client {
 			_ = json.Unmarshal(q.Params, &p)
 			b.mu.Lock()
 			b.batchSize = append(b.batchSize, len(p.List))
+			b.received++
+			seq := b.received
 			b.mu.Unlock()
+			if b.beforeBatch != nil {
+				b.beforeBatch(seq)
+			}
 			time.Sleep(10 * time.Millisecond) // long enough for the batches to overlap
 			if b.failFrom > 0 && len(p.List) > 0 && p.List[0].Params.ActorID == fmt.Sprintf("a%d", b.failFrom) {
 				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"error":{"code":-32000,"message":"boom"}}`, q.ID)
@@ -78,8 +87,12 @@ func (b *formAccountBackend) client(t *testing.T) *Client {
 			items := make([]string, len(p.List))
 			for i, it := range p.List {
 				items[i] = fmt.Sprintf(`{"id":%q,"result":{"list":[]}}`, it.ID)
+				if b.failAll {
+					items[i] = fmt.Sprintf(`{"id":%q,"error":{"code":1,"message":"no modify","data":{"reason":"accessDenied"}}}`, it.ID)
+				}
 			}
 			reply(`{"list":[` + strings.Join(items, ",") + `]}`)
+
 		default:
 			reply(`{}`)
 		}
@@ -130,5 +143,42 @@ func TestBindFormAccountFailedBatchNamesItsOffset(t *testing.T) {
 	_, err := b.client(t).BindFormAccount(context.Background(), FormAccountInput{FormID: 7, PairRef: PairRef{NameID: "n", CurrencyID: 3}, Offset: 0})
 	if err == nil || !strings.Contains(err.Error(), "repeat with offset 50") || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// Up to 2000 failures would flood the model's context: the call lists the first ones and counts all.
+func TestBindFormAccountCapsListedFailures(t *testing.T) {
+	b := &formAccountBackend{total: 60, failAll: true}
+	out, err := b.client(t).BindFormAccount(context.Background(), FormAccountInput{FormID: 7, PairRef: PairRef{NameID: "n", CurrencyID: 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.FailedCount != 60 || len(out.Failed) != maxFailedListed || out.Opened != 0 {
+		t.Fatalf("failedCount %d listed %d opened %d", out.FailedCount, len(out.Failed), out.Opened)
+	}
+}
+
+// A caller that gives up after some batches were answered gets the offset of the first batch that
+// was never sent, not the start of the call.
+func TestPassEachChunkedCancelNamesFirstUnsent(t *testing.T) {
+	b := &formAccountBackend{total: 0}
+	c := b.client(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	b.beforeBatch = func(n int) {
+		if n == existingInFlight+1 { // the first wave has been answered by now
+			time.Sleep(50 * time.Millisecond)
+			cancel()
+		}
+	}
+	items := make([]map[string]json.RawMessage, 10*existingChunk)
+	for i := range items {
+		items[i] = map[string]json.RawMessage{"actorId": json.RawMessage(fmt.Sprintf(`"a%d"`, i))}
+	}
+	_, failedAt, err := c.passEachChunked(ctx, "account_actor/create", items)
+	if err == nil {
+		t.Fatal("no error after cancel")
+	}
+	if failedAt < existingInFlight*existingChunk || failedAt%existingChunk != 0 {
+		t.Fatalf("failedAt %d, want the start of an unsent or cut batch after the first wave", failedAt)
 	}
 }

@@ -174,10 +174,12 @@ type FormAccountBound struct {
 	CurrencyID int64  `json:"currencyId"`
 	WasBound   bool   `json:"wasBound,omitempty"`
 	// Opened counts existing actors that got the pair now, HadIt those that had it already.
-	Opened     int            `json:"opened"`
-	HadIt      int            `json:"hadIt"`
-	Failed     []ActorFailure `json:"failed,omitempty"`
-	NextOffset int64          `json:"nextOffset,omitempty"`
+	Opened int `json:"opened"`
+	HadIt  int `json:"hadIt"`
+	// Failed lists the first maxFailedListed actors that did not get it; FailedCount counts them all.
+	Failed      []ActorFailure `json:"failed,omitempty"`
+	FailedCount int            `json:"failedCount,omitempty"`
+	NextOffset  int64          `json:"nextOffset,omitempty"`
 }
 
 type ActorFailure struct {
@@ -197,6 +199,9 @@ const (
 	existingPages    = 20
 	existingChunk    = 25
 	existingInFlight = 4
+	// maxFailedListed bounds the failures one call lists: up to 2000 identical "no modify" entries
+	// would land in the model's context, and context compression was the main cost of slow turns.
+	maxFailedListed = 20
 )
 
 // BindFormAccount binds the pair to the template unless it already is (account_form/create binds
@@ -276,7 +281,10 @@ func (c *Client) openOnExisting(ctx context.Context, in FormAccountInput, pair A
 		var rows accountRows
 		switch {
 		case r.Error != "":
-			out.Failed = append(out.Failed, ActorFailure{ActorID: ids[i], Error: r.Error})
+			out.FailedCount++
+			if len(out.Failed) < maxFailedListed {
+				out.Failed = append(out.Failed, ActorFailure{ActorID: ids[i], Error: r.Error})
+			}
 		case json.Unmarshal(r.Result, &rows) == nil && rows.Existed:
 			out.HadIt++
 		default:
@@ -330,7 +338,12 @@ func (c *Client) passEachChunked(ctx context.Context, method string, items []map
 		ferr  error
 	)
 	sem := make(chan struct{}, existingInFlight)
-	for start := 0; start < len(items) && ctx.Err() == nil; start += existingChunk {
+	unsent := len(items) // the first item never sent, when the loop stops early
+	for start := 0; start < len(items); start += existingChunk {
+		if ctx.Err() != nil {
+			unsent = start
+			break
+		}
 		end := min(start+existingChunk, len(items))
 		sem <- struct{}{}
 		wg.Go(func() {
@@ -360,8 +373,8 @@ func (c *Client) passEachChunked(ctx context.Context, method string, items []map
 	if first >= 0 {
 		return nil, first, ferr
 	}
-	if err := ctx.Err(); err != nil { // the caller gave up before every batch was sent
-		return nil, 0, err
+	if err := ctx.Err(); err != nil { // the caller gave up: every batch before unsent was answered
+		return nil, unsent, err
 	}
 	return out, 0, nil
 }

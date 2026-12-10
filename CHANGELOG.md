@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `form_account_create` opens a pair on a template's existing actors in batches of 25, four in flight (as reads
+  do since `eachItems`), and one call covers up to 2000 actors (was 500, one 100-actor batch after another): an AI
+  Console turn on a ~30k-actor template spent 1090 s of 1181 s in 61 such calls (prod 2026-12-09). `failed` lists
+  the first 20 actors that did not get it and the new `failedCount` counts them all; a batch that fails as a whole,
+  or a cancelled call, names the offset to repeat from.
 - CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
   statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
   placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
