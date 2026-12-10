@@ -18,6 +18,9 @@ func (s *Server) id(prefix string) string {
 }
 
 func (s *Server) run(method string, params json.RawMessage) (any, *rpcError) {
+	if out, err, ok := s.aclRun(method, params); ok {
+		return out, err
+	}
 	switch method {
 	case "batch":
 		return s.batch(params)

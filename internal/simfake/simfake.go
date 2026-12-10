@@ -127,6 +127,8 @@ type Server struct {
 	apps map[string]*app
 	// KB is the workspace the knowledge-base tools read (kb.go): templates, dictionaries, users.
 	KB KB
+	// ACL, when set, turns on owners, access rules and the share cascade (acl.go).
+	ACL *ACL
 }
 
 // BlockCatalog is a one-kind flowchart catalog: "process", 200 x 100.
