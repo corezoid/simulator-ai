@@ -1,0 +1,331 @@
+package publicapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// shareCaller is whose credential plans the share: the SuperAdmin id a Simulator JWT names. The
+// server authenticates every call with the same token, so the owner it reports with that id is the
+// caller; with any other credential nobody is.
+type shareCaller struct {
+	SAID  int64
+	Known bool
+}
+
+func (who shareCaller) is(saID int64, kind string) bool {
+	return who.Known && saID > 0 && saID == who.SAID && (kind == "" || kind == "user")
+}
+
+// shareForecast is a plan with what an apply needs besides: the snapshot and the fingerprint the
+// confirm token signs.
+type shareForecast struct {
+	Plan        GraphSharePlan
+	Snap        *shareSnapshot
+	Fingerprint string
+	// RootPrivs is the rule the apply writes on the root; Grants the parent graphs it adds view on.
+	RootPrivs map[string]bool
+	Grants    []shareGrant
+}
+
+type shareGrant struct {
+	ActorID string
+	Privs   map[string]bool
+}
+
+func normalizeShare(in GraphShareInput) (GraphShareInput, error) {
+	if !validID(in.RootID) || in.UserID < 1 {
+		return in, errors.New("rootId (a Graphs actor or a layer) and userId (from users_search) required")
+	}
+	if in.Privs == (SharePrivs{}) {
+		return in, errors.New("privs grants nothing: a graph share only grants view, modify or remove")
+	}
+	in.Privs.View = true // implied by any other privilege
+	return in, nil
+}
+
+// shareGrantee reads who the grantee is. A member who may not read the member list gets kind
+// unknown, which is treated as a group; the access rules read later may still name the kind.
+func (c *Client) shareGrantee(ctx context.Context, userID int64) (ShareGrantee, error) {
+	g := ShareGrantee{UserID: userID, Kind: "unknown"}
+	u, err := call[map[string]any, struct {
+		Nick  string `json:"nick"`
+		Type  string `json:"type"`
+		Roles []struct {
+			Name string `json:"name"`
+		} `json:"roles"`
+	}](ctx, c, "user/get", map[string]any{"accId": c.workspace(), "userId": userID})
+	var api *APIError
+	if errors.As(err, &api) && api.Reason == "accessDenied" {
+		return g, nil
+	}
+	if err != nil {
+		return g, fmt.Errorf("userId %d could not be read (use the id users_search returns): %w", userID, err)
+	}
+	g.Nick = u.Nick
+	if u.Type == "user" || u.Type == "group" || u.Type == "api" {
+		g.Kind = u.Type
+	}
+	for _, r := range u.Roles {
+		g.Roles = append(g.Roles, r.Name)
+	}
+	return g, nil
+}
+
+// shareVerdict is the forecast for one object.
+type shareVerdict struct {
+	// Changes: the grantee's rule is, or may be, rewritten, which is what e-mails the owner.
+	Changes bool
+	// Reduces: the grantee holds a privilege here the share does not ask for.
+	Reduces bool
+}
+
+// forecastObject says what the share does to the grantee's rule on one object. The root is written
+// as sent. Below it the worker limits view/modify/remove to the rules the sharer holds on the
+// object (the workspace owner is not limited), keeps the object's owner whole and leaves
+// sign/ds/execute as stored. A rule counts as unchanged only when that is shown: it equals the
+// request and a rule of the caller's own covers the request. Anything else counts as a change.
+func forecastObject(o *shareObject, in GraphShareInput, who shareCaller, root bool) shareVerdict {
+	if o.Denied {
+		return shareVerdict{Changes: true}
+	}
+	have, _, ok := o.rule(in.UserID)
+	want := in.Privs
+	if o.Owner != nil && o.Owner.ID == in.UserID {
+		want = fullShare
+	}
+	v := shareVerdict{Changes: true, Reduces: ok && have.exceeds(want)}
+	if !ok || have != want {
+		return v
+	}
+	if root {
+		v.Changes = false
+		return v
+	}
+	for _, r := range o.Rules {
+		if who.is(r.SaID, r.UserType) && !want.exceeds(sharePrivsOf(r.Privs)) {
+			v.Changes = false
+		}
+	}
+	return v
+}
+
+// withShareRule is the privileges written for the grantee on an object written directly: what is
+// asked, plus the sign/ds/execute already stored there, which a share would otherwise clear.
+func withShareRule(o *shareObject, userID int64, want SharePrivs) map[string]bool {
+	_, stored, _ := o.rule(userID)
+	out := map[string]bool{"view": true}
+	for name, on := range map[string]bool{"modify": want.Modify, "remove": want.Remove, "sign": stored["sign"], "ds": stored["ds"], "execute": stored["execute"]} {
+		if on {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+// planParents decides, for a layer root, which Graphs actors above it get a view rule for the
+// grantee, as the Simulator UI adds one after a layer share (without a cascade).
+func planParents(f *shareForecast, in GraphShareInput) {
+	plan, snap := &f.Plan, f.Snap
+	for i := range snap.Parents {
+		p := &snap.Parents[i]
+		have, stored, _ := p.rule(in.UserID)
+		parent := ShareParent{ID: p.ID, Title: p.Title, GranteeView: have.View}
+		switch {
+		case have.View:
+		case !p.Caller.Modify:
+			parent.Note = "the grantee has no view on this graph and you may not modify it: ask its owner to share it, or the grantee cannot open the layer from the graph"
+		default:
+			parent.Grant = true
+			privs := map[string]bool{"view": true}
+			for name, on := range stored {
+				if on {
+					privs[name] = true
+				}
+			}
+			f.Grants = append(f.Grants, shareGrant{ActorID: p.ID, Privs: privs})
+			snap.Objects = append(snap.Objects, *p)
+		}
+		plan.ParentGraphs = append(plan.ParentGraphs, parent)
+	}
+	switch {
+	case snap.Kind != "layer" || len(snap.Parents) > 0:
+	case snap.DeniedAbove > 0:
+		plan.ParentGraphNote = "the layer's graph could not be read (a hierarchy neighbour you may not view): whether the grantee can open it is unknown"
+	default:
+		plan.ParentGraphNote = "no Graphs actor is linked to this layer"
+	}
+}
+
+// forecastShare turns one read of the graph into the plan: counts, owner e-mails, what the share
+// misses and why an apply would refuse it.
+func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee, who shareCaller) *shareForecast {
+	f := &shareForecast{Snap: snap}
+	plan := &f.Plan
+	*plan = GraphSharePlan{Root: snap.Objects[0].ShareRef, Grantee: grantee, Privs: in.Privs, CallerKnown: who.Known, Layers: snap.Layers,
+		NeverCovered: shareNeverCovered, Incomplete: snap.Incomplete, NotCoveredCount: len(snap.NotCovered), NotCovered: snap.NotCovered}
+	if plan.Layers == nil {
+		plan.Layers = []ShareLayer{}
+	}
+	f.RootPrivs = withShareRule(&snap.Objects[0], in.UserID, in.Privs)
+	if o := snap.Objects[0].Owner; o != nil && o.ID == in.UserID {
+		f.RootPrivs["modify"], f.RootPrivs["remove"] = true, true
+	}
+	planParents(f, in)
+	byOwner, unknown := map[int64]*ShareOwnerMails{}, &ShareOwnerMails{Unknown: true}
+	for i := range snap.Objects {
+		o := &snap.Objects[i]
+		if o.Kind == "node" {
+			plan.NodeCount++
+		}
+		// The object's kind, not the grantee's own membership, may still be unread.
+		if _, _, ok := o.rule(in.UserID); ok && plan.Grantee.Kind == "unknown" {
+			for _, r := range o.Rules {
+				if r.UserID == in.UserID && (r.UserType == "user" || r.UserType == "group" || r.UserType == "api") {
+					plan.Grantee.Kind, plan.Grantee.Nick = r.UserType, r.Name
+				}
+			}
+		}
+		v := forecastObject(o, in, who, i == 0)
+		if o.Kind == "parentGraph" {
+			v = shareVerdict{Changes: true} // listed only when a view rule is added
+		}
+		if v.Reduces {
+			plan.Reduces = append(plan.Reduces, o.ShareRef)
+		}
+		if !v.Changes {
+			plan.AlreadyShared++
+			continue
+		}
+		plan.WouldChange++
+		bucket := unknown
+		if o.Owner != nil && o.Owner.ID > 0 {
+			if who.is(o.Owner.SaID, o.Owner.Type) {
+				continue // the caller's own actor: sim-api mails no owner
+			}
+			if byOwner[o.Owner.ID] == nil {
+				byOwner[o.Owner.ID] = &ShareOwnerMails{OwnerID: o.Owner.ID, Nick: o.Owner.Nick}
+			}
+			bucket = byOwner[o.Owner.ID]
+		}
+		bucket.Count++
+	}
+	plan.ObjectCount = len(snap.Objects)
+	plan.OwnerEmails = ShareMails{ByOwner: []ShareOwnerMails{}}
+	for _, m := range byOwner {
+		plan.OwnerEmails.ByOwner = append(plan.OwnerEmails.ByOwner, *m)
+	}
+	if unknown.Count > 0 {
+		plan.OwnerEmails.ByOwner = append(plan.OwnerEmails.ByOwner, *unknown)
+	}
+	sort.Slice(plan.OwnerEmails.ByOwner, func(i, j int) bool {
+		a, b := plan.OwnerEmails.ByOwner[i], plan.OwnerEmails.ByOwner[j]
+		if a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return a.OwnerID < b.OwnerID
+	})
+	for _, m := range plan.OwnerEmails.ByOwner {
+		plan.OwnerEmails.Total += m.Count
+	}
+	plan.Refusal = shareRefusal(f, in)
+	f.Fingerprint = shareFingerprint(f, in)
+	if len(plan.NotCovered) > shareListCap {
+		plan.NotCovered = plan.NotCovered[:shareListCap]
+	}
+	if plan.NotCovered == nil {
+		plan.NotCovered = []ShareRef{}
+	}
+	if len(plan.Reduces) > shareListCap {
+		plan.Reduces = plan.Reduces[:shareListCap]
+	}
+	return f
+}
+
+// shareRefusal is why an apply must not write this share, or "".
+func shareRefusal(f *shareForecast, in GraphShareInput) string {
+	plan, root := &f.Plan, &f.Snap.Objects[0]
+	switch {
+	case plan.Grantee.Kind == "group" && !in.AllowGroup:
+		return fmt.Sprintf("userId %d is a group: every member gets access. Ask the user, then pass allowGroup true", in.UserID)
+	case plan.Grantee.Kind == "unknown" && !in.AllowGroup:
+		return fmt.Sprintf("whether userId %d is a person or a group could not be read (the member list is closed to you): a group gives every member access. Ask the user, then pass allowGroup true", in.UserID)
+	case len(plan.Incomplete) > 0:
+		return fmt.Sprintf("%d part(s) of the graph could not be read (incomplete; first: %s): the cascade may reach them, so the e-mails are not counted and nothing is shared", len(plan.Incomplete), plan.Incomplete[0].ID)
+	case !root.Caller.Modify:
+		return "you may not modify the root, so sim-api would refuse the share: ask its owner to share it"
+	case len(plan.Reduces) > 0:
+		return fmt.Sprintf("the grantee already holds more than asked on %d object(s) (reduces; first: %s): this share would lower it. Ask for at least what they hold, or have a person change it in the Simulator UI", len(plan.Reduces), plan.Reduces[0].ID)
+	}
+	return ""
+}
+
+// shareFingerprint is the canonical text of a forecast: two plans share it exactly when they
+// promise the same share with the same e-mails.
+func shareFingerprint(f *shareForecast, in GraphShareInput) string {
+	var b strings.Builder
+	p := &f.Plan
+	fmt.Fprintf(&b, "v1|%s|%s|u%d|%t%t%t|g%t|o%d|c%d|n%d|i%d|m%d", p.Root.ID, p.Root.Kind, in.UserID, in.Privs.View, in.Privs.Modify, in.Privs.Remove,
+		in.AllowGroup, p.ObjectCount, p.WouldChange, p.NotCoveredCount, len(p.Incomplete), p.OwnerEmails.Total)
+	for _, m := range p.OwnerEmails.ByOwner {
+		fmt.Fprintf(&b, "|%d:%t:%d", m.OwnerID, m.Unknown, m.Count)
+	}
+	for _, g := range f.Grants {
+		b.WriteString("|p" + g.ActorID)
+	}
+	return b.String()
+}
+
+// planShare reads the graph and forecasts the share; it issues a confirm token unless an apply
+// would refuse.
+func (c *Client) planShare(ctx context.Context, in GraphShareInput) (*shareForecast, error) {
+	if e := consoleOnly(c); e != nil {
+		return nil, e
+	}
+	in, err := normalizeShare(in)
+	if err != nil {
+		return nil, err
+	}
+	grantee, err := c.shareGrantee(ctx, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	snap, err := c.collectShare(ctx, in.RootID)
+	if err != nil {
+		return nil, err
+	}
+	who := shareCaller{}
+	if user, ok := c.credentialUser(); ok {
+		who = shareCaller{SAID: user.SAID, Known: true}
+	}
+	f := forecastShare(snap, in, grantee, who)
+	if f.Plan.Refusal == "" {
+		f.Plan.ConfirmToken, f.Plan.ConfirmTokenExpiresIn = issueShareToken(f.Fingerprint), int(shareTokenTTL.Seconds())
+	}
+	return f, nil
+}
+
+// PlanGraphShare forecasts sharing a Graphs actor or a layer with what is inside it. Read-only.
+func (c *Client) PlanGraphShare(ctx context.Context, in GraphShareInput) (GraphSharePlan, error) {
+	f, err := c.planShare(ctx, in)
+	if err != nil {
+		return GraphSharePlan{}, err
+	}
+	plan := f.Plan
+	plan.Next = shareNext(&plan)
+	return plan, nil
+}
+
+// shareNext tells the model what the forecast means for the user.
+func shareNext(plan *GraphSharePlan) string {
+	switch {
+	case plan.Refusal != "":
+		return "Nothing was changed. This share should not be made as planned: " + plan.Refusal
+	case plan.OwnerEmails.Total > 0:
+		return fmt.Sprintf("Nothing was changed. Sharing this root would send %d \"Access changed\" e-mail(s) to the owners in ownerEmails; isNotify does not switch them off. Tell the user the numbers and share only on their explicit yes.", plan.OwnerEmails.Total)
+	}
+	return "Nothing was changed. No owner would be e-mailed by sharing this root."
+}
