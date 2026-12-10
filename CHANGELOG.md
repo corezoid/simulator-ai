@@ -2,17 +2,20 @@
 
 ## [Unreleased]
 
-- Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU
-  reference is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config`
-  `{provider, ccpUrl, phone, immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`,
-  `labels`, the `invoke` commands, the `ready`/`changed`/`failed` events and the states; the examples
-  `E39-amazon-connect` and `E40-onfido` join the embedded examples. `smart_form_page_render` names the widget
-  providers whose lists the render hands the page (`integrations.widgets`: `amazonConnect` for any page with an
-  `IntegrationWidget`, once the workspace allows an instance) beside the analytics providers, never the allowed
-  instances; Onfido needs no workspace list, so it is never named there. The
-  `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow an Amazon
-  Connect instance; Onfido's SDK token is always a binding to the view model the page's backend fills, never a
-  value in the page, and `complete` is not a verdict; either widget starts only on a published runtime page.
+- Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
+  is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
+  immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
+  the `ready`/`changed`/`failed` events and the states; the examples `E39-amazon-connect` and `E40-onfido` join the
+  embedded examples. `smart_form_page_render` names the widget providers whose lists the render hands the page
+  (`integrations.widgets`: `amazonConnect` for any page with an `IntegrationWidget`, once the workspace allows an
+  instance) beside the analytics providers, never the allowed instances; Onfido needs no workspace list, so it is
+  never named there. `full: true` never hands over an Onfido SDK token: the view-model value the block binds as
+  `initOptions.token` is left out, a token in the page reads `[redacted]`, and a binding the plugin cannot follow
+  withholds the view model. The CDU reference comes from sim-api `f150f17b` and simulator-ui-kit `69a884d0`, the heads
+  of the CE-16384 merge requests (sim-api !671, ui-kit !600): one Onfido verification per tab, a second node
+  `ignored`. The `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow
+  an Amazon Connect instance; Onfido's SDK token is always a binding to the view model the page's backend fills, never
+  a value in the page, and `complete` is not a verdict; either widget starts only on a published runtime page.
 - CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
   statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
   placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
@@ -41,7 +44,7 @@
   and `application/env/list` results in `contracts/smartforms-openrpc.json` carry `envs[].integrations.googleAnalytics`
   (`{enabled, measurementId, debugMode?, serverContainerUrl?}`) from the backend's public contract on develop; nothing
   else in the projection changes, and `smartforms-source.json` records that revision and the hash of its baseline. The
-  CDU reference is regenerated from the backend's and the frontend's develop: `Integration.provider` takes
+  CDU reference is regenerated (sources in the integration widgets entry): `Integration.provider` takes
   `googleAnalytics`, consent is one answer for every provider on the page, `ignored` is a second configuration of the
   same provider only, `IntegrationSettings.saved` carries `disabledProviders` and `hosts.googleAnalytics`, and the
   example `E38-analytics-ga4` (both providers on one page) joins the embedded examples. The `simulator-ai-smart-forms`

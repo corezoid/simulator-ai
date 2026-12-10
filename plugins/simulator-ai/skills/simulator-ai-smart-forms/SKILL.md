@@ -334,8 +334,8 @@ For both:
   summary cannot show whether the backend filled the token (`vmKeys` lists `kyc` as soon as the
   stored view model has it): ask the user to open the published page, where a missing token
   shows `invalidConfig`. A render runs the page's backend, which may start a new applicant each
-  time: render it once. Keep to the summary: `full: true` hands over the view model, the token
-  with it.
+  time: render it once. `full: true` leaves the token out (the view model's value it binds, or a
+  token in the page), and withholds the whole view model when it cannot tell which value that is.
 
 ## Release and show it
 

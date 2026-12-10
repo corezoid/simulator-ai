@@ -571,7 +571,9 @@ when the environment has no provider enabled with its credentials, or the worksp
 (integrations switched off, a provider turned off, a self-hosted PostHog host or a Google Analytics server container no
 longer allowed), and the page opens no allowed widget. `full` returns the render as it came, except `integrations`:
 there too only the providers' names, so none of its keys, hosts, widget origins, the viewer's pseudonym or email reaches
-the model; the view model does come whole, an Onfido SDK token the page's backend put there included. Then
+the model. Nor does an Onfido SDK token: the view-model value an `onfido` `IntegrationWidget` binds as `initOptions.token`
+(`{{ vm.a.b }}`) is left out, a token written or resolved into the page reads `[redacted]`, and a binding the plugin cannot
+follow withholds the whole view model with a warning. Then
 `smart_form_files_get` → `smart_form_files_update` of `pages/index/config` → `smart_form_release`; a later change to a page is
 `smart_form_files_get {paths}` → `smart_form_reference_grep` / `smart_form_reference_read` (or
 `smart_form_components {types}`) → `smart_form_page_patch` by `nodeId`. Its

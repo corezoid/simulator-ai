@@ -92,15 +92,20 @@ func integrationNames(raw json.RawMessage) []string {
 
 // fullRender answers the whole render with its integrations named as in the summary: the
 // providers' keys and hosts, the widgets' origins, the viewer's pseudonym and email never reach
-// the model. A render without integrations, or that is not an object, is answered as it came.
+// the model, and neither does an Onfido SDK token (withholdOnfidoTokens). A render with neither,
+// or that is not an object, is answered as it came.
 func fullRender(v json.RawMessage) (json.RawMessage, error) {
 	var page map[string]json.RawMessage
 	if json.Unmarshal(v, &page) != nil {
 		return v, nil
 	}
+	changed := withholdOnfidoTokens(page)
 	raw, ok := page["integrations"]
-	if !ok {
+	if !ok && !changed {
 		return v, nil
+	}
+	if !ok {
+		return json.Marshal(page)
 	}
 	if names := integrationNames(raw); names != nil {
 		page["integrations"], _ = json.Marshal(names)
