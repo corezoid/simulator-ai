@@ -239,8 +239,13 @@ func TestApplyOntologyLayerDrawsOnce(t *testing.T) {
 			t.Fatalf("%+v %v", out, err)
 		}
 	}
-	if _, nodes, edges := f.Snapshot("L"); len(nodes) != 3 || len(edges) != 2 {
+	_, nodes, edges := f.Snapshot("L")
+	if len(nodes) != 3 || len(edges) != 2 {
 		t.Fatalf("%d nodes, %d edges on the layer", len(nodes), len(edges))
+	}
+	// both are drawn between node placements: p -> q, and p -> t to the node the patch placed
+	if drawn := map[[2]int64]bool{{edges[0].Src, edges[0].Dst}: true, {edges[1].Src, edges[1].Dst}: true}; !drawn[[2]int64{9001, 9002}] || !drawn[[2]int64{9001, nodes[2].LaID}] {
+		t.Fatalf("%+v", edges)
 	}
 	if _, err := c.ApplyOntology(context.Background(), OntologyInput{OperationID: "kb-test-9", Layer: &OntologyLayer{ID: "L"},
 		Actors: []OntologyActor{{Key: "t", FormID: 12, Title: "Other"}}}, nil); err == nil {

@@ -59,9 +59,20 @@ func TestGraphBuildDrawsEdgesBetweenPlacements(t *testing.T) {
 					t.Fatalf("the backend keeps the unanchored placement: %+v", loose)
 				}
 			}
+			before := len(f.Calls())
 			out := build(t, c, target, in)
 			if !out.Done || out.Edges.Done != 1 || out.Edges.Existing != 0 {
 				t.Fatalf("%+v", out)
+			}
+			// the replacement is ONE manage request: the anchored placement and the removal together
+			var manages []simfake.Call
+			for _, call := range f.Calls()[before:] {
+				if call.Method == "graph/layer/actors/manage" {
+					manages = append(manages, call)
+				}
+			}
+			if anchors != nil && (len(manages) != 1 || manages[0].Items != 2) || anchors == nil && len(manages) != 0 {
+				t.Fatalf("manage requests %+v of %+v", manages, f.Calls()[before:])
 			}
 			drawn := anchoredOnce(t, f, "L")
 			placed, batches := f.Count("graph/layer/actors/manage"), f.Count("batch")
@@ -77,5 +88,50 @@ func TestGraphBuildDrawsEdgesBetweenPlacements(t *testing.T) {
 				t.Fatal(f.Calls())
 			}
 		})
+	}
+}
+
+// An end placed twice: the edge already drawn from the other copy is a drawn edge of its own and
+// stays; the build draws its edge between the placements it works with, once.
+func TestGraphBuildKeepsAPlacementBetweenOtherCopies(t *testing.T) {
+	ctx := context.Background()
+	c, f := fakeClient(t)
+	target := GraphBuildTarget{LayerID: "L", OperationID: "op-2"}
+	nodes := gridNodes("n", 2, GraphPoint{})
+	if out := build(t, c, target, GraphBuildInput{Nodes: nodes}); !out.Done {
+		t.Fatalf("%+v", out)
+	}
+	_, placed, _ := f.Snapshot("L")
+	manage := func(data map[string]any) GraphCreatedPlacements {
+		t.Helper()
+		out, err := call[map[string]any, GraphCreatedPlacements](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
+			"items": []any{map[string]any{"action": "create", "data": data}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	copyOf := manage(map[string]any{"id": placed[0].Actor, "type": "node", "position": GraphPoint{X: 25, Y: 1025}}).Nodes[0].LaID
+	edge, err := call[map[string]any, buildCreated](ctx, c, "edge/create", map[string]any{"accId": "ws", "source": placed[0].Actor, "target": placed[1].Actor, "edgeTypeId": 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manage(map[string]any{"id": edge.ID, "type": "edge", "laIdSource": copyOf, "laIdTarget": placed[1].LaID})
+	in := GraphBuildInput{Nodes: nodes, Edges: []BuildEdge{{From: "n0", To: "n1"}}}
+	for i, want := range []BuildCount{{Total: 1, Done: 1}, {Total: 1, Existing: 1}} {
+		if out := build(t, c, target, in); !out.Done || out.Edges != want {
+			t.Fatalf("call %d: %+v", i, out)
+		}
+		_, _, drawn := f.Snapshot("L")
+		from := map[int64]bool{}
+		for _, e := range drawn {
+			if e.Edge != edge.ID || e.Dst != placed[1].LaID {
+				t.Fatalf("%+v", drawn)
+			}
+			from[e.Src] = true
+		}
+		if len(drawn) != 2 || !from[copyOf] || !from[placed[0].LaID] {
+			t.Fatalf("call %d: want the edge drawn from both copies %d and %d: %+v", i, placed[0].LaID, copyOf, drawn)
+		}
 	}
 }
