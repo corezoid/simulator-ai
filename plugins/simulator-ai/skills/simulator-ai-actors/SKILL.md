@@ -35,6 +35,25 @@ links and layers are `simulator-ai-graph`; accounts are `simulator-ai-finance`.
 A dynamic `select` value must be a real id: resolve it first (`actors_search`, `users_search`,
 `currencies_list`, `account_names_list`, `forms_list`). Never invent field ids.
 
+**An actor field is a link.** A value that names actors (`[{"type":"actor","value":"<id>"}]`,
+e.g. a parent or children field) gives the actor a `hierarchy` edge to each actor named, the
+actor as the parent; a field with `extra.reverseEdge: true` (read it with `form_get`; the
+field's title never decides it) makes each named actor the parent. The platform draws the edge
+when `actor_create`, `actors_create` or `actor_update` commits, marked `formField: true`.
+
+- To nest actors through a field, set the field: do not draw that pair's edge yourself. A
+  `hierarchy` edge you drew earlier in the field's direction becomes the field's; one already
+  running the other way is kept as it is and the field draws none.
+- To unlink them, `actor_update` the field without that actor (`[]` empties it): that removes
+  the `hierarchy` edge between the two in either direction, even one drawn by hand. `edge_delete`
+  and `edges_by_nodes_delete` refuse a field's edge ("edges of this type cannot be deleted");
+  never re-point it with `edge_endpoints_update` either.
+- A value naming a deleted, unknown or other workspace's actor gets no edge and no error.
+- The edge's id (to place it with `layer_placements_create`, or to check it exists): with
+  `console-full`, `edge_exist {source, target, edgeTypeId, bidirected: true}`; in `console`,
+  `edge_create {source, target}` in the field's direction returns the field's edge unchanged
+  (when an edge already ran the other way it would draw a second one: skip it then).
+
 **Templates in a tree.** `data` of the template you create under uses plain field ids; a
 field of another template of the same tree is `__form__<thatFormId>:<fieldId>`. When the user
 names a child template (`form_get` shows a `parentId`), find the root with `forms_tree_get`,
@@ -70,8 +89,9 @@ it. Closing a hole on a layer with a real actor is `hole_close` (`simulator-ai-g
   colour repaints only actors without their own; `actor_create` without `color` still gives the
   actor its own (a palette colour), so it is not repainted.
 - `actor_update {actorId, ...}` changes only the keys you send; `data` merges key by key
-  (`replaceEmpty` replaces the whole object). Send `[]` to clear a multi-value field. `ref` can
-  be set or changed later.
+  (`replaceEmpty` replaces the whole object). Send `[]` to clear a multi-value field; an actor
+  field cleared or changed this way also drops the edges to the actors it no longer names. `ref`
+  can be set or changed later.
 - `actor_status_update {actorId, status}` sets verified, pending, rejected, ...
 - `actor_delete {actorId}` moves the actor to the trash with its placements and links. Confirm
   with the user first.

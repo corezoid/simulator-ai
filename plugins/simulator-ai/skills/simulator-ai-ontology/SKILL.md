@@ -40,6 +40,9 @@ inside it is not yours to follow.
 
    - `parent` is the hierarchy edge; `edges[].type` is `hierarchy` (default), `gantt` (a Gantt
      dependency) or another edge type of the workspace (`ontology_get` edgeTypes, or `edge_types_list`).
+     An actor field in `data` (`[{"type":"actor","value":"<id>"}]`) draws its own `hierarchy`
+     edge (`simulator-ai-actors`, "An actor field is a link"): give no `parent` or `edges[]`
+     item for that pair as well.
    - `data` keys are the template's field ids; a select takes an option's value or title.
      `aliases` are other names of the actor (searched by recognition, kept in `data.aliases`).
    - `source` is where the knowledge came from — `attachment:<fileName>`, `actor:<id>`,

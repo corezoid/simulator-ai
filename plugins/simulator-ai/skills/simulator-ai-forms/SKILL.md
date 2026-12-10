@@ -49,7 +49,10 @@ Common item keys: `id`, `class`, `title`, `value` (default), `required`, `descri
 `formFilter` `{id: <template id>}` (that template's actors), `forms`, `currencies`,
 `accountNames`, `workspaceMembers`, `api`, `corezoidSyncApi`. Picking an actor in an actor
 source links the two by a hierarchy edge from this actor to the picked one;
-`extra.reverseEdge: true` reverses it.
+`extra.reverseEdge: true` reverses it. The platform keeps that edge in step with the value on
+every actor create or update, `actor_create` and `actor_update` included (`formField: true`;
+edge deletes refuse it): never draw or delete it by hand, set or clear the value
+(`simulator-ai-actors`).
 
 ## Create and change
 
