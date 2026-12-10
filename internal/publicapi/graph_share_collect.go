@@ -98,8 +98,8 @@ func (c *Client) shareSkeleton(ctx context.Context, layerID string) ([]string, i
 
 // sharePlacements reads every placed actor of a layer, each once. graph/layer/actors/list cuts its
 // page on placement rows and only then drops the rows of deleted actors, so a short or empty page
-// proves nothing: the pages are read up to the row count of the skeleton, plus one page for rows
-// placed meanwhile. A row the pages did not return (a deleted actor, or one placed or removed
+// proves nothing: the pages are read until every actor of the skeleton came back, at most up to
+// its row count plus one page for rows placed meanwhile. A row the pages did not return (a deleted actor, or one placed or removed
 // during the read) stays in the result unread, which the forecast counts as somebody else's
 // change. budget is the rows the whole plan may still read.
 func (c *Client) sharePlacements(ctx context.Context, layerID string, budget *shareBudget) ([]shareObject, error) {
@@ -114,7 +114,8 @@ func (c *Client) sharePlacements(ctx context.Context, layerID string, budget *sh
 	q.Limit = sharePage
 	read := map[string]shareObject{}
 	var extra []string
-	for ; q.Offset < rows+sharePage; q.Offset += sharePage {
+	missing := len(ids)
+	for ; missing > 0 && q.Offset < rows+sharePage; q.Offset += sharePage {
 		page, err := call[shareReadRequest, listWire[sharePlacementWire]](ctx, c, "graph/layer/actors/list", q)
 		if err != nil {
 			return nil, err
@@ -128,7 +129,9 @@ func (c *Client) sharePlacements(ctx context.Context, layerID string, budget *sh
 				a = *p.Actor
 			}
 			read[p.ID] = shareObjectOf(a, "node", layerID)
-			if !slices.Contains(ids, p.ID) {
+			if slices.Contains(ids, p.ID) {
+				missing--
+			} else {
 				extra = append(extra, p.ID)
 			}
 		}
@@ -208,6 +211,9 @@ func (c *Client) collectShare(ctx context.Context, rootID string) (*shareSnapsho
 				snap.Parents = append(snap.Parents, shareObjectOf(n, "parentGraph", ""))
 			}
 		}
+	}
+	if len(layers) > maxShareLayers {
+		return nil, fmt.Errorf("the graph has more than %d layers: too many to forecast in one call; share it layer by layer (rootId a layer)", maxShareLayers)
 	}
 	placed, err := c.shareLayers(ctx, layers, snap)
 	if err != nil {

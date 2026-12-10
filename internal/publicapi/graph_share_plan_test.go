@@ -64,11 +64,12 @@ func TestGraphSharePlanCountsForeignOwners(t *testing.T) {
 	}
 	c, _ := shareWorld(t, true, seed)
 	plan := mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true}))
-	want := []ShareOwnerMails{{OwnerID: shareDmitry, Nick: "Dmitry", Count: 3}, {Unknown: true, Count: 1}}
-	if plan.OwnerEmails.Total != 4 || fmt.Sprint(plan.OwnerEmails.ByOwner) != fmt.Sprint(want) || plan.NodeCount != 6 || plan.WouldChange != 8 {
+	// The actor without an owner changes too, and sim-api mails nobody for it.
+	want := []ShareOwnerMails{{OwnerID: shareDmitry, Nick: "Dmitry", Count: 3}}
+	if plan.OwnerEmails.Total != 3 || fmt.Sprint(plan.OwnerEmails.ByOwner) != fmt.Sprint(want) || plan.NodeCount != 6 || plan.WouldChange != 8 {
 		t.Fatalf("e-mails %+v, nodes %d, change %d", plan.OwnerEmails, plan.NodeCount, plan.WouldChange)
 	}
-	if !strings.Contains(plan.Next, "4 \"Access changed\" e-mail(s)") {
+	if !strings.Contains(plan.Next, "3 \"Access changed\" e-mail(s)") {
 		t.Fatalf("next: %s", plan.Next)
 	}
 	// A rule the caller cannot be shown to cover is a change, even when it equals the request.
@@ -79,7 +80,7 @@ func TestGraphSharePlanCountsForeignOwners(t *testing.T) {
 		s.Grant("d2", shareAnn, shareView)
 	})
 	plan = mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{Modify: true}))
-	if plan.OwnerEmails.Total != 4 || plan.AlreadyShared != 0 {
+	if plan.OwnerEmails.Total != 3 || plan.AlreadyShared != 0 {
 		t.Fatalf("clipped share: e-mails %d, already shared %d", plan.OwnerEmails.Total, plan.AlreadyShared)
 	}
 	// On d1 the grantee holds modify and the caller only view: the cascade would write view there.
@@ -88,7 +89,7 @@ func TestGraphSharePlanCountsForeignOwners(t *testing.T) {
 	}
 	// An API key names nobody: the caller's own actors count as somebody else's.
 	c, _ = shareWorld(t, false, seed)
-	if plan = mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true})); plan.CallerKnown || plan.OwnerEmails.Total != 8 {
+	if plan = mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true})); plan.CallerKnown || plan.OwnerEmails.Total != 7 {
 		t.Fatalf("unknown caller: known %v, e-mails %d", plan.CallerKnown, plan.OwnerEmails.Total)
 	}
 }
@@ -222,7 +223,7 @@ func TestGraphSharePlanRefusals(t *testing.T) {
 
 func TestGraphSharePlanIncompleteAndBounds(t *testing.T) {
 	c, f := shareWorld(t, true, func(s *simfake.Server) {
-		ownGraph(1200)(s) // three pages of 500 and one more for rows placed meanwhile
+		ownGraph(1200)(s) // three pages of 500
 		s.Put("l2", "Broken", shareLayersForm, shareMe)
 		s.Link("g", "l2")
 		s.ACL.Unreadable["l2"] = true
@@ -231,7 +232,7 @@ func TestGraphSharePlanIncompleteAndBounds(t *testing.T) {
 	if len(plan.Incomplete) != 1 || plan.Incomplete[0].ID != "l2" || !strings.Contains(plan.Refusal, "could not be read") || plan.ConfirmToken != "" {
 		t.Fatalf("incomplete: %+v", plan.Incomplete)
 	}
-	if plan.NodeCount != 1200 || plan.Layers[0].Nodes != 1200 || f.Count("graph/layer/actors/list") != 4 || f.Count("graph/layer/skeleton/get") != 2 {
+	if plan.NodeCount != 1200 || plan.Layers[0].Nodes != 1200 || f.Count("graph/layer/actors/list") != 3 || f.Count("graph/layer/skeleton/get") != 2 {
 		t.Fatalf("paging: %d nodes, %d reads", plan.NodeCount, f.Count("graph/layer/actors/list"))
 	}
 	c, _ = shareWorld(t, true, ownGraph(maxShareObjects+1))

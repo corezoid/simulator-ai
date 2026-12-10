@@ -130,6 +130,7 @@ const (
 	shareEdgePage   = 200
 	maxShareEdges   = 2000
 	maxShareObjects = 2000
+	maxShareLayers  = 200
 	shareWorkers    = 4
 	shareListCap    = 50
 )
@@ -205,6 +206,9 @@ type shareObject struct {
 	// Denied: the caller may not view it, so its owner and rules are unknown. Unread: a placement
 	// row no read returned an actor for.
 	Denied, Unread bool
+	// Answered: the read returned the caller's privileges on it, so the related data asked for
+	// (owner, privs, access) was served and an absent owner means the actor has none.
+	Answered bool
 	// Creator made the actor; with no owner set it keeps every privilege as an owner does.
 	Creator int64
 	Owner   *shareOwnerWire
@@ -231,6 +235,6 @@ func (o *shareObject) keeper() int64 {
 }
 
 func shareObjectOf(a shareActorWire, kind, layerID string) shareObject {
-	return shareObject{ShareRef: ShareRef{ID: a.ID, Title: a.Title, Kind: kind, LayerID: layerID}, FormID: a.FormID, Denied: a.AccessDenied, Creator: a.UserID,
+	return shareObject{ShareRef: ShareRef{ID: a.ID, Title: a.Title, Kind: kind, LayerID: layerID}, FormID: a.FormID, Denied: a.AccessDenied, Creator: a.UserID, Answered: a.Privs != nil && !a.AccessDenied,
 		Owner: a.Owner, Caller: sharePrivsOf(a.Privs), Rules: a.Access}
 }

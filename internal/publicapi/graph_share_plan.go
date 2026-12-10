@@ -73,42 +73,39 @@ type shareVerdict struct {
 
 // forecastObject says what the share does to the grantee's rule on one object; carried is what the
 // cascade carries (the request, or everything when the grantee keeps the root). The root is written
-// as sent. Below it the worker limits view/modify/remove to the rules the sharer holds on the
-// object (a workspace owner is not limited), keeps the object's keeper whole and leaves
-// sign/ds/execute as stored. A rule counts as unchanged only when that is shown: it equals what is
-// carried and a rule of the caller's own covers it. Anything else counts as a change.
+// as sent. Below it the worker (control-tasks task_access_rules) limits view/modify/remove to the
+// rules the sharer holds on the object, keeps the object's keeper whole and leaves sign/ds/execute
+// as stored; an upsert equal to the stored row rewrites nothing and mails nobody.
 //
-// A reduction is flagged when it is certain for a sharer who does not own the workspace: the
-// grantee holds more than what is carried limited to the caller's effective privileges there,
-// which the sharer's own rules cannot exceed. No public read says whether the caller owns the
-// workspace, so such a caller, whom the worker does not limit, can be told of a reduction that
-// would not happen.
+// What the worker writes lies between carried limited to the caller's own rule (other rules of
+// the caller's, through a group or the template, can only add) and carried limited to the caller's
+// effective privileges (which no rule exceeds). A rule counts as unchanged only when both bounds
+// equal it. A workspace owner is not limited at all, and no public read says who is one: such a
+// caller holds view and modify everywhere but remove only by a rule, so when remove is carried
+// and the caller lacks it the upper bound proves nothing and the object counts as a change.
+//
+// A reduction is flagged when the grantee holds more than the upper bound; for a workspace owner
+// that can name an object that would not be lowered.
 func forecastObject(o *shareObject, userID int64, carried SharePrivs, who shareCaller, root bool) shareVerdict {
 	if o.Denied {
 		return shareVerdict{Changes: true}
 	}
 	have, _, ok := o.rule(userID)
-	want, left := carried, carried
-	switch {
-	case o.keeper() == userID:
-		want, left = fullShare, fullShare
-	case !root:
-		left = carried.and(o.Caller)
-	}
-	v := shareVerdict{Changes: true, Reduces: ok && have.exceeds(left)}
-	if !ok || have != want {
-		return v
+	if o.keeper() == userID {
+		// The grantee keeps the object: the worker writes everything or passes it over.
+		return shareVerdict{Changes: !ok || have != fullShare}
 	}
 	if root {
-		v.Changes = false
-		return v
+		return shareVerdict{Changes: !ok || have != carried, Reduces: ok && have.exceeds(carried)}
 	}
+	most, least := carried.and(o.Caller), SharePrivs{}
 	for _, r := range o.Rules {
-		if who.is(r.SaID, r.UserType) && !want.exceeds(sharePrivsOf(r.Privs)) {
-			v.Changes = false
+		if who.is(r.SaID, r.UserType) {
+			least = carried.and(sharePrivsOf(r.Privs))
 		}
 	}
-	return v
+	settled := least == most && !(carried.Remove && !o.Caller.Remove)
+	return shareVerdict{Changes: !ok || !settled || have != most, Reduces: ok && have.exceeds(most)}
 }
 
 // planParents decides, for a layer root, which Graphs actors above it get a view rule for the
@@ -181,6 +178,9 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 			continue
 		}
 		plan.WouldChange++
+		if o.Owner == nil && o.Answered {
+			continue // read in full and without an owner: sim-api mails nobody (email.go ownerEmail)
+		}
 		bucket := unknown
 		if o.Owner != nil && o.Owner.ID > 0 {
 			if who.is(o.Owner.SaID, o.Owner.Type) {
@@ -304,6 +304,9 @@ func (c *Client) PlanGraphShare(ctx context.Context, in GraphShareInput) (GraphS
 	if plan.GranteeOwnsRoot {
 		plan.Next += ownsRootNote
 	}
+	if _, stored, _ := f.Snap.Objects[0].rule(in.UserID); stored["sign"] || stored["ds"] || stored["execute"] {
+		plan.Next += signOnRootNote
+	}
 	return plan, nil
 }
 
@@ -317,6 +320,9 @@ func shareNext(plan *GraphSharePlan) string {
 	}
 	return "Nothing was changed. No owner would be e-mailed by sharing this root."
 }
+
+// signOnRootNote warns about the one difference a direct share of the root makes.
+const signOnRootNote = " The grantee holds sign, ds or execute on the root: a share of the root that does not send them again (access_rules_save with only view, modify, remove) clears them, which changes the root's rule and e-mails its owner."
 
 // ownsRootNote tells the model that the grantee gets everything, whatever was asked.
 const ownsRootNote = " The grantee owns the root, so sim-api keeps their rule there whole and gives every layer and placed actor view, modify and remove (cascadePrivs), whatever privs asks."

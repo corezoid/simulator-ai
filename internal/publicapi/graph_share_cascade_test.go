@@ -144,3 +144,78 @@ func TestGraphSharePlanWorkspaceOwner(t *testing.T) {
 		t.Fatalf("API key: %+v", plan)
 	}
 }
+
+// What the worker would write is known when the caller's own rule and effective privileges agree:
+// a share limited to the caller's privileges settles, and the grantee's own actors, which the
+// worker keeps whole, are not counted again.
+func TestGraphSharePlanConverges(t *testing.T) {
+	c, f := shareWorld(t, true, func(s *simfake.Server) {
+		s.Put("g", "Mine", shareGraphs, shareMe)
+		s.Put("l1", "Main", shareLayersForm, shareMe)
+		s.Link("g", "l1")
+		for i := range 3 {
+			id := fmt.Sprintf("d%d", i)
+			s.Put(id, "Dmitry's", sharePlain, shareDmitry)
+			s.Grant(id, shareMe, shareView) // view only: a modify share lands as view there
+			s.Place("l1", id)
+		}
+		for i := range 5 {
+			id := fmt.Sprintf("ann%d", i)
+			s.Put(id, "Ann's", sharePlain, shareAnn)
+			s.Grant(id, shareMe, shareEdit)
+			s.Place("l1", id)
+		}
+	})
+	in := shareOf("g", shareAnn, SharePrivs{Modify: true})
+	plan := mustPlan(t, c, in)
+	// The grantee's own five actors are whole already: nothing is written there, nobody mailed.
+	if plan.WouldChange != 5 || plan.AlreadyShared != 5 || plan.OwnerEmails.Total != 3 || plan.OwnerEmails.ByOwner[0].OwnerID != shareDmitry {
+		t.Fatalf("first plan: %+v", plan)
+	}
+	if mailed := shareDirectly(t, c, f, in); len(mailed) != 1 || mailed[shareDmitry] != 3 {
+		t.Fatalf("sent %v", mailed)
+	}
+	if plan = mustPlan(t, c, in); plan.WouldChange != 0 || plan.OwnerEmails.Total != 0 || plan.Refusal != "" {
+		t.Fatalf("the plan after the share does not settle: %+v", plan)
+	}
+	if mailed := shareDirectly(t, c, f, in); mailed[shareDmitry] != 3 {
+		t.Fatalf("the repeated share mailed again: %v", mailed)
+	}
+}
+
+// A backend that does not answer the related data asked for leaves every owner unknown: counted.
+func TestGraphSharePlanWithoutRelatedData(t *testing.T) {
+	c, _ := shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(2)(s)
+		s.Put("orphan", "No owner", sharePlain, 0)
+		s.Grant("orphan", shareMe, shareEdit)
+		s.Place("l1", "orphan")
+		s.ACL.NoWith = true
+	})
+	plan := mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true}))
+	if plan.WouldChange != 5 || plan.OwnerEmails.Total != 5 || !plan.OwnerEmails.ByOwner[0].Unknown || !strings.Contains(plan.Refusal, "may not modify the root") {
+		t.Fatalf("no related data: %+v", plan)
+	}
+}
+
+// The grantee's sign on the root: the plan warns that a share by other means would clear it.
+func TestGraphSharePlanSignOnRoot(t *testing.T) {
+	c, _ := shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(1)(s)
+		s.Grant("g", shareAnn, simfake.Privs{View: true, Sign: true})
+	})
+	if plan := mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true})); !strings.Contains(plan.Next, "holds sign, ds or execute on the root") || plan.AlreadyShared != 1 {
+		t.Fatalf("sign on the root: %+v", plan)
+	}
+	c, _ = shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(1)(s)
+		for i := range maxShareLayers {
+			id := fmt.Sprintf("layer%d", i)
+			s.Put(id, "Layer", shareLayersForm, shareMe)
+			s.Link("g", id)
+		}
+	})
+	if _, err := c.PlanGraphShare(context.Background(), shareOf("g", shareAnn, SharePrivs{View: true})); err == nil || !strings.Contains(err.Error(), "layers: too many") {
+		t.Fatalf("too many layers: %v", err)
+	}
+}
