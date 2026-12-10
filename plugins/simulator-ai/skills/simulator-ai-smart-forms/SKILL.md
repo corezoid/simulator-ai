@@ -265,8 +265,8 @@ verification (`provider: "onfido"`). Its props and the provider's `config` come 
 the stand does not have it, say so). `config` repeats the `provider`; `labels` overrides the
 block's own texts through `$locale`. Each node reports its own result: two Amazon Connect nodes
 on the same instance share one softphone but not each other's call (a node naming another
-instance in the same tab stays `ignored`), two Onfido nodes are two verifications. Its events
-`ready` (once per page), `changed` (`value`, `detail`)
+instance in the same tab stays `ignored`), and one Onfido verification runs per tab (another
+Onfido node stays `ignored`). Its events `ready` (once per page), `changed` (`value`, `detail`)
 and `failed` (`code`) feed bindings: keep the result with `state`, then `form.submit` it if it
 must be saved. Commands go through `widget.call {target: "<node id>", method: "invoke", args:
 {command}}`; a command the widget cannot run now does nothing.
