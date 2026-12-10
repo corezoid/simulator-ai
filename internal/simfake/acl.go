@@ -68,8 +68,14 @@ type ACL struct {
 	// WorkspaceOwner lets the caller view and modify every actor and makes its cascade unclipped.
 	WorkspaceOwner bool
 	Members        map[int64]Member
-	Owners         map[string]int64           // actor id -> owner; absent: no owner
-	Rules          map[string]map[int64]Privs // actor id -> userId -> privileges
+	Owners         map[string]int64 // actor id -> owner; absent: no owner
+	// Creators are the users who created an actor: with no owner set, the creator keeps every
+	// privilege as an owner does, but is not mailed.
+	Creators map[string]int64
+	Rules    map[string]map[int64]Privs // actor id -> userId -> privileges
+	// Deleted actors are soft-deleted: no read returns them, their placements stay, and the
+	// cascade still walks those rows (control-tasks reads layer_to_actors without the actors).
+	Deleted map[string]bool
 	// Lag is how many further requests a queued cascade waits before it runs; negative: never.
 	Lag int
 	// Unreadable layers fail their placements read with a server error.
@@ -81,7 +87,7 @@ type ACL struct {
 
 // NewACL is an empty access state for caller.
 func NewACL(caller int64) *ACL {
-	return &ACL{Caller: caller, Members: map[int64]Member{}, Owners: map[string]int64{}, Rules: map[string]map[int64]Privs{}, Unreadable: map[string]bool{}}
+	return &ACL{Caller: caller, Members: map[int64]Member{}, Owners: map[string]int64{}, Creators: map[string]int64{}, Deleted: map[string]bool{}, Rules: map[string]map[int64]Privs{}, Unreadable: map[string]bool{}}
 }
 
 // Put stores an actor with its owner (0: none), who holds every privilege on it. Call it, Place,
@@ -126,6 +132,14 @@ func (s *Server) Rule(actor string, user int64) (Privs, bool) {
 	return p, ok
 }
 
+// keeper is who keeps every privilege on an actor: its owner, else its creator.
+func (a *ACL) keeper(actor string) int64 {
+	if owner, ok := a.Owners[actor]; ok {
+		return owner
+	}
+	return a.Creators[actor]
+}
+
 // can is the caller's effective privileges on an actor.
 func (a *ACL) can(actor string) Privs {
 	p := a.Rules[actor][a.Caller]
@@ -136,12 +150,13 @@ func (a *ACL) can(actor string) Privs {
 }
 
 var aclMethods = map[string]func(*Server, json.RawMessage) (any, *rpcError){
-	"actor/get":               (*Server).aclActor,
-	"graph/get":               (*Server).aclGraph,
-	"graph/layer/actors/list": (*Server).aclNodes,
-	"access_rule/actor/list":  (*Server).aclRules,
-	"access_rule/actor/share": (*Server).aclShare,
-	"user/get":                (*Server).aclUser,
+	"actor/get":                (*Server).aclActor,
+	"graph/get":                (*Server).aclGraph,
+	"graph/layer/actors/list":  (*Server).aclNodes,
+	"graph/layer/skeleton/get": (*Server).aclSkeleton,
+	"access_rule/actor/list":   (*Server).aclRules,
+	"access_rule/actor/share":  (*Server).aclShare,
+	"user/get":                 (*Server).aclUser,
 }
 
 // aclRun answers an access-aware method; a queued cascade runs once its lag has passed.
@@ -193,6 +208,9 @@ func memberType(m Member) string {
 // actorOut is an actor as a read returns it, with the related data asked for.
 func (s *Server) actorOut(a *Actor, with []string) map[string]any {
 	out := map[string]any{"id": a.ID, "title": a.Title, "formId": a.FormID}
+	if creator, ok := s.ACL.Creators[a.ID]; ok {
+		out["userId"] = creator
+	}
 	for _, w := range with {
 		switch w {
 		case "owner":
@@ -214,7 +232,7 @@ func (s *Server) actorOut(a *Actor, with []string) map[string]any {
 // seen is the actor when the caller may view it.
 func (s *Server) seen(id string) (*Actor, *rpcError) {
 	a := s.Actors[id]
-	if a == nil {
+	if a == nil || s.ACL.Deleted[id] {
 		return nil, fail("notFound", "actor not found")
 	}
 	if !s.ACL.can(id).View {
@@ -260,7 +278,7 @@ func (s *Server) aclGraph(params json.RawMessage) (any, *rpcError) {
 		if other == p.ActorID {
 			other = e.Target
 		}
-		if listed[other] || s.Actors[other] == nil {
+		if listed[other] || s.Actors[other] == nil || s.ACL.Deleted[other] {
 			continue
 		}
 		listed[other] = true
@@ -273,7 +291,29 @@ func (s *Server) aclGraph(params json.RawMessage) (any, *rpcError) {
 	return map[string]any{"nodes": nodes, "edges": edges}, nil
 }
 
-// aclNodes is graph/layer/actors/list, newest first; a denied placement is a stub.
+// aclSkeleton is graph/layer/skeleton/get of a whole layer: every placement row, also of an actor
+// deleted since, as the cascade walks them.
+func (s *Server) aclSkeleton(params json.RawMessage) (any, *rpcError) {
+	var p aclRead
+	_ = json.Unmarshal(params, &p)
+	if _, err := s.seen(p.ActorID); err != nil {
+		return nil, err
+	}
+	if s.ACL.Unreadable[p.ActorID] {
+		return nil, &rpcError{Code: -32603, Message: "internal error"}
+	}
+	nodes := []any{}
+	for _, n := range s.Nodes {
+		if n.Layer == p.ActorID {
+			nodes = append(nodes, map[string]any{"laId": n.LaID, "id": n.Actor, "position": point{n.X, n.Y}})
+		}
+	}
+	return map[string]any{"nodes": nodes, "edges": []any{}}, nil
+}
+
+// aclNodes is graph/layer/actors/list, newest first; a denied placement is a stub, and the
+// placement of a deleted actor is dropped after the page is cut, so a page can be short or empty
+// with more to come.
 func (s *Server) aclNodes(params json.RawMessage) (any, *rpcError) {
 	var p aclRead
 	_ = json.Unmarshal(params, &p)
@@ -297,7 +337,11 @@ func (s *Server) aclNodes(params json.RawMessage) (any, *rpcError) {
 	for i := p.Offset; i < len(rows) && i < p.Offset+p.Limit; i++ {
 		n := rows[i]
 		row := map[string]any{"laId": n.LaID, "id": n.Actor, "position": point{n.X, n.Y}}
-		if a := s.Actors[n.Actor]; a != nil && s.ACL.can(n.Actor).View {
+		a := s.Actors[n.Actor]
+		if a == nil || s.ACL.Deleted[n.Actor] {
+			continue
+		}
+		if s.ACL.can(n.Actor).View {
 			row["actor"] = s.actorOut(a, p.With)
 		} else {
 			row["accessDenied"] = true
@@ -359,7 +403,7 @@ func (s *Server) aclShare(params json.RawMessage) (any, *rpcError) {
 		return nil, fail("accessDenied", "access denied: actor")
 	}
 	recursive := p.IsRecursive == nil || *p.IsRecursive
-	owner := s.ACL.Owners[p.ActorID]
+	owner, keeper := s.ACL.Owners[p.ActorID], s.ACL.keeper(p.ActorID)
 	changed := false
 	var queued []cascade
 	for _, act := range p.Actions {
@@ -373,7 +417,7 @@ func (s *Server) aclShare(params json.RawMessage) (any, *rpcError) {
 		if act.Action == "delete" {
 			privs = Privs{}
 		}
-		if act.UserID == owner {
+		if act.UserID == keeper {
 			if privs.none() {
 				continue
 			}
@@ -450,17 +494,17 @@ func (s *Server) cascadeSave(actor string, c cascade) bool {
 		}
 		privs.View, privs.Modify, privs.Remove = privs.View && own.View, privs.Modify && own.Modify, privs.Remove && own.Remove
 	}
-	owner := s.ACL.Owners[actor]
+	owner, keeper := s.ACL.Owners[actor], s.ACL.keeper(actor)
 	before, had := s.ACL.Rules[actor][c.user]
 	privs.Sign, privs.Ds, privs.Execute = before.Sign, before.Ds, before.Execute
 	switch {
-	case c.delete && c.user == owner:
+	case c.delete && c.user == keeper:
 		return true
 	case c.delete && (before.Sign || before.Ds || before.Execute):
 		privs = Privs{View: true, Sign: before.Sign, Ds: before.Ds, Execute: before.Execute}
 	case c.delete:
 		privs = Privs{}
-	case c.user == owner:
+	case c.user == keeper:
 		privs.View, privs.Modify, privs.Remove = true, true, true
 	}
 	if had == !privs.none() && before == privs {
