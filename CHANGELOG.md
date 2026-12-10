@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- CE-16382: `access_rule/actor/share` keeps a direct (p2p) chat to two people with `view`. The `access_rules_save`
+  description and the access skill say that a rule for a third person, or removing or narrowing the peer's `view`,
+  fails with `notAllowed` for a person's call (the owner always keeps `view`); an API key is not held to it.
 - `form_account_create` opens a pair on a template's existing actors in batches of 25, four in flight (as reads
   do since `eachItems`), and one call covers up to 2000 actors (was 500, one 100-actor batch after another): an AI
   Console turn on a ~30k-actor template spent 1090 s of 1181 s in 61 such calls (prod 2026-12-09). `failed` lists
