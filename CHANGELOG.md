@@ -16,6 +16,9 @@
   `ignored`. The `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow
   an Amazon Connect instance; Onfido's SDK token is always a binding to the view model the page's backend fills, never
   a value in the page, and `complete` is not a verdict; either widget starts only on a published runtime page.
+- CE-16382: `access_rule/actor/share` keeps a direct (p2p) chat to two people with `view`. The `access_rules_save`
+  description and the access skill say that a rule for a third person, or removing or narrowing the peer's `view`,
+  fails with `notAllowed` for a person's call (the owner always keeps `view`); an API key is not held to it.
 - CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
   statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
   placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
