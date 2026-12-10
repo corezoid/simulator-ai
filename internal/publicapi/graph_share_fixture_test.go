@@ -37,7 +37,7 @@ func shareWorld(t *testing.T, jwt bool, seed func(*simfake.Server)) (*Client, *s
 	if jwt {
 		authorization = "Simulator x." + base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"101","nick":"Me"}`)) + ".y"
 	}
-	c, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: authorization})
+	c, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: authorization, ShareEmails: "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}

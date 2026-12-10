@@ -239,6 +239,40 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 	return f
 }
 
+// shareMailNumbers names the forecast e-mails per owner, the first promptOwnerCap of them.
+func shareMailNumbers(plan *GraphSharePlan) string {
+	var parts []string
+	for i, m := range plan.OwnerEmails.ByOwner {
+		if i == promptOwnerCap {
+			parts = append(parts, "…")
+			break
+		}
+		switch {
+		case m.Unknown:
+			parts = append(parts, fmt.Sprintf("%d to owners not determined", m.Count))
+		case m.Nick != "":
+			parts = append(parts, fmt.Sprintf("%d to %s (user %d)", m.Count, m.Nick, m.OwnerID))
+		default:
+			parts = append(parts, fmt.Sprintf("%d to user %d", m.Count, m.OwnerID))
+		}
+	}
+	return fmt.Sprintf("%d \"Access changed\" e-mail(s): %s", plan.OwnerEmails.Total, strings.Join(parts, ", "))
+}
+
+// promptOwnerCap bounds the owners a message lists.
+const promptOwnerCap = 15
+
+// shareEmailsAsk is the host's opt-in (SIMULATOR_AI_SHARE_EMAILS=ask) to shares that e-mail other
+// owners once a person confirmed them; by default, and for any other value, they are refused.
+func (c *Client) shareEmailsAsk() bool {
+	return strings.EqualFold(strings.TrimSpace(c.config.ShareEmails), "ask")
+}
+
+// shareEmailsRefusal is the default answer to a share that would e-mail other owners.
+func shareEmailsRefusal(plan *GraphSharePlan) string {
+	return "this share would send " + shareMailNumbers(plan) + ". This server does not send such e-mails. A person can make the share in the Simulator UI, or the operator can allow shares the user confirms with SIMULATOR_AI_SHARE_EMAILS=ask. access_rules_save on this root sends the same e-mails"
+}
+
 // shareRefusal is why an apply must not write this share, or "".
 func shareRefusal(f *shareForecast, in GraphShareInput) string {
 	plan, root := &f.Plan, &f.Snap.Objects[0]
@@ -298,6 +332,9 @@ func (c *Client) planShare(ctx context.Context, in GraphShareInput) (*shareForec
 		who = shareCaller{SAID: user.SAID, Known: true}
 	}
 	f := forecastShare(snap, in, grantee, who)
+	if f.Plan.Refusal == "" && f.Plan.OwnerEmails.Total > 0 && !c.shareEmailsAsk() {
+		f.Plan.Refusal = shareEmailsRefusal(&f.Plan)
+	}
 	if f.Key, err = c.shareKey(ctx); err != nil {
 		return nil, err
 	}

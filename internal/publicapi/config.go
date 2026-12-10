@@ -33,6 +33,10 @@ type Config struct {
 	// credential, and the workspace when SIMULATOR_AI_WORKSPACE is unset, only when none of the
 	// three host credentials above is set; with an API key it only explains that login is off.
 	Account *auth.Session `json:"-"`
+	// ShareEmails says what a graph share that would e-mail other owners does: "ask" lets
+	// graph_share_apply put it to the person at the client; anything else (the default) refuses it.
+	// Host configuration only, never a tool argument.
+	ShareEmails string
 }
 
 func (c Config) String() string       { return "[Simulator AI configuration redacted]" }
@@ -40,7 +44,7 @@ func (c Config) GoString() string     { return c.String() }
 func (c Config) LogValue() slog.Value { return slog.StringValue(c.String()) }
 
 func LoadConfig(getenv func(string) string) (Config, error) {
-	c := Config{Origin: getenv("SIMULATOR_AI_ORIGIN"), Workspace: getenv("SIMULATOR_AI_WORKSPACE"), APIKey: getenv("SIMULATOR_AI_API_KEY"), Profile: getenv("SIMULATOR_AI_PROFILE"), ActorID: getenv("SIMULATOR_AI_ACTOR"), DelegatedToken: getenv("SIMULATOR_AI_DELEGATED_TOKEN"), Authorization: getenv("SIMULATOR_AI_AUTHORIZATION")}
+	c := Config{Origin: getenv("SIMULATOR_AI_ORIGIN"), Workspace: getenv("SIMULATOR_AI_WORKSPACE"), APIKey: getenv("SIMULATOR_AI_API_KEY"), Profile: getenv("SIMULATOR_AI_PROFILE"), ActorID: getenv("SIMULATOR_AI_ACTOR"), DelegatedToken: getenv("SIMULATOR_AI_DELEGATED_TOKEN"), Authorization: getenv("SIMULATOR_AI_AUTHORIZATION"), ShareEmails: getenv("SIMULATOR_AI_SHARE_EMAILS")}
 	hostCredential := c.Authorization != "" || c.DelegatedToken != "" || c.Profile == "delegated-read"
 	// Only a browser login defaults to production; a host credential still needs an explicit origin.
 	if c.Origin == "" && !hostCredential && c.APIKey == "" {

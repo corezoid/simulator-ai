@@ -257,3 +257,42 @@ func TestGraphSharePlanGroupAndOwnerProof(t *testing.T) {
 		t.Fatalf("no owner in the whole read: %+v", plan.OwnerEmails)
 	}
 }
+
+// By default a share that would e-mail other owners is refused in the plan already, with the
+// numbers; only SIMULATOR_AI_SHARE_EMAILS=ask leaves it to the person. A share that e-mails nobody
+// is planned either way.
+func TestGraphSharePlanEmailsDefault(t *testing.T) {
+	c, f := shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(1)(s)
+		s.Put("d", "Dmitry's", sharePlain, shareDmitry)
+		s.Grant("d", shareMe, shareEdit)
+		s.Place("l1", "d")
+	})
+	in := shareOf("g", shareAnn, SharePrivs{View: true})
+	for setting, asks := range map[string]bool{"": false, "refuse": false, "yes": false, "true": false, "ASK ": true, "ask": true} {
+		host, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization, ShareEmails: setting})
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan := mustPlan(t, host, in)
+		if plan.OwnerEmails.Total != 1 || (plan.ConfirmToken != "") != asks {
+			t.Fatalf("%q: %+v", setting, plan)
+		}
+		if !asks && (!strings.Contains(plan.Refusal, "1 \"Access changed\" e-mail(s): 1 to Dmitry (user 2). This server does not send such e-mails") || !strings.Contains(plan.Refusal, "SIMULATOR_AI_SHARE_EMAILS=ask") || !strings.Contains(plan.Next, plan.Refusal)) {
+			t.Fatalf("%q: refusal %q, next %q", setting, plan.Refusal, plan.Next)
+		}
+	}
+	// A share that e-mails nobody is planned, with its token, under the default too.
+	own, f := shareWorld(t, true, ownGraph(2))
+	host, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: own.config.Authorization})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan := mustPlan(t, host, in); plan.OwnerEmails.Total != 0 || plan.Refusal != "" || plan.ConfirmToken == "" {
+		t.Fatalf("no e-mails, default: %+v", plan)
+	}
+	env := map[string]string{"SIMULATOR_AI_ORIGIN": f.URL, "SIMULATOR_AI_WORKSPACE": "ws", "SIMULATOR_AI_API_KEY": "k", "SIMULATOR_AI_SHARE_EMAILS": "ask"}
+	if cfg, err := LoadConfig(func(k string) string { return env[k] }); err != nil || cfg.ShareEmails != "ask" {
+		t.Fatalf("setting not read from the environment: %v", err)
+	}
+}

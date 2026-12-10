@@ -28,7 +28,7 @@ func TestGraphShareApplyInAnotherProcess(t *testing.T) {
 	// Another credential on the same graph is not let in by it.
 	c, f = shareWorld(t, true, ownGraph(2))
 	token = mustPlan(t, c, in).ConfirmToken
-	other, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: "Simulator other-run"})
+	other, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: "Simulator other-run", ShareEmails: "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}

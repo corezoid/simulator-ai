@@ -46,13 +46,20 @@ func answerWith(action mcp.ElicitationResponseAction, content any) func(mcp.Elic
 	}
 }
 
-// shareSession is the console-full server over a seeded backend, called as client.
+// shareSession is the console-full server of a host that allows confirmed shares
+// (SIMULATOR_AI_SHARE_EMAILS=ask) over a seeded backend, called as client.
 func shareSession(t *testing.T, client *shareClient) (func(tool, args string) (string, bool), *simfake.Server) {
+	t.Helper()
+	return shareHost(t, client, "ask")
+}
+
+// shareHost is shareSession under the host's SIMULATOR_AI_SHARE_EMAILS setting.
+func shareHost(t *testing.T, client *shareClient, emails string) (func(tool, args string) (string, bool), *simfake.Server) {
 	t.Helper()
 	f := simfake.New()
 	t.Cleanup(f.Close)
 	seedShare(f)
-	c, err := publicapi.New(publicapi.Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: "Simulator user-jwt"})
+	c, err := publicapi.New(publicapi.Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: "Simulator user-jwt", ShareEmails: emails})
 	if err != nil {
 		t.Fatal(err)
 	}

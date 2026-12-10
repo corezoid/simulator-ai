@@ -36,8 +36,9 @@ func TestGraphSharePlanTool(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &plan); failed || err != nil {
 		t.Fatal(out, err)
 	}
-	// The run's credential names nobody here, so all four actors count as somebody else's.
-	if plan.Root.Kind != "graph" || plan.NodeCount != 2 || plan.WouldChange != 4 || plan.OwnerEmails.Total != 4 || plan.CallerKnown || plan.ConfirmToken == "" {
+	// The run's credential names nobody here, so all four actors count as somebody else's; this
+	// host has not opted in to shares that e-mail owners, so the plan says it would be refused.
+	if plan.Root.Kind != "graph" || plan.NodeCount != 2 || plan.WouldChange != 4 || plan.OwnerEmails.Total != 4 || plan.CallerKnown || plan.ConfirmToken != "" || !strings.Contains(plan.Refusal, "SIMULATOR_AI_SHARE_EMAILS=ask") {
 		t.Fatalf("plan: %s", out)
 	}
 	if n := f.Count("access_rule/actor/share"); n != 0 {

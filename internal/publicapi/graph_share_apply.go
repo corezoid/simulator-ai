@@ -74,9 +74,6 @@ var (
 	shareMinWait = 3 * time.Second
 )
 
-// promptOwnerCap bounds the owners a confirmation lists.
-const promptOwnerCap = 15
-
 func privsLabel(p SharePrivs) string {
 	names := []string{"view"}
 	if p.Modify {
@@ -119,25 +116,6 @@ func sharePrompt(plan *GraphSharePlan) string {
 	return b.String()
 }
 
-func shareNumbers(plan *GraphSharePlan) string {
-	var parts []string
-	for i, m := range plan.OwnerEmails.ByOwner {
-		if i == promptOwnerCap {
-			parts = append(parts, "…")
-			break
-		}
-		switch {
-		case m.Unknown:
-			parts = append(parts, fmt.Sprintf("%d to owners not determined", m.Count))
-		case m.Nick != "":
-			parts = append(parts, fmt.Sprintf("%d to %s (user %d)", m.Count, m.Nick, m.OwnerID))
-		default:
-			parts = append(parts, fmt.Sprintf("%d to user %d", m.Count, m.OwnerID))
-		}
-	}
-	return fmt.Sprintf("%d \"Access changed\" e-mail(s): %s", plan.OwnerEmails.Total, strings.Join(parts, ", "))
-}
-
 func shareRefused(f *shareForecast, why string) GraphShareApplied {
 	plan := f.Plan
 	plan.Next = shareNext(&plan)
@@ -174,7 +152,7 @@ func (c *Client) ApplyGraphShare(ctx context.Context, in GraphShareApplyInput, a
 		case ShareDeclined:
 			return shareRefused(f, "the user was asked to confirm the e-mails and did not accept. Do not ask again or share by other means unless the user brings it up"), nil
 		default:
-			return shareRefused(f, "this share would send "+shareNumbers(&f.Plan)+", and this client cannot ask the user to confirm (no MCP elicitation). No argument replaces that confirmation: tell the user the numbers; the share has to be made by a person in the Simulator UI, or from a client that can confirm. access_rules_save on this root sends the same e-mails"), nil
+			return shareRefused(f, "this share would send "+shareMailNumbers(&f.Plan)+", and this client cannot ask the user to confirm (no MCP elicitation). No argument replaces that confirmation: tell the user the numbers; the share has to be made by a person in the Simulator UI, or from a client that can confirm. access_rules_save on this root sends the same e-mails"), nil
 		}
 		// The person may have taken minutes. What they approved is the forecast in the prompt:
 		// read the graph again and write only if it is still that forecast.
