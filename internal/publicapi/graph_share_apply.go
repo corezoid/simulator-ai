@@ -91,7 +91,10 @@ func sharePrompt(plan *GraphSharePlan) string {
 		who = fmt.Sprintf("%s (%s %d)", plan.Grantee.Nick, plan.Grantee.Kind, plan.Grantee.UserID)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Share the %s %q (%s) and what is inside it with %s: %s?\n\n", plan.Root.Kind, plan.Root.Title, plan.Root.ID, who, privsLabel(plan.Privs))
+	fmt.Fprintf(&b, "Share the %s %q (%s) and what is inside it with %s: %s?\n\n", plan.Root.Kind, plan.Root.Title, plan.Root.ID, who, privsLabel(plan.CascadePrivs))
+	if plan.GranteeOwnsRoot && plan.CascadePrivs != plan.Privs {
+		fmt.Fprintf(&b, "%s was asked for, but they own this %s, so Simulator gives them %s on everything in it.\n\n", privsLabel(plan.Privs), plan.Root.Kind, privsLabel(plan.CascadePrivs))
+	}
 	fmt.Fprintf(&b, "Simulator will send up to %d \"Access changed\" e-mail(s) to the owners of the objects in it. These e-mails cannot be switched off for this share:\n", plan.OwnerEmails.Total)
 	for i, m := range plan.OwnerEmails.ByOwner {
 		if i == promptOwnerCap {
@@ -217,7 +220,7 @@ func (c *Client) ApplyGraphShare(ctx context.Context, in GraphShareApplyInput, a
 	case out.Coverage.TimedOut:
 		out.Next = "The share was made. The wait ended with objects still not covered: the cascade runs in the background and passes over actors you hold no access rule on. Do not send it again; graph_share_plan later shows how far it got (alreadyShared)."
 	case out.Coverage.NotCoveredCount > 0:
-		out.Next = "The share was made. The objects in coverage.notCovered are not shared: you may not view them, so the cascade passes over them. Tell the user; their owner has to share them."
+		out.Next = "The share was made. The objects in coverage.notCovered hold no rule for the grantee at this reading: the cascade passes over what you may not view or hold no access rule of your own on, unless you own the workspace, in which case it may still be on its way. Do not send it again; tell the user, and graph_share_plan later shows what is shared (alreadyShared)."
 	case out.Coverage.PartialCount > 0:
 		out.Next = "The share was made. Objects in partial got less than asked: the cascade limits a share to your own privileges on each object."
 	default:
@@ -275,15 +278,31 @@ func readCoverage(snap *shareSnapshot, userID int64, want SharePrivs) *ShareCove
 	return cov
 }
 
-// shareCoverage reads the grantee's access back until every object the caller can read holds a
-// view rule (one the caller may not view is passed over for good, and not waited for), or the wait
-// is over: the
+// shareCoverage reads the grantee's access back until every object the cascade can still reach
+// holds a view rule, or the wait is over. Not waited for, because the cascade passes over them for
+// good: an object the caller may not view, and one a known caller holds no rule of its own on (it
+// is seen as public or through a group; a group's rule may still bring the share later). The
 // cascade runs in the background and cannot be polled. The wait is a hard budget; on its end the
 // last whole reading is returned with TimedOut.
 func (c *Client) shareCoverage(ctx context.Context, in GraphShareInput, want SharePrivs) (*ShareCoverage, error) {
 	readCtx, cancel := context.WithTimeout(ctx, shareWait)
 	defer cancel()
 	last := &ShareCoverage{Partial: []ShareRef{}, NotCovered: []ShareRef{}, TimedOut: true}
+	who := shareCaller{}
+	if user, ok := c.credentialUser(); ok {
+		who = shareCaller{SAID: user.SAID, Known: true}
+	}
+	reachable := func(o *shareObject) bool {
+		if o.Denied {
+			return false
+		}
+		for _, r := range o.Rules {
+			if who.is(r.SaID, r.UserType) {
+				return true
+			}
+		}
+		return !who.Known
+	}
 	for {
 		snap, err := c.collectShare(readCtx, in.RootID)
 		switch {
@@ -299,7 +318,7 @@ func (c *Client) shareCoverage(ctx context.Context, in GraphShareInput, want Sha
 		waiting := len(snap.Incomplete)
 		for i := range snap.Objects {
 			o := &snap.Objects[i]
-			if have, _, ok := o.rule(in.UserID); !o.Denied && (!ok || !have.View) {
+			if have, _, ok := o.rule(in.UserID); reachable(o) && (!ok || !have.View) {
 				waiting++
 			}
 		}

@@ -60,6 +60,9 @@ func TestGraphShareApplyGroupAndOwnerOfRoot(t *testing.T) {
 	if !out.Applied || len(a.prompts) != 1 || len(shares) != 1 || shares[0].Privs != simfake.Full || f.Mailed()[shareDmitry] != 4 || out.Plan.OwnerEmails.Total != 4 {
 		t.Fatalf("owner of the root: %+v / %+v / %v", out, shares, f.Mailed())
 	}
+	if p := a.prompts[0]; !strings.Contains(p, "with Ann (user 3): view + modify + remove?") || !strings.Contains(p, "view was asked for, but they own this graph") {
+		t.Fatalf("prompt:\n%s", p)
+	}
 	if got, _ := f.Rule("d0", shareAnn); got != simfake.Full || out.Coverage.Covered != 5 || out.Coverage.PartialCount != 0 {
 		t.Fatalf("cascade: %+v, coverage %+v", got, out.Coverage)
 	}
@@ -136,5 +139,17 @@ func TestGraphShareApplyDoesNotWaitForDenied(t *testing.T) {
 	}
 	if _, ok := f.Rule("secret", shareAnn); ok || len(f.Mailed()) != 0 {
 		t.Fatal("the hidden actor was shared or its owner mailed")
+	}
+	// Viewable by everybody, with no rule of the caller's: passed over too, and not waited for.
+	c, _ = shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(2)(s)
+		s.Put("open", "Public", sharePlain, shareDmitry)
+		s.ACL.Public["open"] = true
+		s.Place("l1", "open")
+	})
+	started = time.Now()
+	out = apply(t, c, shareOf("g", shareAnn, SharePrivs{View: true}), &asker{answer: ShareAccepted})
+	if cov = out.Coverage; !out.Applied || cov.TimedOut || cov.Covered != 4 || cov.NotCoveredCount != 1 || cov.NotCovered[0].ID != "open" || time.Since(started) > 3*time.Second {
+		t.Fatalf("public node: %+v / %+v after %s", out, cov, time.Since(started))
 	}
 }
