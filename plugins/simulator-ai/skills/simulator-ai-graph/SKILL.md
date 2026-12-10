@@ -31,7 +31,8 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   (`simulator-ai-actors`, "An actor field is a link"): the platform makes the `hierarchy` edge
   when the actor is created or updated and removes it when the field drops the actor. Do not draw
   an edge for a pair one actor already names in a field (`edge_create` in the field's direction
-  only returns the field's edge: use it to get the id to place); to remove or re-point such an edge,
+  returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
+  draws a second one, so place that one instead); to remove or re-point such an edge,
   change the field with `actor_update` (the edge deletes refuse it).
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.

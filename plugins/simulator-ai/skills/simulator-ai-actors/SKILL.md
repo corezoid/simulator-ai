@@ -42,8 +42,8 @@ field's title never decides it) makes each named actor the parent. The platform 
 when `actor_create`, `actors_create` or `actor_update` commits, marked `formField: true`.
 
 - To nest actors through a field, set the field: do not draw that pair's edge yourself. A
-  `hierarchy` edge you drew earlier in the field's direction becomes the field's; one already
-  running the other way is kept as it is and the field draws none.
+  `hierarchy` edge you drew earlier in the field's direction becomes the field's. One already
+  running the other way stays: a plain field then draws none, a reverseEdge field a second edge.
 - To unlink them, `actor_update` the field without that actor (`[]` empties it): that removes
   the `hierarchy` edge between the two in either direction, even one drawn by hand. `edge_delete`
   and `edges_by_nodes_delete` refuse a field's edge ("edges of this type cannot be deleted");
