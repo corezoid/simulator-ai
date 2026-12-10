@@ -26,6 +26,8 @@ type shareForecast struct {
 	Plan        GraphSharePlan
 	Snap        *shareSnapshot
 	Fingerprint string
+	// Key signs the confirm token; it is derived from the credential and never returned.
+	Key []byte
 }
 
 func normalizeShare(in GraphShareInput) (GraphShareInput, error) {
@@ -282,8 +284,11 @@ func (c *Client) planShare(ctx context.Context, in GraphShareInput) (*shareForec
 		who = shareCaller{SAID: user.SAID, Known: true}
 	}
 	f := forecastShare(snap, in, grantee, who)
+	if f.Key, err = c.shareKey(ctx); err != nil {
+		return nil, err
+	}
 	if f.Plan.Refusal == "" {
-		f.Plan.ConfirmToken, f.Plan.ConfirmTokenExpiresIn = issueShareToken(f.Fingerprint), int(shareTokenTTL.Seconds())
+		f.Plan.ConfirmToken, f.Plan.ConfirmTokenExpiresIn = issueShareToken(f.Key, f.Fingerprint), int(shareTokenTTL.Seconds())
 	}
 	return f, nil
 }

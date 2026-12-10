@@ -261,7 +261,7 @@ func TestGraphShareToken(t *testing.T) {
 		t.Fatalf("token %q", token)
 	}
 	again, _ := c.planShare(ctx, in)
-	if again.Fingerprint != first.Fingerprint || checkShareToken(token, again.Fingerprint) != "" {
+	if again.Fingerprint != first.Fingerprint || checkShareToken(again.Key, token, again.Fingerprint) != "" {
 		t.Fatalf("the same forecast refused its token: %s / %s", first.Fingerprint, again.Fingerprint)
 	}
 	for name, other := range map[string]GraphShareInput{
@@ -273,7 +273,7 @@ func TestGraphShareToken(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if why := checkShareToken(token, f2.Fingerprint); !strings.Contains(why, "does not match") {
+		if why := checkShareToken(f2.Key, token, f2.Fingerprint); !strings.Contains(why, "does not match") {
 			t.Errorf("another %s accepted the token: %q", name, why)
 		}
 	}
@@ -284,16 +284,42 @@ func TestGraphShareToken(t *testing.T) {
 		s.Place("l1", "d2")
 	})
 	changed, _ := c.planShare(ctx, in)
-	if why := checkShareToken(token, changed.Fingerprint); !strings.Contains(why, "does not match") {
+	if why := checkShareToken(changed.Key, token, changed.Fingerprint); !strings.Contains(why, "does not match") {
 		t.Fatalf("a changed graph accepted the token: %q", why)
 	}
+	// Another process of the same host and session (the AI Console relay starts one per tool
+	// call) accepts the token; another credential, origin or workspace does not.
+	same, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elsewhere, err := same.planShare(ctx, shareOf("g", shareAnn, SharePrivs{View: true})); err != nil || checkShareToken(elsewhere.Key, changed.Plan.ConfirmToken, elsewhere.Fingerprint) != "" || string(elsewhere.Key) != string(changed.Key) {
+		t.Fatalf("a second process refused the token: %v", err)
+	}
+	for name, cfg := range map[string]Config{
+		"credential": {Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization + "x"},
+		"workspace":  {Origin: f.URL, Workspace: "other", Profile: "console-full", Authorization: c.config.Authorization},
+		"origin":     {Origin: strings.Replace(f.URL, "127.0.0.1", "localhost", 1), Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization},
+	} {
+		other, err := New(cfg)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		key, err := other.shareKey(ctx)
+		if err != nil || !strings.Contains(checkShareToken(key, changed.Plan.ConfirmToken, changed.Fingerprint), "does not match") {
+			t.Errorf("another %s accepted the token (%v)", name, err)
+		}
+	}
+	if strings.Contains(changed.Plan.ConfirmToken, c.config.Authorization) || strings.Contains(changed.Plan.ConfirmToken, string(changed.Key)) {
+		t.Fatal("the token carries the credential or the key")
+	}
 	for bad, want := range map[string]string{"": "confirmToken required", "abc": "not one this server issued", "x.y": "not one this server issued", "1800000600." + strings.Repeat("0", 64): "does not match"} {
-		if why := checkShareToken(bad, first.Fingerprint); !strings.Contains(why, want) {
+		if why := checkShareToken(first.Key, bad, first.Fingerprint); !strings.Contains(why, want) {
 			t.Errorf("token %q: %q", bad, why)
 		}
 	}
 	now = now.Add(shareTokenTTL + time.Second)
-	if why := checkShareToken(token, first.Fingerprint); !strings.Contains(why, "expired") {
+	if why := checkShareToken(first.Key, token, first.Fingerprint); !strings.Contains(why, "expired") {
 		t.Fatalf("expired token: %q", why)
 	}
 }
