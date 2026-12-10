@@ -105,3 +105,10 @@ A group is a subject like a person: a rule for its `id` covers every member.
   that you passed its `saId`, not its `id`; otherwise it was deleted since sign-in.
   With `capped: true` the counts cover only the members read (a very large group, or a failed
   page): say so.
+
+## A graph or a layer with what is inside it (`console-full` only)
+
+Before sharing a Graphs actor or a layer, call `graph_share_plan {rootId, userId, privs}`: it
+changes nothing and returns what the share would reach, what it would miss and `ownerEmails`,
+the "Access changed" e-mails the owners of the actors inside would get (`isNotify` does not
+switch them off). Tell the user those numbers before any share of such a root.

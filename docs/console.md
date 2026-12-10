@@ -389,6 +389,28 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 </details>
 
 <details>
+<summary>graph_share_plan (console-full, group people)</summary>
+
+**Why:** `access_rule/actor/share` on a Graphs actor or a layer writes that actor at once and queues a cascade onto the graph's layers (the Layers actors a hierarchy edge links to it, either way) and the actors placed on them. The cascade cannot be polled, passes over an actor the sharer holds no access rule on, limits view/modify/remove to the sharer's own on each actor, and never grants sign, ds or execute. For every actor whose rules change and whose owner is not the sharer, sim-api e-mails that owner ("Access changed"); the share's `isNotify` does not gate that e-mail, only the owner's own notification settings do. One share of a graph of 500 actors somebody else owns is up to 500 e-mails to that person. The forecast reads the graph first; it writes nothing.
+
+**Input:** `rootId` (a Graphs actor or a layer actor; any other actor is refused), `userId` (the grantee; a group, or a subject whose kind cannot be read, needs `allowGroup: true`), `privs {view, modify, remove}` (`view` is implied; sign, ds and execute are not accepted).
+
+**Public calls (reads only):** `form/system/get` (Graphs, Layers), `edge_type/get` (hierarchy), `user/get` (the grantee's kind and roles; `accessDenied` without the workspace's `viewUsers` permission leaves the kind `unknown`, unless an access rule read later names it), `actor/get` (the root), `graph/get` (the root's hierarchy neighbours, 200 edges a page, at most 2000; a neighbour the caller may not view is a stub, so a layer is not lost silently) and `graph/layer/actors/list` (each layer's placed actors, 100 a page until an empty page, four layers at a time). Every actor is read with `with: [owner, privs, access:compact]`. More than 2000 objects fail the call.
+
+**Result:** `{root {id, title, kind (graph | layer)}, grantee {userId, kind (user | group | api | unknown), nick, roles}, privs, callerKnown, layers [{id, title, nodes}], nodeCount, objectCount, wouldChange, alreadyShared, ownerEmails {total, byOwner [{ownerId, nick, unknown, count}]}, notCovered [{id, title, kind, layerId, reason}] (the first 50 of notCoveredCount), neverCovered, parentGraphs [{id, title, granteeView, grant, note}], parentGraphNote, reduces, incomplete, refusal, confirmToken, confirmTokenExpiresInSeconds, next}`.
+
+- `ownerEmails` is an upper bound and never an under-count. An object counts as unchanged only when the grantee's rule equals the request and a rule of the caller's own on that object covers the request; otherwise it is a change. A changed object counts as an e-mail unless its owner is the caller. The caller is known only from a Simulator JWT (the person's login, or a host's `Authorization: Simulator …`): the owner sim-api reports is compared with the token's SuperAdmin id. With an API key `callerKnown` is false and every changed object counts. An actor the caller may not view, or one without a readable owner, counts as a change owned by `unknown`. An owner who switched e-mail off gets none.
+- `notCovered`: placed actors the caller may not view (the cascade passes over them), hierarchy neighbours of a graph that cannot be read (possibly a layer), and layers or graphs placed as nodes (the actor is shared, what is inside it is not). `neverCovered`: accounts, actors placed later (sim-api shares on placement only actors of the default template the placer may modify, with view, to subjects holding a view rule on the layer), nested contents, sign/ds/execute.
+- `parentGraphs` (a layer root): the Graphs actors above the layer and whether the grantee can view them; the Simulator UI adds that view rule after a layer share, without a cascade. `grant: true` counts that rule as one more changed object.
+- `incomplete`: a layer whose placed actors could not be read; its actors are in no count.
+- `refusal` says why the share should not be made as planned: a group without `allowGroup`, an incomplete read, a root the caller may not modify (sim-api needs modify there), or `reduces` (objects where the grantee holds more than asked: the cascade would lower it). Then no `confirmToken` is issued.
+- `confirmToken` is an HMAC over the root, grantee, privileges and the counted forecast under a key drawn per process, valid 10 minutes. It carries no data and is not stored.
+
+**Not established by the forecast:** a rule the caller holds through a group or a template's default access is not seen as the caller's own, so such an object counts as a change even when it would stay as it is; an object the caller sees only as workspace owner is counted the same way. The forecast is a read at one moment, not a lock.
+
+</details>
+
+<details>
 <summary>long_task_* (console-full, group long_tasks)</summary>
 
 **Public calls:** `ai/long_task/kinds` (every kind the stand runs: `targets`, `defaultTarget`, `templates` `{ref, title}`,

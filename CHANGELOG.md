@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- `graph_share_plan` (console-full and the `people` group; the plain `console` catalog has no room for it) forecasts
+  sharing a Graphs actor or a layer with what is inside it, read-only: the layers and placed actors the sim-api
+  cascade would reach, how many objects would change, `ownerEmails` (one "Access changed" e-mail per changed actor
+  somebody else owns, which `isNotify` does not switch off; an upper bound: what cannot be read counts as somebody
+  else's change), `notCovered` (actors the caller may not view, nested layers or graphs) and `neverCovered`, the
+  parent graph's view rule for a layer root, `incomplete`, why the share should not be made (`refusal`) and a
+  `confirmToken` bound to the forecast for 10 minutes. It reads at most 2000 objects, with public reads only
+  (`actor/get`, `graph/get`, `graph/layer/actors/list`, `user/get`). `simfake` models owners, access rules, the
+  share cascade and the owner e-mail. The access skill points to the forecast.
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
