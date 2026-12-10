@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const elementResult = `{"nodes":[{"laId":11,"id":"a","position":{"x":1,"y":2},"layerSettings":{"blockId":"process","width":200,"height":100,"shape":{"type":"path","d":"M0 0 Z"},"textFrame":{"x":5,"y":5,"w":190,"h":90},"html":"secret-canary"},"actor":{"id":"a","title":"A","formId":21,"data":{"secret":"secret-canary"},"ownerId":42}}],"edges":[{"laId":11,"id":"e","laIdSource":11,"laIdTarget":12,"edge":{"id":"e","edgeTypeId":3,"source":"a","target":"b","name":"Так","userId":42}}]}`
+const elementResult = `{"nodes":[{"laId":11,"id":"a","position":{"x":1,"y":2},"layerSettings":{"blockId":"process","width":200,"height":100,"shape":{"type":"path","d":"M0 0 Z"},"textFrame":{"x":5,"y":5,"w":190,"h":90},"html":"secret-canary"},"actor":{"id":"a","title":"A","formId":21,"data":{"secret":"secret-canary"},"ownerId":42},"createdAt":1767225600}],"edges":[{"laId":11,"id":"e","laIdSource":11,"laIdTarget":12,"createdAt":1767229200,"edge":{"id":"e","edgeTypeId":3,"source":"a","target":"b","name":"Так","userId":42}}]}`
 
 func TestExactGraphReadbackProjectionAndFailures(t *testing.T) {
 	response := elementResult
@@ -39,6 +39,9 @@ func TestExactGraphReadbackProjectionAndFailures(t *testing.T) {
 	raw, _ := json.Marshal(result)
 	if strings.Contains(string(raw), "canary") || strings.Contains(string(raw), "ownerId") || strings.Contains(string(raw), "userId") || !strings.Contains(string(raw), "Так") {
 		t.Fatal("invalid projection", string(raw))
+	}
+	if n, e := result.Nodes[0].CreatedAt, result.Edges[0].CreatedAt; n == nil || *n != 1767225600 || e == nil || *e != 1767229200 {
+		t.Fatal("placement times dropped", string(raw))
 	}
 	for _, bad := range []string{
 		`{"nodes":[],"edges":[]}`, `{"nodes":null,"edges":[]}`,

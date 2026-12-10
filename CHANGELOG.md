@@ -5,6 +5,24 @@
 - CE-16382: `access_rule/actor/share` keeps a direct (p2p) chat to two people with `view`. The `access_rules_save`
   description and the access skill say that a rule for a third person, or removing or narrowing the peer's `view`,
   fails with `notAllowed` for a person's call (the owner always keeps `view`); an API key is not held to it.
+- CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
+  statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
+  placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
+  the layer, as intervals. Public sim-api `graph/layer/histogram/get`, `graph/layer/filter/match` and
+  `graph/layer/timeline/get`, pinned in `contracts/layer-filter-openrpc.json` (`cmd/gen-graph-contract -profile
+  layer-filter`, sim-api develop `af69c2c7`). Read-only, in `graph-read` and `console-full` (`graph_extra`); at
+  most 50 categories per facet, 500 laIds per answer and 500 timeline rows of each kind, with the panel-only
+  `color`, `colors` and `xs`/`ys` left out. The graph skill says when to use which. `graph_elements_get` now returns
+  each placement's `createdAt` (`contracts/graph-elements-openrpc.json` refreshed from sim-api develop).
+- CE-16489: layout contract re-pinned at sim-api develop `ac7025f7`: `density` now says compact 3×2 and comfortable
+  4×3 cells (the backend's param text was stale), so the tool schema takes it from the contract again.
+- CE-16489: group layout of a layer. `layer_layout` (`console-full`, graph_extra) sorts a layer into one block per
+  template, status or field value with nothing overlapping, over the new public `graph/layer/layout/plan` and
+  `…/apply`: a dry run by default answers the plan's `planHash`, totals and groups (never coordinates: the plan is
+  read without `moves`); `apply: true` with that `planHash` (required) writes exactly that plan, and a layer changed since writes nothing and answers
+  the fresh plan to review. `layer_layout_revert` (`…/revert`) undoes a layout within 24 hours and its own `layoutId`
+  redoes it. Contract pinned in `contracts/layout-openrpc.json` from sim-api develop `da34454e`
+  (`cmd/gen-graph-contract -profile layout`). The graph skill says when to use it instead of `layer_compact`.
 - CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
   `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
   and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass

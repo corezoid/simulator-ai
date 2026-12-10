@@ -57,7 +57,19 @@ func TestParitySourcePin(t *testing.T) {
 	if len(doc.Methods) != 168 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
+	// The group layout methods have their own pin (contracts/layout-source.json, typed client and
+	// schemas checked by contracts.LayoutSchemas), not a parity passthrough.
+	layout := map[string]bool{}
+	for _, method := range contracts.LayoutMethods() {
+		layout[method] = true
+		if pinned[method] {
+			t.Errorf("%s is pinned twice", method)
+		}
+	}
 	for method := range ParityMethods {
+		if layout[method] {
+			continue
+		}
 		if !pinned[method] {
 			t.Errorf("%s is callable but not pinned", method)
 		}

@@ -87,6 +87,7 @@ func build(c *publicapi.Client) *server.MCPServer {
 		addConsoleCharts(s, c)
 		addDashboard(s, c)
 		addLayerCollapse(s, c)
+		addLayerFilter(s, c)
 		addConsoleCommand(s, c)
 		addLongTasks(s, c)
 		tagGroups(s)
@@ -140,6 +141,9 @@ func build(c *publicapi.Client) *server.MCPServer {
 		}
 		if c.CollapseReadsEnabled() {
 			addLayerCollapse(s, c)
+		}
+		if c.LayerFilterReadsEnabled() {
+			addLayerFilter(s, c)
 		}
 	}
 	if c.ReactionReadsEnabled() {
