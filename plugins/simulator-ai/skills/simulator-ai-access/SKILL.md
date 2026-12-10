@@ -111,5 +111,10 @@ A group is a subject like a person: a rule for its `id` covers every member.
 Before sharing a Graphs actor or a layer, call `graph_share_plan {rootId, userId, privs}`: it
 changes nothing and returns what the share would reach, what it would miss and `ownerEmails`,
 the "Access changed" e-mails the owners of the actors inside would get. Tell the user those
-numbers before any share of such a root. Where the tool is not available (plain `console`, or a
-run without the `people` group), share the root with `access_rules_save` by the steps above.
+numbers before any share of such a root.
+
+Where the tool is not available (plain `console`, or a run without the `people` group),
+`access_rules_save` on a Graphs actor or a layer runs the same cascade and sends the same owner
+e-mails, with no forecast and no confirmation. Before calling it there, find out who else owns
+the actors inside, tell the user how many e-mails those owners may get, and share only on the
+user's explicit yes.
