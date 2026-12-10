@@ -44,12 +44,15 @@ someone modify or remove, and before a `replace` that revokes others.
 ## Direct (1:1) chats
 
 A direct chat (an Events actor with `data.chatType: "p2p"`) holds exactly two people, the owner
-and the peer, both with `view`. The owner always keeps `view`. `access_rules_save` is refused
-with `notAllowed` when it would give a rule to a third person or a group, remove the peer's rule
-(`remove`, all-false privileges, or `mode: "replace"` without naming the peer), or narrow it
-below `view`; a rule without `view` for anyone outside the two fails the same way and can only
-be deleted. A chat that already holds more people can only shrink. Do not retry: leave the chat
-as it is, and for more people open a group chat (`simulator-ai-chat`).
+and the peer, both with `view`. The owner always keeps `view`. For a person's call
+`access_rules_save` is refused with `notAllowed` when it would give a rule to a third person or a
+group, or take the peer out of the chat: `remove`, all-false privileges, or a `mode: "replace"`
+that revokes a peer who only views (a peer who may modify or remove stays, as after `chat_open`).
+A rule without `view` of someone outside the two can be removed; giving it `view` counts as
+adding a third person. A chat that already holds more people can only shrink, down to two. Do not
+retry: leave the chat as it is, and for more people open a group chat (`simulator-ai-chat`). With
+an API key sim-api lets such a write through (a process builds case chats that way): add nobody to
+a person's direct chat unless the user asks for exactly that.
 
 ## Templates of system forms
 
