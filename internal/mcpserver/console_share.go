@@ -26,9 +26,10 @@ func addConsoleShare(s *server.MCPServer, c *publicapi.Client) {
 		})
 }
 
-// shareAskWait bounds how long a confirmation waits for the person: under the tool-call timeout of
-// common MCP clients, so the answer still belongs to a call that is waiting for it. Tests shorten it.
-var shareAskWait = 75 * time.Second
+// shareAskWait bounds how long a confirmation waits for the person: 45 s, as login waits, under
+// the 60 s tool-call timeout of common MCP clients, so the answer still belongs to a call that is
+// waiting for it. Tests shorten it.
+var shareAskWait = 45 * time.Second
 
 // shareAsker asks the person at the client through MCP elicitation: one checkbox. Unasked when the
 // client did not declare the capability or the request failed (mcp-go also refuses a
