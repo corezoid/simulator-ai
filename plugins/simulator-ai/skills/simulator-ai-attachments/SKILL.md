@@ -78,8 +78,14 @@ because the answer depends on it. Then work from what it says, naming the file y
 
 ## Change
 
-`attachment_update {attachmentId, title}` renames. `attachment_detach {actorId, attachmentIds}`
-takes files off an actor; the files stay in the workspace. Confirm before detaching.
+`attachment_update {attachmentId, title}` renames: the file keeps its extension (everything from the last dot
+of its current name), so send the name with or without it — it is never doubled (`Q3 report` and `Q3 report.pdf`
+both store `Q3 report.pdf`); spaces at the ends are dropped. A name with nothing visible before the extension
+(only spaces, invisible characters or the extension itself), a control character, line break or invisible format
+character inside it (direction marks, soft hyphen), or more than 255 characters with the extension is refused
+and the old name stays — ask the user for another name.
+`attachment_detach {actorId, attachmentIds}` takes files off an actor; the files stay in the workspace. Confirm
+before detaching.
 
 ## An actor's picture
 
