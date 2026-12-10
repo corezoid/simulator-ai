@@ -8,9 +8,13 @@
   somebody else owns, which `isNotify` does not switch off; an upper bound: what cannot be read counts as somebody
   else's change), `notCovered` (actors the caller may not view, nested layers or graphs) and `neverCovered`, the
   parent graph's view rule for a layer root, `incomplete`, why the share should not be made (`refusal`) and a
-  `confirmToken` bound to the forecast for 10 minutes. It reads at most 2000 objects, with public reads only
-  (`actor/get`, `graph/get`, `graph/layer/actors/list`, `user/get`). `simfake` models owners, access rules, the
-  share cascade and the owner e-mail. The access skill points to the forecast.
+  `confirmToken` bound to the forecast for 10 minutes. It reads at most 2000 placement rows, with public reads only
+  (`actor/get`, `graph/get`, `graph/layer/skeleton/get`, `graph/layer/actors/list`, `user/get`): the skeleton gives
+  the rows the cascade walks, so a page left short or empty by deleted actors does not end the read. When the grantee
+  owns or created the root, sim-api cascades everything rather than the request; the forecast counts that
+  (`cascadePrivs`, `granteeOwnsRoot`). `reduces` also names objects where the cascade, limited to the caller's own
+  privileges, would lower the grantee. `simfake` models owners, creators, access rules, deleted actors, the share
+  cascade and the owner e-mail. The access skill points to the forecast.
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
