@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- `graph_share_apply` (console-full and the `people` group) makes the share `graph_share_plan` forecast: the same
+  arguments and the plan's `confirmToken`. It plans again and writes only for the forecast shown. With no owner
+  e-mail expected it shares; with any, the person is asked through MCP elicitation (the total and each owner's
+  count; the e-mails cannot be switched off) and the share is written only on an explicit accept and an unchanged
+  forecast. A client that cannot be asked gets a refusal with the numbers; no argument bypasses it. It refuses a
+  group without `allowGroup`, an unread part of the graph, a root the caller may not modify and a share that would
+  lower the grantee's access. One `access_rule/actor/share` on the root (`isNotify: false`, recursive, never
+  retried), for a layer root also a non-recursive view rule on its graph, as the Simulator UI adds; then the
+  grantee's access is read back for up to 20 s (`coverage`, `timedOut`), without waiting for actors the caller may
+  not view. The confirmation waits at most 75 s; a late answer writes nothing. Limits: the hosted AI Console cannot
+  ask a person, so there the tool shares only what e-mails nobody and refuses the rest; `access_rules_save` is
+  unchanged and not gated; placing other people's actors on an already shared layer can still e-mail their owners.
 - `graph_share_plan` (console-full and the `people` group; the plain `console` catalog has no room for it) forecasts
   sharing a Graphs actor or a layer with what is inside it, read-only: the layers and placed actors the sim-api
   cascade would reach, how many objects would change, `ownerEmails` (one "Access changed" e-mail per changed actor

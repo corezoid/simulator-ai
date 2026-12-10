@@ -108,12 +108,15 @@ A group is a subject like a person: a rule for its `id` covers every member.
 
 ## A graph or a layer with what is inside it (`console-full` only)
 
-Before sharing a Graphs actor or a layer, call `graph_share_plan {rootId, userId, privs}`: it
-changes nothing and returns what the share would reach, what it would miss and `ownerEmails`,
-the "Access changed" e-mails the owners of the actors inside would get. Tell the user those
-numbers before any share of such a root.
+To share a Graphs actor or a layer with its contents use `graph_share_plan {rootId, userId,
+privs}` → `graph_share_apply` (the same arguments and the plan's `confirmToken`), not
+`access_rules_save`. The plan changes nothing and returns what the share reaches, what it
+misses and `ownerEmails`: the "Access changed" e-mails the owners of the actors inside get.
+Tell the user those numbers. The apply asks the user to confirm any e-mail and refuses when
+the client cannot ask (the hosted AI Console cannot): then the share is for a person to make in
+the Simulator UI.
 
-Where the tool is not available (plain `console`, or a run without the `people` group),
+Where these tools are not available (plain `console`, or a run without the `people` group),
 `access_rules_save` on a Graphs actor or a layer runs the same cascade and sends the same owner
 e-mails, with no forecast and no confirmation. Before calling it there, find out who else owns
 the actors inside, tell the user how many e-mails those owners may get, and share only on the
