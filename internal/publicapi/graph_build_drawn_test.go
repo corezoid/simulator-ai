@@ -1,0 +1,81 @@
+package publicapi
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/corezoid/simulator-ai/internal/simfake"
+)
+
+// anchoredOnce fails unless the layer holds exactly one placement of one edge, between the two
+// node placements of the layer: what the graph editor draws.
+func anchoredOnce(t *testing.T, f *simfake.Server, layer string) simfake.Placement {
+	t.Helper()
+	_, nodes, edges := f.Snapshot(layer)
+	if len(nodes) != 2 || len(edges) != 1 {
+		t.Fatalf("layer has %d nodes and %d edge placements, want 2 and 1: %+v", len(nodes), len(edges), edges)
+	}
+	if e := edges[0]; e.Src != nodes[0].LaID || e.Dst != nodes[1].LaID {
+		t.Fatalf("edge placement %+v is not anchored to the node placements %d -> %d", e, nodes[0].LaID, nodes[1].LaID)
+	}
+	return edges[0]
+}
+
+// An edge counts as drawn only between its two node placements: on a clean layer it is placed with
+// both anchors, a repeat places nothing more, and a placement that lacks an anchor — sim-api stores
+// and counts it, the editor does not draw it — is replaced by an anchored one in the same call.
+func TestGraphBuildDrawsEdgesBetweenPlacements(t *testing.T) {
+	ctx := context.Background()
+	target := GraphBuildTarget{LayerID: "L", OperationID: "op-1"}
+	nodes := gridNodes("n", 2, GraphPoint{})
+	in := GraphBuildInput{Nodes: nodes, Edges: []BuildEdge{{From: "n0", To: "n1"}}}
+	for name, anchors := range map[string]map[string]any{
+		"clean layer":         nil,
+		"no anchors":          {},
+		"source anchor alone": {"laIdSource": "src"},
+		"target anchor alone": {"laIdTarget": "dst"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, f := fakeClient(t)
+			if anchors != nil { // the nodes are there, and the edge is on the layer without an anchor
+				if out := build(t, c, target, GraphBuildInput{Nodes: nodes}); !out.Done {
+					t.Fatalf("%+v", out)
+				}
+				_, placed, _ := f.Snapshot("L")
+				edge, err := call[map[string]any, buildCreated](ctx, c, "edge/create", map[string]any{"accId": "ws", "source": placed[0].Actor, "target": placed[1].Actor, "edgeTypeId": 3})
+				if err != nil {
+					t.Fatal(err)
+				}
+				data := map[string]any{"id": edge.ID, "type": "edge"}
+				for key, end := range anchors {
+					data[key] = map[string]int64{"src": placed[0].LaID, "dst": placed[1].LaID}[end.(string)]
+				}
+				if _, err = call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
+					"items": []any{map[string]any{"action": "create", "data": data}}}); err != nil {
+					t.Fatal(err)
+				}
+				if _, _, loose := f.Snapshot("L"); len(loose) != 1 || loose[0].Src != 0 && loose[0].Dst != 0 {
+					t.Fatalf("the backend keeps the unanchored placement: %+v", loose)
+				}
+			}
+			out := build(t, c, target, in)
+			if !out.Done || out.Edges.Done != 1 || out.Edges.Existing != 0 {
+				t.Fatalf("%+v", out)
+			}
+			drawn := anchoredOnce(t, f, "L")
+			placed, batches := f.Count("graph/layer/actors/manage"), f.Count("batch")
+			again := build(t, c, target, in)
+			if !again.Done || again.Edges.Done != 0 || again.Edges.Existing != 1 || again.Nodes.Existing != 2 {
+				t.Fatalf("repeat: %+v", again)
+			}
+			if kept := anchoredOnce(t, f, "L"); kept != drawn {
+				t.Fatalf("repeat changed the placement: %+v, was %+v", kept, drawn)
+			}
+			// the repeat asks edge/create for the edge's id (one batch) and places nothing
+			if f.Count("graph/layer/actors/manage") != placed || f.Count("batch") != batches+1 {
+				t.Fatal(f.Calls())
+			}
+		})
+	}
+}

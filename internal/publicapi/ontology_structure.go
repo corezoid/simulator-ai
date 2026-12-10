@@ -149,18 +149,23 @@ func (c *Client) drawEdges(ctx context.Context, b *GraphBuild, later []laterEdge
 	if err != nil {
 		return fmt.Errorf("the structure is written; reading the layer's edges to draw them failed (repeat the patch): %w", err)
 	}
-	place := layerManageRequest{AccID: c.workspace(), ActorID: b.LayerID}
+	var missing []GraphPlacementItem
+	stale := map[string][]int64{}
 	for i, l := range later {
-		if !drawn[ids[i]] {
-			drawn[ids[i]] = true
-			src, dst := l.src, l.dst
-			place.Items = append(place.Items, GraphPlacementItem{Action: "create", Data: GraphPlacementData{ID: ids[i], Type: "edge", LaIDSource: &src, LaIDTarget: &dst}})
+		already, loose := drawn.draw(ids[i], l.src, l.dst)
+		if already {
+			continue
+		}
+		src, dst := l.src, l.dst
+		missing = append(missing, GraphPlacementItem{Action: "create", Data: GraphPlacementData{ID: ids[i], Type: "edge", LaIDSource: &src, LaIDTarget: &dst}})
+		if len(loose) > 0 {
+			stale[ids[i]] = loose
 		}
 	}
-	if len(place.Items) == 0 {
+	if len(missing) == 0 {
 		return nil
 	}
-	if _, err = call[layerManageRequest, GraphCreatedPlacements](ctx, c, "graph/layer/actors/manage", place); err != nil {
+	if _, err = call[layerManageAnyRequest, GraphCreatedPlacements](ctx, c, "graph/layer/actors/manage", drawRequest(c, b.LayerID, missing, stale)); err != nil {
 		return fmt.Errorf("the structure is written; drawing edges on the layer failed (repeat the patch): %w", err)
 	}
 	return nil
