@@ -1,16 +1,16 @@
 {
   "source": "public sim-api OpenRPC projection",
-  "projectionSha256": "f6891ce3647359e03ab917cffe1b8532fb1a8fdacbb40d03d46d00058c4fcf6d",
+  "projectionSha256": "a1a5b81f2b2988f901fd109c53f885111244caa30efb4d82e2f97b72aebc7048",
   "methods": 13,
   "refresh": "Select these exact public method descriptors (name, params, result, x-audience, x-scope) from the reviewed local public API artifact. Do not copy deployment metadata or private contracts. Update typed projections and contract tests together.",
   "integrations": {
     "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline)",
-    "revision": "77757490ed2aac502b73fa572796e2db0f72ee87",
-    "documentSha256": "6bed2459afe46a67133b50cddf2462976435bc98a1cccbd84d366026714f75e5",
+    "revision": "308f82dc408dda4a2bd3f6d3cb28e96362ecf0f1",
+    "documentSha256": "9b64c59842ddc1c39752fe479e5aab75396f91ad8a9772de675cf74c78d11956",
     "methods": [
       "application/create",
       "application/env/list"
     ],
-    "note": "Only envs[].integrations in these two results comes from that baseline at that develop revision (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256). Every other descriptor keeps its earlier pin, including the receipt methods and parameters the baseline does not publish, so a refresh must not replace the projection wholesale."
+    "note": "Only envs[].integrations in these two results comes from that baseline at that develop revision (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256): providers posthog and googleAnalytics. Every other descriptor keeps its earlier pin, including the receipt methods and parameters the baseline does not publish, so a refresh must not replace the projection wholesale."
   }
 }
