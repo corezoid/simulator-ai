@@ -81,6 +81,7 @@ func build(c *publicapi.Client) *server.MCPServer {
 		addConsoleTasks(s, c)
 		addParity(s, c, meetingTools)
 		addConsoleAccess(s, c)
+		addConsoleShare(s, c)
 		addConsoleFiles(s, c)
 		addConsoleRegistry(s, c)
 		addSimulation(s, c)

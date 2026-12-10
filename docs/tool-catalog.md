@@ -160,6 +160,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `graph_path_find` | `console-full` |  |
 | `graph_placements_create` |  | `graph-create` |
 | `graph_placements_operation_get` | `graph-create` |  |
+| `graph_share_plan` | `console-full` |  |
 | `graph_system_form_get` | `graph-read`, `graph-create` |  |
 | `graph_traverse` | `console-full` |  |
 | `graph_tree_get` | `console-full` |  |
