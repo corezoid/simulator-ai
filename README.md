@@ -220,7 +220,7 @@ Browse the [documentation index](docs/README.md) for user and contributor guides
 | Guide | Topics |
 | --- | --- |
 | [Tool reference](docs/tool-reference.md) | Tool catalog, profiles, API mappings and operational limits. |
-| [Graph reads](docs/graph-read.md) · [Graph creation](docs/graph-create.md) · [Planning](docs/graph-planning.md) | Graph inspection, placement, creation and recovery. |
+| [Graph reads](docs/graph-read.md) · [Layer analysis](docs/layer-filter.md) · [Graph creation](docs/graph-create.md) · [Planning](docs/graph-planning.md) | Graph inspection, placement, creation and recovery. |
 | [Smart Forms](docs/smart-forms.md) | Application and file workflows, release checks and recovery. |
 | [Reaction statistics](docs/reactions-read.md) | Reaction counts and access behavior. |
 | [Architecture](docs/architecture.md) | Transport, configuration and API boundaries. |

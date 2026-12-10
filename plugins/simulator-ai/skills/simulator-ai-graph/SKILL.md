@@ -1,6 +1,6 @@
 ---
 name: simulator-ai-graph
-description: "Draw or read a layer or flowchart, what is on it, how many: Simulator nodes, edges, settings, holes, collapse, export. Triggers: \"build a flowchart\", \"що на шарі\", \"підсумуй шар\", \"свернуть ветку\"."
+description: "Draw or read a layer or flowchart: what is on it, how it splits, nodes, edges, holes, collapse, export. Triggers: \"build a flowchart\", \"що на шарі\", \"підсумуй шар\", \"свернуть ветку\"."
 ---
 
 Use the installed `simulator-ai` catalog. `console` draws and reads flowcharts (`flowchart_*`,
@@ -74,6 +74,44 @@ read further only for what they say is left out (`full: true`).
   paged and repeat on every page, so ask for them in a separate call.
 - A short page does not prove the end: follow `hasMore`/`offset` under a finite budget and say
   when the read is incomplete.
+
+## Layer analysis: how a layer splits, which placements pass
+
+For a question about the WHOLE layer by numbers — "how many tasks per status", "who was created
+last week", "what score do the orders have", "which deals are over 10 000" — read the server's
+aggregate, never page placements and count them yourself (a page is not the layer).
+
+- `layer_histogram_get {layerId, facets, filter?, timeZoneOffset?}` — distributions in one call.
+  Facets: `form` (templates, with titles), `status`, `created` / `changed` (actor dates), `placed`
+  (put on the layer), `field` (`formId` + `fieldId`). Take `formId` and field ids from `form_get`
+  (or the `form` facet first); a field's `class` decides what it answers: `number` / `date` as
+  buckets with min/max/median, `values` / `check` / `text` (filled/empty) as counts. `total` is the
+  actors the caller may see (each once) and every `count` is the whole layer — `filter` never
+  narrows them; only `matched` follows it. A facet's own `matched` ignores that facet's condition, so "of the verified ones, how do they split by template" is ONE
+  call: `filter: {statuses: ["verified"]}`, facet `form`. Dates are unix seconds; pass the user's
+  `timeZoneOffset` (JavaScript sign, Kyiv summer `-180`) when days or weeks matter.
+- `layer_filter_match {layerId, fields}` — WHICH placements pass up to 8 field conditions
+  (`range` `[min, max)`, `values`, `filled`): `mode` pass|fail names the side `laIds` lists (the
+  shorter one; with `fail` every OTHER actor placement passes), `count` that side's size. With
+  `truncated` only the first 500 are listed and an unlisted placement may be on either side; a
+  placement with `laId` above `maxLaId` was added after the answer and is on neither. Then read the
+  rows you need by `laId` (`layer_placements_list`). For a count of actors, use the histogram's
+  `matched` instead — an actor placed twice has two laIds.
+- `layer_timeline_get {layerId, from?, to?, limit?}` — what LEFT the layer and when: "who was
+  removed last week", "which link joined A and B before". Actor and edge intervals `addedAt` →
+  `removedAt` (unix seconds), newest removal first, `limit` rows of each (100, at most 500);
+  `from`/`to` keep the intervals overlapping that window. What is still on the layer is not here:
+  combine with `layer_placements_list` / `layer_edges_list` for "what was on the layer on <date>".
+  `addedAt` absent = placed before the history journal; an empty title = not recorded, or withheld
+  from the caller.
+- Both skip the layer's decoration (holes, text, images, drawings) AND flowchart nodes (placements
+  with a `blockId`): on a flowchart layer they answer empty — summarise it with `layer_digest` /
+  `layer_stats_get` instead. The histogram leaves out actors the caller cannot see; the mask puts
+  them on the FAIL side, so pass + fail is not "the actors you can see". Say "of the actors you can
+  see" when it matters. A refusal for a layer too large to filter means: narrow by histogram, or by
+  `actors_filter` on the template.
+- `layer_digest` stays the first call to SUMMARISE a layer (structure, fields, money); the
+  histogram answers how the layer is distributed, the mask which placements match.
 
 ## Show the user on their screen
 
@@ -348,7 +386,9 @@ edges stay the way to model a process.
 | Delete an actor | `actor_delete` (trash, with its placements and edges) |
 | Move nodes to another layer | `layer_actors_move` (1–10, with edges between them) |
 | Empty a layer (actors stay) | `layer_clean` |
-| Re-lay a plain-actor layer into clusters | `layer_compact` (never on a flowchart; any size) |
+| Sort a layer into blocks by template, status or a field value, nothing overlapping | `layer_layout` (dry run first; see Group layout below) |
+| Re-lay a plain-actor layer into clusters around the actors with many incoming links | `layer_compact` (never on a flowchart; any size) |
+| Undo (or redo) a group layout | `layer_layout_revert {layerId, layoutId}` (24 hours) |
 | Remove what one `graph_build` built | `graph_build_delete {layerId, operationId}` (`console`; `dryRun` first) |
 | Drop long edges | `layer_prune_long_edges` (`dryRun` first) |
 
@@ -357,6 +397,27 @@ edge, `edge_exist {source, target, edgeTypeId}` (`edge_create` also returns an e
 that type and direction). Adding a step to a flowchart: create and place the new block next to
 the neighbours' positions, then re-point or add the edges. Confirm every delete, clean or prune
 with the user first.
+
+**Group layout.** `layer_layout` puts the layer's actors into one block per group: `groupBy`
+`{kind: "form"}` (template), `{kind: "status"}` (verified, pending, rejected, none) or
+`{kind: "field", formId, key}` (one field of one template; only that template's actors move). `key` is the
+field's item id for the template's own fields, `__form__<parentFormId>:<id>` for an inherited one.
+`scope.laIds` lays out a selection only (a layer too big for one read is refused, "too many
+placements": lay out a selection); `density` `compact` (3×2 cells an actor) or `comfortable` (4×3); `arrange` `keep`
+(blocks near their actors) or `rows` (by group name). With `keep` the layer's links pull linked groups
+next to each other and turn linked actors toward their partners. Use it when the user wants the layer sorted
+by kind, status or value; use `layer_compact` when they want clusters around hubs (incoming links).
+Never on a flowchart layer. Pinned, open, inside-a-State, pictures, text, shapes, drawings,
+flowchart blocks and actors the user cannot see stay put (`fixed`).
+1. Call it without `apply` (a dry run, nothing moves) and show the user the groups (`label`,
+   `count`; an empty label is "no status" / "no value", `__other__` the smallest groups merged past
+   24) with `moved` and `fixed`.
+2. With their yes call it again with the same arguments, `apply: true` and that `planHash` (apply
+   without a `planHash` is refused).
+   `conflict: true` means the layer changed meanwhile and nothing moved: show the fresh plan and ask
+   again. `layoutBusy`: another layout of the layer is being written, retry.
+3. Give the user the `layoutId`: `layer_layout_revert` with it undoes the layout within 24 hours
+   (placements moved since stay, `skipped`); reverting the revert's own `layoutId` redoes it.
 
 An edge's look on one layer: `layer_edge_settings_save {actorId: <layerId>, laEdgeId: <its laId>,
 layerSettings: {lineStyle: solid|dashed|dotted, width, color: "#RRGGBB", curveStyle, name}}`
@@ -391,8 +452,9 @@ Both need the `import_export:management` workspace permission.
 - `graph-read` adds read-only native metadata: `graph_system_form_get` (Graphs/Layers ids),
   `graph_edge_types_list`, `flowchart_blocks_search`, `graph_elements_get` (exact geometry of
   known node/edge laIds, 1–100 per call) and `graph_layer_stats_get` (with
-  `SIMULATOR_AI_ACTOR` it is the only tool and takes `{}`), and the collapse reads
-  `layer_collapse_get` / `layer_collapse_count` (the folding itself is the console's).
+  `SIMULATOR_AI_ACTOR` it is the only tool and takes `{}`), the collapse reads
+  `layer_collapse_get` / `layer_collapse_count` (the folding itself is the console's), and the
+  layer analysis `layer_histogram_get` / `layer_filter_match` / `layer_timeline_get` (section above).
 - `graph-create` creates a flowchart with recovery receipts: `graph_flowchart_plan` (the
   plan: positions and payloads) → `graph_actor_create` → `graph_edge_create` →
   `graph_placements_create`. Give every write its own stable `operationId`, save the plan and

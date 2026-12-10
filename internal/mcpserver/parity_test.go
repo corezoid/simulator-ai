@@ -164,7 +164,7 @@ func TestParityCatalogs(t *testing.T) {
 					t.Errorf("%s: readOnlyHint does not match the method", p.Name)
 				}
 			}
-			for _, name := range []string{"actors_create", "edges_create", "edges_by_nodes_delete", "layer_compact", "layer_prune_long_edges"} {
+			for _, name := range []string{"actors_create", "edges_create", "edges_by_nodes_delete", "layer_compact", "layer_layout", "layer_layout_revert", "layer_prune_long_edges"} {
 				if _, has := names[name]; has != (tc.profile == "console-full" || tc.profile == "console" && consoleCoreTools[name]) {
 					t.Errorf("%s in %s: %v", name, tc.profile, has)
 				}

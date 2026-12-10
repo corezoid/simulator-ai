@@ -232,6 +232,10 @@ var keptReasons = map[string]bool{
 	"methodNotFound":         true,
 	"formEditConflict":       true,
 	"ledgerWrongAPI":         true,
+	// A group layout's plan is stale (the layer changed: nothing written), or another layout of the
+	// layer is being written (retry).
+	"layoutPlanConflict": true,
+	"layoutBusy":         true,
 	// Another write held the actor; the refused write changed nothing: retry it.
 	"actorLocked": true,
 	// The call ran out of time on the server and may or may not have been applied (graph_build
