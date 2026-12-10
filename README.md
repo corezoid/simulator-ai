@@ -101,6 +101,7 @@ Optional settings, in the environment that starts your client:
 | `SIMULATOR_AI_PROFILE` | Tool profile; defaults to `read`. See the profile table below. |
 | `SIMULATOR_AI_WORKSPACE` | Pins the workspace (overrides `workspace_set`). Required with an API key. |
 | `SIMULATOR_AI_API_KEY` | An API-user credential instead of the browser login; it always wins over a stored login. Keep it out of prompts, source control and shared configuration. |
+| `SIMULATOR_AI_SHARE_EMAILS` | What a graph share that would e-mail other owners does: `refuse` (default, also empty or any other value) or `ask` (the user confirms it in the client). `access_rules_save` is not held to it. |
 | `SIMULATOR_AI_ACCOUNT_URL` | SuperAdmin of a non-production stand; `https://account.corezoid.com` when unset. |
 | `SIMULATOR_AI_CONFIG_DIR` | Where the login is stored instead of `~/.config/simulator-ai`. |
 

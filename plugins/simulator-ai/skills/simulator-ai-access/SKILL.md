@@ -111,7 +111,9 @@ A group is a subject like a person: a rule for its `id` covers every member.
 Before sharing a Graphs actor or a layer, call `graph_share_plan {rootId, userId, privs}`: it
 changes nothing and returns what the share would reach, what it would miss and `ownerEmails`,
 the "Access changed" e-mails the owners of the actors inside would get. Tell the user those
-numbers before any share of such a root.
+numbers before any share of such a root. A plan with a `refusal` is not to be made by other
+means: by default the server refuses every share that would e-mail other owners, and such a
+share is for a person to make in the Simulator UI.
 
 Where the tool is not available (plain `console`, or a run without the `people` group),
 `access_rules_save` on a Graphs actor or a layer runs the same cascade and sends the same owner

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Graph shares that would e-mail other owners are refused by default: `graph_share_plan` says so in `refusal`
+  and `next`, with the numbers per owner, and issues no `confirmToken`. The new host setting
+  `SIMULATOR_AI_SHARE_EMAILS=ask` (process environment, never a tool argument; empty, `refuse` or any other value
+  refuses) allows them once the user confirms. Shares that e-mail nobody are unaffected; `access_rules_save` is not
+  gated.
 - `graph_share_plan` (console-full and the `people` group; the plain `console` catalog has no room for it) forecasts
   sharing a Graphs actor or a layer with what is inside it, read-only: the layers and placed actors the sim-api
   cascade would reach, how many objects would change, `ownerEmails` (one "Access changed" e-mail per changed actor
