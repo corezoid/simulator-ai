@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 - CE-16520: sim-api `actor/create` and `actor/update` (develop `a15f541d`, also inside a `batch`) now keep the
   `hierarchy` edge of an actor field, as legacy pong does: a data value `[{"type": "actor", "value": "<id>"}]` (a
   parent / children field, any select over actors) links the actor to each actor it names once the write commits, the
