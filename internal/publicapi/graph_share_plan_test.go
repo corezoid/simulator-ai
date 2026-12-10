@@ -290,7 +290,7 @@ func TestGraphShareToken(t *testing.T) {
 	}
 	// Another process of the same host and session (the AI Console relay starts one per tool
 	// call) accepts the token; another credential, origin or workspace does not.
-	same, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization})
+	same, err := New(Config{Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization, ShareEmails: "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,9 +298,9 @@ func TestGraphShareToken(t *testing.T) {
 		t.Fatalf("a second process refused the token: %v", err)
 	}
 	for name, cfg := range map[string]Config{
-		"credential": {Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization + "x"},
-		"workspace":  {Origin: f.URL, Workspace: "other", Profile: "console-full", Authorization: c.config.Authorization},
-		"origin":     {Origin: strings.Replace(f.URL, "127.0.0.1", "localhost", 1), Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization},
+		"credential": {Origin: f.URL, Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization + "x", ShareEmails: "ask"},
+		"workspace":  {Origin: f.URL, Workspace: "other", Profile: "console-full", Authorization: c.config.Authorization, ShareEmails: "ask"},
+		"origin":     {Origin: strings.Replace(f.URL, "127.0.0.1", "localhost", 1), Workspace: "ws", Profile: "console-full", Authorization: c.config.Authorization, ShareEmails: "ask"},
 	} {
 		other, err := New(cfg)
 		if err != nil {
