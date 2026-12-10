@@ -67,6 +67,11 @@ type GraphShareApplied struct {
 var (
 	shareWait = 20 * time.Second
 	sharePoll = 2 * time.Second
+	// shareCall is what one apply may take in all, the person's answer included: under the 60 s
+	// tool-call timeout of common MCP clients. The read-back gets what is left of it, at least
+	// shareMinWait for one reading.
+	shareCall    = 55 * time.Second
+	shareMinWait = 3 * time.Second
 )
 
 // promptOwnerCap bounds the owners a confirmation lists.
@@ -143,6 +148,7 @@ func shareRefused(f *shareForecast, why string) GraphShareApplied {
 // recursive, and for a layer root a view rule on its graph without a cascade. It plans again
 // first and writes only for the forecast the token was issued for.
 func (c *Client) ApplyGraphShare(ctx context.Context, in GraphShareApplyInput, ask ShareAsk) (GraphShareApplied, error) {
+	started := time.Now()
 	f, err := c.planShare(ctx, in.GraphShareInput)
 	if err != nil {
 		return GraphShareApplied{}, err
@@ -213,7 +219,8 @@ func (c *Client) ApplyGraphShare(ctx context.Context, in GraphShareApplyInput, a
 		}
 		out.ParentGraphsShared = append(out.ParentGraphsShared, g.ID)
 	}
-	out.Coverage, err = c.shareCoverage(ctx, in.GraphShareInput, f.Plan.CascadePrivs)
+	wait := min(shareWait, max(shareMinWait, shareCall-time.Since(started)))
+	out.Coverage, err = c.shareCoverage(ctx, in.GraphShareInput, f.Plan.CascadePrivs, wait)
 	switch {
 	case err != nil:
 		out.Next = "The share was made (one call on the root), but reading it back failed: " + err.Error() + ". Do not send it again; graph_share_plan later shows alreadyShared."
@@ -284,8 +291,8 @@ func readCoverage(snap *shareSnapshot, userID int64, want SharePrivs) *ShareCove
 // is seen as public or through a group; a group's rule may still bring the share later). The
 // cascade runs in the background and cannot be polled. The wait is a hard budget; on its end the
 // last whole reading is returned with TimedOut.
-func (c *Client) shareCoverage(ctx context.Context, in GraphShareInput, want SharePrivs) (*ShareCoverage, error) {
-	readCtx, cancel := context.WithTimeout(ctx, shareWait)
+func (c *Client) shareCoverage(ctx context.Context, in GraphShareInput, want SharePrivs, wait time.Duration) (*ShareCoverage, error) {
+	readCtx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	last := &ShareCoverage{Partial: []ShareRef{}, NotCovered: []ShareRef{}, TimedOut: true}
 	who := shareCaller{}

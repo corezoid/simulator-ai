@@ -153,3 +153,25 @@ func TestGraphShareApplyDoesNotWaitForDenied(t *testing.T) {
 		t.Fatalf("public node: %+v / %+v after %s", out, cov, time.Since(started))
 	}
 }
+
+// The person's answer and the read-back share one budget: after a slow answer the read-back is
+// cut short and says so.
+func TestGraphShareApplyReadBackBudget(t *testing.T) {
+	fastShareWait(t, 10*time.Second)
+	oldCall, oldMin := shareCall, shareMinWait
+	shareCall, shareMinWait = 200*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { shareCall, shareMinWait = oldCall, oldMin })
+	c, f := shareWorld(t, true, func(s *simfake.Server) {
+		foreignGraph(s)
+		s.ACL.Lag = -1 // the cascade does not land while the call lasts
+	})
+	a := &asker{answer: ShareAccepted, then: func() { time.Sleep(250 * time.Millisecond) }}
+	started := time.Now()
+	out := apply(t, c, shareOf("g", shareAnn, SharePrivs{View: true}), a)
+	if !out.Applied || !out.Coverage.TimedOut || !strings.Contains(out.Next, "Do not send it again") || f.Count("access_rule/actor/share") != 1 {
+		t.Fatalf("short read-back: %+v / %+v", out, out.Coverage)
+	}
+	if took := time.Since(started); took > 3*time.Second {
+		t.Fatalf("the read-back took its whole wait after a slow answer: %s", took)
+	}
+}
