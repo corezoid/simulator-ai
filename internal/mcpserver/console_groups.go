@@ -77,8 +77,9 @@ var consoleGroups = map[string][]string{
 		"groups_list", "group_actor_stats_get",
 		// Bring a person's AI Console up on a page and talk to them in it (reaction_create on its dialog).
 		"ai_console_command",
-		// A graph or layer shared with what is inside it: the forecast, owner e-mails included.
-		"graph_share_plan"},
+		// A graph or layer shared with what is inside it: the forecast, owner e-mails included, and
+		// the share the user confirms.
+		"graph_share_plan", "graph_share_apply"},
 	"files": {"attachment_upload", "attachment_attach", "attachment_detach", "attachment_update", "attachments_list",
 		"attachments_by_actor_list", "actor_picture_upload", "actor_picture_set_from_url"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},
