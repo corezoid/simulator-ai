@@ -27,6 +27,13 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   (`hierarchy` by default; `edge_types_list` lists them, `ontology_get` with their roles). Tree types refuse a second parent and
   cycles. An edge is drawn on a layer by its own placement between two node `laId`s. Node and
   edge `laId`s are separate numbering.
+- A **field edge** (`formField: true`) comes from an actor field that names another actor
+  (`simulator-ai-actors`, "An actor field is a link"): the platform makes the `hierarchy` edge
+  when the actor is created or updated and removes it when the field drops the actor. Do not draw
+  an edge for a pair one actor already names in a field (`edge_create` in the field's direction
+  returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
+  draws a second one, so place that one instead); to remove or re-point such an edge,
+  change the field with `actor_update` (the edge deletes refuse it).
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.
   Closing one is its own operation (section Holes), never a new actor drawn over it.
@@ -380,9 +387,9 @@ edges stay the way to model a process.
 | Move nodes (edges follow) | `layer_positions_update {layerId, items: [{laId, x, y}]}` or `[{laId, cell: "C, 7"}]` (`console`); all or none, refused when a target cell is taken |
 | Edge label, curve, pin, linked actor | `edge_update` (an omitted `name` clears the label) |
 | Money edges (`transfersAmount_*`) | never: the edge tools refuse to draw, re-point or relink them — a transfer draws them (`simulator-ai-finance`); a wrong payment is corrected by a reversing transfer |
-| Re-point an edge | `edge_endpoints_update {edgeId, source?, target?}` |
+| Re-point an edge | `edge_endpoints_update {edgeId, source?, target?}`; a field edge (`formField: true`): change the field instead |
 | Take a node or edge off a layer only | `layer_placements_manage` with `delete` items |
-| Delete edges | `edge_delete {edgeId}` or `edges_by_nodes_delete {links: [{source, target, edgeTypeId}]}` (every layer) |
+| Delete edges | `edge_delete {edgeId}` or `edges_by_nodes_delete {links: [{source, target, edgeTypeId}]}` (every layer); a field edge (`formField: true`) is refused: clear the field with `actor_update` |
 | Delete an actor | `actor_delete` (trash, with its placements and edges) |
 | Move nodes to another layer | `layer_actors_move` (1–10, with edges between them) |
 | Empty a layer (actors stay) | `layer_clean` |
@@ -390,7 +397,7 @@ edges stay the way to model a process.
 | Re-lay a plain-actor layer into clusters around the actors with many incoming links | `layer_compact` (never on a flowchart; any size) |
 | Undo (or redo) a group layout | `layer_layout_revert {layerId, layoutId}` (24 hours) |
 | Remove what one `graph_build` built | `graph_build_delete {layerId, operationId}` (`console`; `dryRun` first) |
-| Drop long edges | `layer_prune_long_edges` (`dryRun` first) |
+| Drop long edges | `layer_prune_long_edges` (`dryRun` first); field edges (`formField: true`) are refused and stay |
 
 Before placing again, check `layer_element_exist {actorId: <layerId>, id, type}`; before a new
 edge, `edge_exist {source, target, edgeTypeId}` (`edge_create` also returns an existing edge of

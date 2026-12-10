@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+- CE-16520: sim-api `actor/create` and `actor/update` (develop `a15f541d`, also inside a `batch`) now keep the
+  `hierarchy` edge of an actor field, as legacy pong does: a data value `[{"type": "actor", "value": "<id>"}]` (a
+  parent / children field, any select over actors) links the actor to each actor it names once the write commits, the
+  actor as the parent unless the field's `extra.reverseEdge` reverses it, flagged `formField: true`; an edge drawn
+  earlier in that direction becomes the field's, one already running the other way stays (a plain field then draws
+  none, a reverseEdge field a second edge). Taking the actor out of the field removes the `hierarchy` edge between the
+  two in either direction; `edge/delete` / `edge/by-node/delete` refuse a field's edge ("edges of this type cannot be
+  deleted"). A value naming a deleted, unknown or other workspace's actor gets no edge and no error. The
+  `simulator-ai-actors`, `-forms`, `-graph`, `-tasks` and `-ontology` skills say so (an `ontology_apply` `parent` /
+  `edges[]` item for such a pair only in the field's direction, which also places it): nest through the field and do
+  not draw that pair's edge; unlink or re-point by changing the field, never `edge_delete` / `edge_endpoints_update`;
+  get the edge id to place it from `edge_create` in the field's direction (it returns the field's edge unless one ran
+  the other way) or, with `console-full`, `edge_exist {bidirected: true}`; `layer_prune_long_edges` reports field
+  edges as failures and they stay. The `actor_create`, `edge_delete` and `edges_by_nodes_delete` descriptions say it
+  in a few words within the unchanged console catalog and graph group budgets (their other text is compacted to make
+  room). Tool input schemas and pinned contracts are unchanged.
 - CE-16382: the chat skill states the direct-chat refusals of sim-api: creating a chat needs `actors:management`
   (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
   access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
