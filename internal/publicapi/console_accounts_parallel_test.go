@@ -81,6 +81,8 @@ func (b *formAccountBackend) client(t *testing.T) *Client {
 			}
 			time.Sleep(10 * time.Millisecond) // long enough for the batches to overlap
 			if b.failFrom > 0 && len(p.List) > 0 && p.List[0].Params.ActorID == fmt.Sprintf("a%d", b.failFrom) {
+				// the failure cancels the call: a batch still in flight would report its own, earlier offset
+				time.Sleep(100 * time.Millisecond)
 				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"error":{"code":-32000,"message":"boom"}}`, q.ID)
 				return
 			}

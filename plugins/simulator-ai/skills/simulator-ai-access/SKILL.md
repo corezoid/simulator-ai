@@ -80,7 +80,8 @@ workspace, tell the user whom to ask.
 
 - `access_requests_list {actorId}` shows the waiting room: who asked, for `modify` too, when.
 - `access_request_confirm {inviteId}` grants `view` (and `modify` if asked), never more; the
-  requester is notified. Confirm with the user before granting.
+  requester is notified. Confirm with the user before granting. On a direct (1:1) chat it fails
+  with `notAllowed` when it would add a third person (see "Direct (1:1) chats").
 - `access_request_cancel {inviteId}` turns a request down, or withdraws your own (the `invite.id`
   that `access_request_create` returned).
 

@@ -36,12 +36,16 @@ orderValue: "ASC"}`; `readTime` is when the other side last read it.
   `reaction_create` (see `simulator-ai-attachments`).
 - **Quietly:** `notify: false` on `reaction_create`.
 
+Participants are access rules, never `data` fields. An Events actor without `chatType` is an
+event or a task (`simulator-ai-tasks`), not a chat.
+
 ## Chat refusals
 
 Do not retry them.
 
 - **Creating a chat** needs the workspace permission `actors:management`; a person without it gets
-  `accessDenied`. An API key needs the scope `actors.management` instead.
+  `accessDenied`. An API key is exempt from the permission and needs only the scope
+  `actors.management` (which every credential needs).
 - **A 1:1 chat** holds the owner and the peer, both with `view`, and no one else. A third person, a
   group or taking the peer out fails with `notAllowed`; the cases, the shrink-only rule for a chat
   that already holds more people, and the API-key exemption are in `simulator-ai-access` ("Direct
@@ -52,9 +56,6 @@ Do not retry them.
   exempt).
 
 For more people open a group chat.
-
-Participants are access rules, never `data` fields. An Events actor without `chatType` is an
-event or a task (`simulator-ai-tasks`), not a chat.
 
 ## Talk to a person in their AI Console
 
