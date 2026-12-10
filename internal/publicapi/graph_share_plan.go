@@ -20,20 +20,12 @@ func (who shareCaller) is(saID int64, kind string) bool {
 	return who.Known && saID > 0 && saID == who.SAID && (kind == "" || kind == "user")
 }
 
-// shareForecast is a plan with what an apply needs besides: the snapshot and the fingerprint the
-// confirm token signs.
+// shareForecast is a plan with the snapshot it was made from and the fingerprint the confirm token
+// signs.
 type shareForecast struct {
 	Plan        GraphSharePlan
 	Snap        *shareSnapshot
 	Fingerprint string
-	// RootPrivs is the rule the apply writes on the root; Grants the parent graphs it adds view on.
-	RootPrivs map[string]bool
-	Grants    []shareGrant
-}
-
-type shareGrant struct {
-	ActorID string
-	Privs   map[string]bool
 }
 
 func normalizeShare(in GraphShareInput) (GraphShareInput, error) {
@@ -52,11 +44,8 @@ func normalizeShare(in GraphShareInput) (GraphShareInput, error) {
 func (c *Client) shareGrantee(ctx context.Context, userID int64) (ShareGrantee, error) {
 	g := ShareGrantee{UserID: userID, Kind: "unknown"}
 	u, err := call[map[string]any, struct {
-		Nick  string `json:"nick"`
-		Type  string `json:"type"`
-		Roles []struct {
-			Name string `json:"name"`
-		} `json:"roles"`
+		Nick string `json:"nick"`
+		Type string `json:"type"`
 	}](ctx, c, "user/get", map[string]any{"accId": c.workspace(), "userId": userID})
 	var api *APIError
 	if errors.As(err, &api) && api.Reason == "accessDenied" {
@@ -69,9 +58,6 @@ func (c *Client) shareGrantee(ctx context.Context, userID int64) (ShareGrantee, 
 	if u.Type == "user" || u.Type == "group" || u.Type == "api" {
 		g.Kind = u.Type
 	}
-	for _, r := range u.Roles {
-		g.Roles = append(g.Roles, r.Name)
-	}
 	return g, nil
 }
 
@@ -83,21 +69,31 @@ type shareVerdict struct {
 	Reduces bool
 }
 
-// forecastObject says what the share does to the grantee's rule on one object. The root is written
+// forecastObject says what the share does to the grantee's rule on one object; carried is what the
+// cascade carries (the request, or everything when the grantee keeps the root). The root is written
 // as sent. Below it the worker limits view/modify/remove to the rules the sharer holds on the
-// object (the workspace owner is not limited), keeps the object's owner whole and leaves
-// sign/ds/execute as stored. A rule counts as unchanged only when that is shown: it equals the
-// request and a rule of the caller's own covers the request. Anything else counts as a change.
-func forecastObject(o *shareObject, in GraphShareInput, who shareCaller, root bool) shareVerdict {
+// object (a workspace owner is not limited), keeps the object's keeper whole and leaves
+// sign/ds/execute as stored. A rule counts as unchanged only when that is shown: it equals what is
+// carried and a rule of the caller's own covers it. Anything else counts as a change.
+//
+// A reduction is flagged when it is certain for a sharer who does not own the workspace: the
+// grantee holds more than what is carried limited to the caller's effective privileges there,
+// which the sharer's own rules cannot exceed. No public read says whether the caller owns the
+// workspace, so such a caller, whom the worker does not limit, can be told of a reduction that
+// would not happen.
+func forecastObject(o *shareObject, userID int64, carried SharePrivs, who shareCaller, root bool) shareVerdict {
 	if o.Denied {
 		return shareVerdict{Changes: true}
 	}
-	have, _, ok := o.rule(in.UserID)
-	want := in.Privs
-	if o.Owner != nil && o.Owner.ID == in.UserID {
-		want = fullShare
+	have, _, ok := o.rule(userID)
+	want, left := carried, carried
+	switch {
+	case o.keeper() == userID:
+		want, left = fullShare, fullShare
+	case !root:
+		left = carried.and(o.Caller)
 	}
-	v := shareVerdict{Changes: true, Reduces: ok && have.exceeds(want)}
+	v := shareVerdict{Changes: true, Reduces: ok && have.exceeds(left)}
 	if !ok || have != want {
 		return v
 	}
@@ -113,26 +109,14 @@ func forecastObject(o *shareObject, in GraphShareInput, who shareCaller, root bo
 	return v
 }
 
-// withShareRule is the privileges written for the grantee on an object written directly: what is
-// asked, plus the sign/ds/execute already stored there, which a share would otherwise clear.
-func withShareRule(o *shareObject, userID int64, want SharePrivs) map[string]bool {
-	_, stored, _ := o.rule(userID)
-	out := map[string]bool{"view": true}
-	for name, on := range map[string]bool{"modify": want.Modify, "remove": want.Remove, "sign": stored["sign"], "ds": stored["ds"], "execute": stored["execute"]} {
-		if on {
-			out[name] = true
-		}
-	}
-	return out
-}
-
 // planParents decides, for a layer root, which Graphs actors above it get a view rule for the
-// grantee, as the Simulator UI adds one after a layer share (without a cascade).
+// grantee, as the Simulator UI adds one after a layer share (without a cascade). Such a graph
+// joins the objects that change.
 func planParents(f *shareForecast, in GraphShareInput) {
 	plan, snap := &f.Plan, f.Snap
 	for i := range snap.Parents {
 		p := &snap.Parents[i]
-		have, stored, _ := p.rule(in.UserID)
+		have, _, _ := p.rule(in.UserID)
 		parent := ShareParent{ID: p.ID, Title: p.Title, GranteeView: have.View}
 		switch {
 		case have.View:
@@ -140,13 +124,6 @@ func planParents(f *shareForecast, in GraphShareInput) {
 			parent.Note = "the grantee has no view on this graph and you may not modify it: ask its owner to share it, or the grantee cannot open the layer from the graph"
 		default:
 			parent.Grant = true
-			privs := map[string]bool{"view": true}
-			for name, on := range stored {
-				if on {
-					privs[name] = true
-				}
-			}
-			f.Grants = append(f.Grants, shareGrant{ActorID: p.ID, Privs: privs})
 			snap.Objects = append(snap.Objects, *p)
 		}
 		plan.ParentGraphs = append(plan.ParentGraphs, parent)
@@ -170,9 +147,10 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 	if plan.Layers == nil {
 		plan.Layers = []ShareLayer{}
 	}
-	f.RootPrivs = withShareRule(&snap.Objects[0], in.UserID, in.Privs)
-	if o := snap.Objects[0].Owner; o != nil && o.ID == in.UserID {
-		f.RootPrivs["modify"], f.RootPrivs["remove"] = true, true
+	// sim-api keeps the root's keeper whole and queues the cascade with that rule, not the request.
+	plan.CascadePrivs = in.Privs
+	if snap.Objects[0].keeper() == in.UserID {
+		plan.CascadePrivs, plan.GranteeOwnsRoot = fullShare, true
 	}
 	planParents(f, in)
 	byOwner, unknown := map[int64]*ShareOwnerMails{}, &ShareOwnerMails{Unknown: true}
@@ -189,7 +167,7 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 				}
 			}
 		}
-		v := forecastObject(o, in, who, i == 0)
+		v := forecastObject(o, in.UserID, plan.CascadePrivs, who, i == 0)
 		if o.Kind == "parentGraph" {
 			v = shareVerdict{Changes: true} // listed only when a view rule is added
 		}
@@ -258,7 +236,7 @@ func shareRefusal(f *shareForecast, in GraphShareInput) string {
 	case !root.Caller.Modify:
 		return "you may not modify the root, so sim-api would refuse the share: ask its owner to share it"
 	case len(plan.Reduces) > 0:
-		return fmt.Sprintf("the grantee already holds more than asked on %d object(s) (reduces; first: %s): this share would lower it. Ask for at least what they hold, or have a person change it in the Simulator UI", len(plan.Reduces), plan.Reduces[0].ID)
+		return fmt.Sprintf("the grantee already holds more on %d object(s) than this share would leave there (reduces; first: %s): more than asked, or more than you may do there, which the cascade limits a share to. Ask for at least what they hold, or have someone with full access make the share", len(plan.Reduces), plan.Reduces[0].ID)
 	}
 	return ""
 }
@@ -268,13 +246,15 @@ func shareRefusal(f *shareForecast, in GraphShareInput) string {
 func shareFingerprint(f *shareForecast, in GraphShareInput) string {
 	var b strings.Builder
 	p := &f.Plan
-	fmt.Fprintf(&b, "v1|%s|%s|u%d|%t%t%t|g%t|o%d|c%d|n%d|i%d|m%d", p.Root.ID, p.Root.Kind, in.UserID, in.Privs.View, in.Privs.Modify, in.Privs.Remove,
-		in.AllowGroup, p.ObjectCount, p.WouldChange, p.NotCoveredCount, len(p.Incomplete), p.OwnerEmails.Total)
+	fmt.Fprintf(&b, "v2|%s|%s|u%d|%t%t%t|%t%t|g%t|o%d|c%d|n%d|i%d|m%d", p.Root.ID, p.Root.Kind, in.UserID, in.Privs.View, in.Privs.Modify, in.Privs.Remove,
+		p.CascadePrivs.Modify, p.CascadePrivs.Remove, in.AllowGroup, p.ObjectCount, p.WouldChange, p.NotCoveredCount, len(p.Incomplete), p.OwnerEmails.Total)
 	for _, m := range p.OwnerEmails.ByOwner {
 		fmt.Fprintf(&b, "|%d:%t:%d", m.OwnerID, m.Unknown, m.Count)
 	}
-	for _, g := range f.Grants {
-		b.WriteString("|p" + g.ActorID)
+	for _, g := range p.ParentGraphs {
+		if g.Grant {
+			b.WriteString("|p" + g.ID)
+		}
 	}
 	return b.String()
 }
@@ -316,6 +296,9 @@ func (c *Client) PlanGraphShare(ctx context.Context, in GraphShareInput) (GraphS
 	}
 	plan := f.Plan
 	plan.Next = shareNext(&plan)
+	if plan.GranteeOwnsRoot {
+		plan.Next += ownsRootNote
+	}
 	return plan, nil
 }
 
@@ -329,3 +312,6 @@ func shareNext(plan *GraphSharePlan) string {
 	}
 	return "Nothing was changed. No owner would be e-mailed by sharing this root."
 }
+
+// ownsRootNote tells the model that the grantee gets everything, whatever was asked.
+const ownsRootNote = " The grantee owns the root, so sim-api keeps their rule there whole and gives every layer and placed actor view, modify and remove (cascadePrivs), whatever privs asks."

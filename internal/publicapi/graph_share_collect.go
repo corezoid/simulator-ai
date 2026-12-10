@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -72,38 +73,75 @@ func (c *Client) shareNeighbours(ctx context.Context, rootID string, hierarchy i
 
 var errShareTooLarge = fmt.Errorf("more than %d objects: too many to forecast in one call; share it layer by layer (rootId a layer), or have a person share it in the Simulator UI", maxShareObjects)
 
-// sharePlacements reads every placed actor of a layer, each once, until an empty page (sim-api
-// drops deleted actors after paging, so a short page is not the last). budget is the objects the
-// whole plan may still read.
+// shareSkeleton reads the layer's placement rows, the ones the cascade walks: graph/layer/skeleton/get
+// of a whole layer returns every layer_to_actors row unpaged, also of an actor deleted since, and
+// refuses a layer over the server's ceiling. It returns the placed actor ids, each once, and how
+// many rows there are.
+func (c *Client) shareSkeleton(ctx context.Context, layerID string) ([]string, int, error) {
+	sk, err := call[map[string]any, struct {
+		Nodes []struct {
+			ID string `json:"id"`
+		} `json:"nodes"`
+	}](ctx, c, "graph/layer/skeleton/get", map[string]any{"accId": c.workspace(), "actorId": layerID})
+	if err != nil {
+		return nil, 0, err
+	}
+	seen, ids := map[string]bool{}, []string{}
+	for _, n := range sk.Nodes {
+		if n.ID != "" && !seen[n.ID] {
+			seen[n.ID] = true
+			ids = append(ids, n.ID)
+		}
+	}
+	return ids, len(sk.Nodes), nil
+}
+
+// sharePlacements reads every placed actor of a layer, each once. graph/layer/actors/list cuts its
+// page on placement rows and only then drops the rows of deleted actors, so a short or empty page
+// proves nothing: the pages are read up to the row count of the skeleton, plus one page for rows
+// placed meanwhile. A row the pages did not return (a deleted actor, or one placed or removed
+// during the read) stays in the result unread, which the forecast counts as somebody else's
+// change. budget is the rows the whole plan may still read.
 func (c *Client) sharePlacements(ctx context.Context, layerID string, budget *shareBudget) ([]shareObject, error) {
+	ids, rows, err := c.shareSkeleton(ctx, layerID)
+	if err != nil {
+		return nil, err
+	}
+	if !budget.take(rows) {
+		return nil, errShareTooLarge
+	}
 	q := c.shareRead(layerID)
 	q.Limit = sharePage
-	seen := map[string]bool{}
-	var out []shareObject
-	for {
+	read := map[string]shareObject{}
+	var extra []string
+	for ; q.Offset < rows+sharePage; q.Offset += sharePage {
 		page, err := call[shareReadRequest, listWire[sharePlacementWire]](ctx, c, "graph/layer/actors/list", q)
 		if err != nil {
 			return nil, err
 		}
-		if len(page.List) == 0 {
-			return out, nil
-		}
 		for _, p := range page.List {
-			if p.ID == "" || seen[p.ID] {
+			if _, done := read[p.ID]; p.ID == "" || done {
 				continue
 			}
-			seen[p.ID] = true
 			a := shareActorWire{ID: p.ID, AccessDenied: true}
 			if p.Actor != nil && !p.AccessDenied && p.Actor.ID == p.ID {
 				a = *p.Actor
 			}
-			out = append(out, shareObjectOf(a, "node", layerID))
+			read[p.ID] = shareObjectOf(a, "node", layerID)
+			if !slices.Contains(ids, p.ID) {
+				extra = append(extra, p.ID)
+			}
 		}
-		if !budget.take(len(page.List)) {
-			return nil, errShareTooLarge
-		}
-		q.Offset += sharePage
 	}
+	out := make([]shareObject, 0, len(ids)+len(extra))
+	for _, id := range append(ids, extra...) {
+		o, ok := read[id]
+		if !ok {
+			o = shareObject{ShareRef: ShareRef{ID: id, Kind: "node", LayerID: layerID}, Denied: true, Unread: true}
+		}
+		out = append(out, o)
+	}
+	return out, nil
 }
 
 // shareBudget bounds the placements one plan reads, across the layers read at once.
@@ -182,6 +220,8 @@ func (c *Client) collectShare(ctx context.Context, rootID string) (*shareSnapsho
 	for i, layer := range layers {
 		for _, o := range placed[i] {
 			switch {
+			case o.Unread:
+				snap.NotCovered = append(snap.NotCovered, ShareRef{ID: o.ID, Kind: "node", LayerID: layer.ID, Reason: "placed on the layer and not returned by its read (a deleted actor, or the layer changed during the read): not established whether it is shared"})
 			case o.Denied:
 				snap.NotCovered = append(snap.NotCovered, ShareRef{ID: o.ID, Kind: "node", LayerID: layer.ID, Reason: "you may not view it: the cascade passes over an actor the sharer holds no access rule on"})
 			case o.FormID == forms.Layers || o.FormID == forms.Graphs:

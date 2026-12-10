@@ -28,7 +28,7 @@ func TestGraphSharePlanOwnGraph(t *testing.T) {
 	if plan.WouldChange != 5 || plan.AlreadyShared != 0 || plan.OwnerEmails.Total != 0 || len(plan.OwnerEmails.ByOwner) != 0 || !plan.CallerKnown {
 		t.Fatalf("forecast: %+v", plan)
 	}
-	if plan.Grantee.Kind != "user" || plan.Grantee.Nick != "Ann" || !plan.Privs.View || plan.Refusal != "" || plan.ConfirmToken == "" || plan.ConfirmTokenExpiresIn != 600 {
+	if plan.Grantee.Kind != "user" || plan.Grantee.Nick != "Ann" || !plan.Privs.View || plan.CascadePrivs != (SharePrivs{View: true, Modify: true}) || plan.GranteeOwnsRoot || plan.Refusal != "" || plan.ConfirmToken == "" || plan.ConfirmTokenExpiresIn != 600 {
 		t.Fatalf("grantee or token: %+v", plan)
 	}
 	if len(plan.NeverCovered) == 0 || plan.NotCoveredCount != 0 || !strings.HasPrefix(plan.Next, "Nothing was changed. No owner") {
@@ -81,6 +81,10 @@ func TestGraphSharePlanCountsForeignOwners(t *testing.T) {
 	plan = mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{Modify: true}))
 	if plan.OwnerEmails.Total != 4 || plan.AlreadyShared != 0 {
 		t.Fatalf("clipped share: e-mails %d, already shared %d", plan.OwnerEmails.Total, plan.AlreadyShared)
+	}
+	// On d1 the grantee holds modify and the caller only view: the cascade would write view there.
+	if len(plan.Reduces) != 1 || plan.Reduces[0].ID != "d1" || !strings.Contains(plan.Refusal, "more than you may do there") || plan.ConfirmToken != "" {
+		t.Fatalf("clipped share is a reduction: %+v, %q", plan.Reduces, plan.Refusal)
 	}
 	// An API key names nobody: the caller's own actors count as somebody else's.
 	c, _ = shareWorld(t, false, seed)
@@ -218,7 +222,7 @@ func TestGraphSharePlanRefusals(t *testing.T) {
 
 func TestGraphSharePlanIncompleteAndBounds(t *testing.T) {
 	c, f := shareWorld(t, true, func(s *simfake.Server) {
-		ownGraph(250)(s) // three pages of 100
+		ownGraph(1200)(s) // three pages of 500 and one more for rows placed meanwhile
 		s.Put("l2", "Broken", shareLayersForm, shareMe)
 		s.Link("g", "l2")
 		s.ACL.Unreadable["l2"] = true
@@ -227,7 +231,7 @@ func TestGraphSharePlanIncompleteAndBounds(t *testing.T) {
 	if len(plan.Incomplete) != 1 || plan.Incomplete[0].ID != "l2" || !strings.Contains(plan.Refusal, "could not be read") || plan.ConfirmToken != "" {
 		t.Fatalf("incomplete: %+v", plan.Incomplete)
 	}
-	if plan.NodeCount != 250 || plan.Layers[0].Nodes != 250 || f.Count("graph/layer/actors/list") != 5 { // 3 pages and the empty one, and l2
+	if plan.NodeCount != 1200 || plan.Layers[0].Nodes != 1200 || f.Count("graph/layer/actors/list") != 4 || f.Count("graph/layer/skeleton/get") != 2 {
 		t.Fatalf("paging: %d nodes, %d reads", plan.NodeCount, f.Count("graph/layer/actors/list"))
 	}
 	c, _ = shareWorld(t, true, ownGraph(maxShareObjects+1))
