@@ -76,6 +76,9 @@ type ACL struct {
 	// Deleted actors are soft-deleted: no read returns them, their placements stay, and the
 	// cascade still walks those rows (control-tasks reads layer_to_actors without the actors).
 	Deleted map[string]bool
+	// NoWith answers reads without the related data asked for, as a backend that does not know
+	// with: [owner, privs, access] would.
+	NoWith bool
 	// Lag is how many further requests a queued cascade waits before it runs; negative: never.
 	Lag int
 	// Unreadable layers fail their placements read with a server error.
@@ -210,6 +213,9 @@ func (s *Server) actorOut(a *Actor, with []string) map[string]any {
 	out := map[string]any{"id": a.ID, "title": a.Title, "formId": a.FormID}
 	if creator, ok := s.ACL.Creators[a.ID]; ok {
 		out["userId"] = creator
+	}
+	if s.ACL.NoWith {
+		with = nil
 	}
 	for _, w := range with {
 		switch w {
