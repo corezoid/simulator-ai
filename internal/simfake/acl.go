@@ -76,6 +76,8 @@ type ACL struct {
 	// Deleted actors are soft-deleted: no read returns them, their placements stay, and the
 	// cascade still walks those rows (control-tasks reads layer_to_actors without the actors).
 	Deleted map[string]bool
+	// Public actors are viewable by everybody without a rule (sim-api is_public).
+	Public map[string]bool
 	// NoWith answers reads without the related data asked for, as a backend that does not know
 	// with: [owner, privs, access] would.
 	NoWith bool
@@ -90,7 +92,7 @@ type ACL struct {
 
 // NewACL is an empty access state for caller.
 func NewACL(caller int64) *ACL {
-	return &ACL{Caller: caller, Members: map[int64]Member{}, Owners: map[string]int64{}, Creators: map[string]int64{}, Deleted: map[string]bool{}, Rules: map[string]map[int64]Privs{}, Unreadable: map[string]bool{}}
+	return &ACL{Caller: caller, Members: map[int64]Member{}, Owners: map[string]int64{}, Creators: map[string]int64{}, Deleted: map[string]bool{}, Public: map[string]bool{}, Rules: map[string]map[int64]Privs{}, Unreadable: map[string]bool{}}
 }
 
 // Put stores an actor with its owner (0: none), who holds every privilege on it. Call it, Place,
@@ -146,6 +148,7 @@ func (a *ACL) keeper(actor string) int64 {
 // can is the caller's effective privileges on an actor.
 func (a *ACL) can(actor string) Privs {
 	p := a.Rules[actor][a.Caller]
+	p.View = p.View || a.Public[actor]
 	if a.WorkspaceOwner {
 		p.View, p.Modify = true, true
 	}
