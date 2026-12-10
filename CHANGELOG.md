@@ -11,7 +11,7 @@
   lower the grantee's access. One `access_rule/actor/share` on the root (`isNotify: false`, recursive, never
   retried), for a layer root also a non-recursive view rule on its graph, as the Simulator UI adds; then the
   grantee's access is read back for up to 20 s (`coverage`, `timedOut`), without waiting for actors the caller may
-  not view. The confirmation waits at most 75 s; a late answer writes nothing. Limits: the hosted AI Console cannot
+  not view. The confirmation names the privileges the cascade carries and waits at most 45 s; a late answer writes nothing. Limits: the hosted AI Console cannot
   ask a person, so there the tool shares only what e-mails nobody and refuses the rest; `access_rules_save` is
   unchanged and not gated; placing other people's actors on an already shared layer can still e-mail their owners.
 - `graph_share_plan` (console-full and the `people` group; the plain `console` catalog has no room for it) forecasts
