@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+- Graph shares that would e-mail other owners are refused by default: `graph_share_plan` says so in `refusal`
+  and `next`, with the numbers per owner, and issues no `confirmToken`. The new host setting
+  `SIMULATOR_AI_SHARE_EMAILS=ask` (process environment, never a tool argument; empty, `refuse` or any other value
+  refuses) allows them once the user confirms. Shares that e-mail nobody are unaffected; `access_rules_save` is not
+  gated.
 - `graph_share_apply` (console-full and the `people` group) makes the share `graph_share_plan` forecast: the same
   arguments and the plan's `confirmToken`. It plans again and writes only for the forecast shown. With no owner
-  e-mail expected it shares; with any, the person is asked through MCP elicitation (the total and each owner's
+  e-mail expected it shares; with any it refuses by default, and where the host set
+  `SIMULATOR_AI_SHARE_EMAILS=ask` the person is asked through MCP elicitation (the total and each owner's
   count; the e-mails cannot be switched off) and the share is written only on an explicit accept and an unchanged
   forecast. A client that cannot be asked gets a refusal with the numbers; no argument bypasses it. It refuses a
   group without `allowGroup`, an unread part of the graph, a root the caller may not modify and a share that would
