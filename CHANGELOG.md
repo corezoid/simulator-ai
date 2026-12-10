@@ -2,13 +2,10 @@
 
 ## [Unreleased]
 
-- CE-16382: the chat skill states the direct-chat refusals of sim-api: the two people of a p2p chat are the
-  owner and the peer, both with `view`; a third person, a group or taking the peer out fails with `notAllowed`
-  (not for the system or an API key on a share), as does an `actor_update` that changes `data.chatType` away
-  from `p2p` or makes an actor with more than two people a `p2p` chat (no exemption for a key). Creating a chat
-  needs `actors:management` (an API key: scope `actors.management`), else `accessDenied`. The rule also applies when an
-  access request is confirmed or an invite accepted; a Graph or Layer share does not cascade into direct chats. Skill text only: the
-  tool descriptions stay within the console catalog budget. No tool or schema change.
+- CE-16382: the chat skill states the direct-chat refusals of sim-api: creating a chat needs `actors:management`
+  (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
+  access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
+  more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,

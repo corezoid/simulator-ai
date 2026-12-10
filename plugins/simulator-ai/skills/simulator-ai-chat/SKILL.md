@@ -36,18 +36,22 @@ orderValue: "ASC"}`; `readTime` is when the other side last read it.
   `reaction_create` (see `simulator-ai-attachments`).
 - **Quietly:** `notify: false` on `reaction_create`.
 
-**Chat refusals** (do not retry them): creating a chat needs the workspace permission
-`actors:management` (an API key: scope `actors.management`), else `accessDenied`. A 1:1 chat holds
-exactly two people, the owner and the peer, both with `view`. A group as the peer, a third person,
-or taking the peer out (`remove`, all-false privileges, a grant without `view`) fails with
-`notAllowed`; so does `actor_update` that changes the chat's `data.chatType` away from `p2p` or makes
-an actor with more than two people a `p2p` chat. A chat that already has more people can only shrink,
-down to two. The same rule applies when an access request for a third person is confirmed or an
-invite is accepted, and a Graph or Layer share does not cascade into direct chats. For more people
-open a group chat; sharing rules are in `simulator-ai-access`.
-The system and an API key are exempt from the two-people rule on a share (a process builds case
-chats that way), so add nobody to a person's direct chat unless asked; the `chatType` rule and the
-permission are not waived for a key.
+## Chat refusals
+
+Do not retry them.
+
+- **Creating a chat** needs the workspace permission `actors:management`; a person without it gets
+  `accessDenied`. An API key needs the scope `actors.management` instead.
+- **A 1:1 chat** holds the owner and the peer, both with `view`, and no one else. A third person, a
+  group or taking the peer out fails with `notAllowed`; the cases, the shrink-only rule for a chat
+  that already holds more people, and the API-key exemption are in `simulator-ai-access` ("Direct
+  (1:1) chats"). The same check runs when an access request is confirmed or an invite accepted; a
+  Graph or Layer share does not cascade into direct chats.
+- **`data.chatType`:** `actor_update` that moves it away from `p2p`, or makes an actor with more
+  than two people a `p2p` chat, fails with `notAllowed`, for an API key too (only the system is
+  exempt).
+
+For more people open a group chat.
 
 Participants are access rules, never `data` fields. An Events actor without `chatType` is an
 event or a task (`simulator-ai-tasks`), not a chat.
