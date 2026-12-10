@@ -173,6 +173,50 @@ func TestGraphShareApplyElicitationTimeout(t *testing.T) {
 	}
 }
 
+// By default the host sends no owner e-mails: a share that would e-mail anyone is refused before
+// any question or write, whatever the client can do; one that e-mails nobody is made.
+func TestGraphShareApplyRefusesEmailsByDefault(t *testing.T) {
+	const args = `"rootId":"g","userId":3,"privs":{"view":true}`
+	ticked := answerWith(mcp.ElicitationResponseActionAccept, map[string]any{"shareAndSendEmails": true})
+	for _, setting := range []string{"", "refuse", "yes"} {
+		for name, client := range map[string]*shareClient{"can ask": {elicit: ticked}, "cannot ask": {}, "no session": nil} {
+			call, f := shareHost(t, client, setting)
+			out, failed := call("graph_share_plan", "{"+args+"}")
+			if failed || !strings.Contains(out, "This server does not send such e-mails") || strings.Contains(out, `"confirmToken"`) {
+				t.Fatalf("%q, %s: plan %s", setting, name, out)
+			}
+			// A token of a host that asks is of no use here.
+			out, failed = call("graph_share_apply", "{"+args+`,"confirmToken":"1900000000.`+strings.Repeat("a", 64)+`"}`)
+			var applied publicapi.GraphShareApplied
+			if err := json.Unmarshal([]byte(out), &applied); failed || err != nil {
+				t.Fatal(out, err)
+			}
+			want := `4 "Access changed" e-mail(s): 3 to Me (user 1), 1 to Dmitry (user 2). This server does not send such e-mails. A person can make the share in the Simulator UI, or the operator can allow shares the user confirms with SIMULATOR_AI_SHARE_EMAILS=ask`
+			if applied.Applied || !strings.Contains(applied.Refusal, want) || f.Count("access_rule/actor/share") != 0 || len(f.Mailed()) != 0 || (client != nil && len(client.asked) != 0) {
+				t.Errorf("%q, %s: %+v, %d writes", setting, name, applied.Refusal, f.Count("access_rule/actor/share"))
+			}
+		}
+	}
+	// Nobody to e-mail (the grantee's own graph, whole already): shared under the default too.
+	for _, setting := range []string{"", "ask"} {
+		call, f := shareHost(t, &shareClient{}, setting)
+		f.Set(func(s *simfake.Server) {
+			s.Put("free", "Ann's", 8, 3)
+			s.Grant("free", 1, simfake.Privs{View: true, Modify: true})
+		})
+		const own = `"rootId":"free","userId":3,"privs":{"view":true}`
+		out, failed := call("graph_share_plan", "{"+own+"}")
+		var plan publicapi.GraphSharePlan
+		if err := json.Unmarshal([]byte(out), &plan); failed || err != nil || plan.ConfirmToken == "" || plan.OwnerEmails.Total != 0 {
+			t.Fatal(setting, out, err)
+		}
+		out, failed = call("graph_share_apply", fmt.Sprintf(`{%s,"confirmToken":%q}`, own, plan.ConfirmToken))
+		if failed || !strings.Contains(out, `"applied":true`) || f.Count("access_rule/actor/share") != 1 || len(f.Mailed()) != 0 {
+			t.Fatalf("%q: %s", setting, out)
+		}
+	}
+}
+
 // No argument stands in for the person's answer, and the tool is a write of console-full only.
 func TestGraphShareApplyTool(t *testing.T) {
 	call, f := shareSession(t, &shareClient{})
