@@ -166,7 +166,7 @@ func TestGraphSharePlanRefusals(t *testing.T) {
 	c, f := shareWorld(t, true, ownGraph(2))
 	ctx := context.Background()
 	plan := mustPlan(t, c, shareOf("g", shareTeam, SharePrivs{View: true}))
-	if plan.Grantee.Kind != "group" || !strings.Contains(plan.Refusal, "is a group") || plan.ConfirmToken != "" || !strings.Contains(plan.Next, "should not be made") {
+	if plan.Grantee.Kind != "group" || !strings.Contains(plan.Refusal, "is a group") || plan.ConfirmToken != "" || !strings.Contains(plan.Next, "would refuse") {
 		t.Fatalf("group: %+v", plan)
 	}
 	in := shareOf("g", shareTeam, SharePrivs{View: true})

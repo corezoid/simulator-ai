@@ -324,15 +324,15 @@ func (c *Client) PlanGraphShare(ctx context.Context, in GraphShareInput) (GraphS
 	return plan, nil
 }
 
-// shareNext tells the model what the forecast means for the user.
+// shareNext tells the model what the forecast means for the user and how the share is made.
 func shareNext(plan *GraphSharePlan) string {
 	switch {
 	case plan.Refusal != "":
-		return "Nothing was changed. This share should not be made as planned: " + plan.Refusal
+		return "Nothing was changed. graph_share_apply would refuse this share: " + plan.Refusal
 	case plan.OwnerEmails.Total > 0:
-		return fmt.Sprintf("Nothing was changed. Sharing this root would send %d \"Access changed\" e-mail(s) to the owners in ownerEmails; isNotify does not switch them off. Tell the user the numbers and share only on their explicit yes.", plan.OwnerEmails.Total)
+		return fmt.Sprintf("Nothing was changed. This share would send %d \"Access changed\" e-mail(s) to the owners in ownerEmails; they cannot be switched off. Tell the user the numbers. graph_share_apply with these arguments and confirmToken asks the user to confirm and writes only on their yes.", plan.OwnerEmails.Total)
 	}
-	return "Nothing was changed. No owner would be e-mailed by sharing this root."
+	return "Nothing was changed. No owner would be e-mailed. graph_share_apply with these arguments and confirmToken makes the share."
 }
 
 // signOnRootNote warns about the one difference a direct share of the root makes.
