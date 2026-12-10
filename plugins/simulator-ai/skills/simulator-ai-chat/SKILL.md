@@ -39,6 +39,24 @@ orderValue: "ASC"}`; `readTime` is when the other side last read it.
 Participants are access rules, never `data` fields. An Events actor without `chatType` is an
 event or a task (`simulator-ai-tasks`), not a chat.
 
+## Chat refusals
+
+Do not retry them.
+
+- **Creating a chat** needs the workspace permission `actors:management`; a person without it gets
+  `accessDenied`. An API key is exempt from the permission and needs only the scope
+  `actors.management` (which every credential needs).
+- **A 1:1 chat** holds the owner and the peer, both with `view`, and no one else. A third person, a
+  group or taking the peer out fails with `notAllowed`; the cases, the shrink-only rule for a chat
+  that already holds more people, and the API-key exemption are in `simulator-ai-access` ("Direct
+  (1:1) chats"). The same check runs when an access request is confirmed or an invite accepted; a
+  Graph or Layer share does not cascade into direct chats.
+- **`data.chatType`:** `actor_update` that moves it away from `p2p`, or makes an actor with more
+  than two people a `p2p` chat, fails with `notAllowed`, for an API key too (only the system is
+  exempt).
+
+For more people open a group chat.
+
 ## Talk to a person in their AI Console
 
 `ai_console_command` (profile `console-full`) brings a person's AI Console up on one page — a

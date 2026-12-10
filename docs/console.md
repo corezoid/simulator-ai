@@ -20,7 +20,7 @@ answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` 
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines), smart_forms, forms, finance, finance_setup, people, files, meetings,
+engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, people, files, meetings,
 jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
@@ -80,6 +80,10 @@ longer `from`/`to` into 366-day windows, newest first, at most 5 (the filters re
 `from <= t <= to`: the windows meet without a gap or an overlap on either) (about five years back from `to`; `note` names what was
 left unread). Counts are summed (`windows` says how many); pages are joined up to `limit` (default 50), keeping the first
 window's other keys, and `next {from, to, cursor?}` is the call that reads on. `offset` is refused for such a period.
+`transfers_filter_count` also accepts `cap` (1..1000) across the combined windows. `capped: true` means
+the total is a lower bound; `windows` counts only the queries actually issued. When the cap stops a
+request longer than five windows, `note` distinguishes the oldest queried window from the planned
+five-window ceiling, without claiming the intervening windows were read.
 
 **AI Console dialogs** are Events actors whose `metaInfo.aiDialogParentId` names the layer or Smart Form they belong
 to; the console's messages are comments under them. sim-api leaves them (and the comments under them) out of
@@ -560,9 +564,16 @@ page configs (one `app_file/get` each, so a large form stays under the response 
 `smart_form_page_render` (in the plain `console` catalog) answers `{ok, pageId, nodes, bindings, vmKeys, locales, bytes, integrations?, warnings?}`
 unless `full` is sent: a written page is verified by rendering it, not by reading it back. `integrations` names the
 providers the render hands the runtime, whichever they are (only their names: keys, the viewer's pseudonym and email stay
-out); it is absent when the environment has no provider enabled with its credentials, or the workspace has integrations
-switched off or no longer allows the environment's self-hosted host. `full` returns the render as it came, except `integrations`:
-there too only the providers' names, so none of its keys, hosts, the viewer's pseudonym or email reaches the model. Then
+out): the analytics providers and, for a page with an `IntegrationWidget` block, the widget providers whose services the
+workspace allows (`amazonConnect`; the allowed instances stay out). A widget provider that needs no workspace list is
+never named: `onfido` loads its SDK from Onfido's own host and gets its token from the page's view model. It is absent
+when the environment has no provider enabled with its credentials, or the workspace's rules withhold them all
+(integrations switched off, a provider turned off, a self-hosted PostHog host or a Google Analytics server container no
+longer allowed), and the page opens no allowed widget. `full` returns the render as it came, except `integrations`:
+there too only the providers' names, so none of its keys, hosts, widget origins, the viewer's pseudonym or email reaches
+the model. Nor does an Onfido SDK token: the view-model value an `onfido` `IntegrationWidget` binds as `initOptions.token`
+(`{{ vm.a.b }}`) is left out, a token written or resolved into the page reads `[redacted]`, and a binding the plugin cannot
+follow withholds the whole view model with a warning. Then
 `smart_form_files_get` → `smart_form_files_update` of `pages/index/config` → `smart_form_release`; a later change to a page is
 `smart_form_files_get {paths}` → `smart_form_reference_grep` / `smart_form_reference_read` (or
 `smart_form_components {types}`) → `smart_form_page_patch` by `nodeId`. Its

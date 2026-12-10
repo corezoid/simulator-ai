@@ -39,6 +39,13 @@ If the workspace has its own order template with example records, read one (`act
 `access_rules_get`) and assign the person the same way it does, including any responsible
 field in its `data`, and always grant the addressee access.
 
+A subtask, or a task under a project, goes under its parent through an actor field when the
+templates have one, and the platform links the two (`simulator-ai-actors`, "An actor field is a
+link"); do not add the edge yourself. The actor holding the field is the parent unless the
+field has `extra.reverseEdge: true` (`form_get`; the title never decides it): so set a
+reverseEdge field on the subtask, or a plain one on the parent (`actor_update` the parent's
+field with the subtask added to what it holds).
+
 ## Follow the lifecycle
 
 The assignees act; you read: `reactions_list {rootActorId: <task id>, view: "flat"}` and count

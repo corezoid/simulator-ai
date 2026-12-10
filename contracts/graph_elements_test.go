@@ -21,7 +21,7 @@ func TestGraphElementsPinAndSchema(t *testing.T) {
 	if err = json.Unmarshal(raw, &pin); err != nil {
 		t.Fatal(err)
 	}
-	if pin.Revision != "40e34c4da26aec4b6535da08f9223ebd983821d5" || pin.Digest != fmt.Sprintf("%x", sha256.Sum256(GraphElementsSource)) || pin.Methods != 1 {
+	if pin.Revision != "ac7025f713149d24e7bff6b3003978508c9e6808" || pin.Digest != fmt.Sprintf("%x", sha256.Sum256(GraphElementsSource)) || pin.Methods != 1 {
 		t.Fatal("exact graph source pin drift")
 	}
 	good := `{"actorId":"layer","nodes":[11],"edges":[11]}`

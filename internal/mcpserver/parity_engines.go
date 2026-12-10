@@ -124,7 +124,7 @@ func addFormEngines(s *server.MCPServer, c *publicapi.Client) {
 
 func addGraphEngines(s *server.MCPServer, c *publicapi.Client) {
 	if c.ParityAllowed("edge/by-node/delete") {
-		batchTool(s, "edges_by_nodes_delete", "Delete edges by their ends (legacy deleteEdgesByNodes): each link {source, target, edgeTypeId, bidirected?} removes the edge of that type between the two actors (both directions with bidirected) and its placements. Up to 100 links, not atomic: items reports each one. Destructive: confirm with the user first.",
+		batchTool(s, "edges_by_nodes_delete", "Delete edges by their ends: each link {source, target, edgeTypeId, bidirected?} removes that type's edge between them (both directions with bidirected) and its placements. Up to 100 links, not atomic: items reports each one; formField edges are refused. Destructive: confirm with the user first.",
 			`{"type":"object","properties":{"links":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"source":{"type":"string","minLength":1,"maxLength":255},"target":{"type":"string","minLength":1,"maxLength":255},"edgeTypeId":{"type":"integer","minimum":1},"bidirected":{"type":"boolean"}},"required":["source","target","edgeTypeId"],"additionalProperties":false}}},"required":["links"],"additionalProperties":false}`,
 			func(ctx context.Context, in nodeLinksInput) (batchResults, error) {
 				items := make([]map[string]json.RawMessage, len(in.Links))
@@ -152,6 +152,7 @@ func addGraphEngines(s *server.MCPServer, c *publicapi.Client) {
 			`{"type":"object","properties":{`+layerArg+`,"maxDistance":{"type":"number","exclusiveMinimum":0},"bucketThreshold":{"type":"integer","minimum":1},"preserveParentEdges":{"type":"boolean"},"dryRun":{"type":"boolean"}},"required":["layerId"],"additionalProperties":false}`,
 			true, func(ctx context.Context, in pruneInput) (graphplan.PruneStats, error) { return prune(ctx, c, in) })
 	}
+	addLayerLayout(s, c)
 }
 
 func rawObject(v any) map[string]json.RawMessage {

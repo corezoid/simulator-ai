@@ -43,6 +43,7 @@ type GraphElementNode struct {
 	Position      *Position             `json:"position,omitempty"`
 	LayerSettings *GraphElementSettings `json:"layerSettings,omitempty"`
 	Actor         *Actor                `json:"actor"`
+	CreatedAt     *int64                `json:"createdAt,omitempty"`
 }
 
 // GraphElementEdgeSettings follows e_graph.EdgeLayerSettings. Empty name clears
@@ -61,6 +62,7 @@ type GraphElementEdge struct {
 	LaIDSource    *int64                    `json:"laIdSource,omitempty"`
 	LaIDTarget    *int64                    `json:"laIdTarget,omitempty"`
 	Edge          *GraphCreatedEdge         `json:"edge"`
+	CreatedAt     *int64                    `json:"createdAt,omitempty"`
 }
 type GraphElements struct {
 	Nodes []GraphElementNode `json:"nodes"`

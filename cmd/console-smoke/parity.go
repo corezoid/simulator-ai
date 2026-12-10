@@ -172,6 +172,9 @@ func parity(c *client, stamp string) error {
 	if pruned.Scanned != 1 || pruned.Deleted != 1 {
 		return fmt.Errorf("prune dryRun scanned %d and would delete %d of the 200-unit edge, want 1 and 1", pruned.Scanned, pruned.Deleted)
 	}
+	if err := layoutSmoke(c, layer.ID); err != nil {
+		return err
+	}
 	// A hole: a placeholder actor with one closing condition, linked from the first actor and placed.
 	var hole struct {
 		Actors []struct {
@@ -229,5 +232,46 @@ func parity(c *client, stamp string) error {
 		return err
 	}
 	fmt.Println("OK parity form", form.ID, "layer", layer.ID)
+	return nil
+}
+
+// layoutSmoke groups the layer by template: a dry run answers the groups and moves nothing, apply
+// writes that plan, and its revert answers a new layoutId (which would redo it).
+func layoutSmoke(c *client, layerID string) error {
+	type layout struct {
+		Applied  bool   `json:"applied"`
+		LayoutID string `json:"layoutId"`
+		Plan     *struct {
+			PlanHash string `json:"planHash"`
+			Total    int    `json:"total"`
+			Groups   []struct {
+				Count int `json:"count"`
+			} `json:"groups"`
+		} `json:"plan"`
+	}
+	var dry, applied layout
+	args := map[string]any{"layerId": layerID, "groupBy": map[string]any{"kind": "form"}}
+	if err := c.tool("layer_layout", args, &dry); err != nil {
+		return err
+	}
+	if dry.Applied || dry.Plan == nil || dry.Plan.PlanHash == "" || dry.Plan.Total != 2 || len(dry.Plan.Groups) != 1 || dry.Plan.Groups[0].Count != 2 {
+		return fmt.Errorf("layer_layout dry run: %+v", dry)
+	}
+	args["apply"], args["planHash"] = true, dry.Plan.PlanHash
+	if err := c.tool("layer_layout", args, &applied); err != nil {
+		return err
+	}
+	if !applied.Applied || applied.LayoutID == "" {
+		return fmt.Errorf("layer_layout apply: %+v", applied)
+	}
+	var reverted struct {
+		LayoutID string `json:"layoutId"`
+	}
+	if err := c.tool("layer_layout_revert", map[string]any{"layerId": layerID, "layoutId": applied.LayoutID}, &reverted); err != nil {
+		return err
+	}
+	if reverted.LayoutID == "" || reverted.LayoutID == applied.LayoutID {
+		return fmt.Errorf("layer_layout_revert answered layoutId %q", reverted.LayoutID)
+	}
 	return nil
 }

@@ -96,22 +96,46 @@ func windowedCount(ctx context.Context, c *publicapi.Client, method string, args
 	}
 	ws, cut := windows(from, to, halfOpenMethods[method])
 	total := int64(0)
+	cap := int64(0)
+	if args["cap"] != nil {
+		if json.Unmarshal(args["cap"], &cap) != nil || cap < 1 || cap > 1000 {
+			return nil, errors.New("cap must be an integer from 1 to 1000")
+		}
+	}
+	visited, capped := 0, false
 	for _, w := range ws {
 		args["from"], args["to"] = jsonInt(w.from), jsonInt(w.to)
+		if cap > 0 {
+			args["cap"] = jsonInt(max(1, cap-total))
+		}
+		visited++
 		v, err := c.Pass(ctx, method, args)
 		if err != nil {
 			return nil, fmt.Errorf("window %s..%s: %w", day(w.from), day(w.to), err)
 		}
 		var got struct {
-			Count int64 `json:"count"`
+			Count  int64 `json:"count"`
+			Capped bool  `json:"capped"`
 		}
 		if err = json.Unmarshal(v, &got); err != nil {
 			return nil, fmt.Errorf("window %s..%s: %w", day(w.from), day(w.to), err)
 		}
 		total += got.Count
+		if cap > 0 && (got.Capped || total > cap) {
+			total, capped = cap, true
+			break
+		}
 	}
-	out := map[string]any{"count": total, "windows": len(ws)}
-	if cut {
+	out := map[string]any{"count": total, "windows": visited}
+	if capped {
+		out["capped"] = true
+	}
+	if cut && capped {
+		// The cap may stop the walk before its five-window ceiling. Name the queried
+		// window separately: cutNote would claim every planned window had been read.
+		out["note"] = fmt.Sprintf("count stopped at cap; queried %d of %d allowed windows, newest first, with the oldest queried window starting %s. Separately, the %d-window ceiling is %s; earlier windows were not queried",
+			visited, len(ws), day(ws[visited-1].from), len(ws), day(ws[len(ws)-1].from))
+	} else if cut {
 		out["note"] = cutNote(ws, from)
 	}
 	return json.Marshal(out)

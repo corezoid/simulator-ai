@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 )
 
 // PairRef names an account pair by its account name and currency ("Default", "USD") or by their ids.
@@ -173,10 +174,12 @@ type FormAccountBound struct {
 	CurrencyID int64  `json:"currencyId"`
 	WasBound   bool   `json:"wasBound,omitempty"`
 	// Opened counts existing actors that got the pair now, HadIt those that had it already.
-	Opened     int            `json:"opened"`
-	HadIt      int            `json:"hadIt"`
-	Failed     []ActorFailure `json:"failed,omitempty"`
-	NextOffset int64          `json:"nextOffset,omitempty"`
+	Opened int `json:"opened"`
+	HadIt  int `json:"hadIt"`
+	// Failed lists the first maxFailedListed actors that did not get it; FailedCount counts them all.
+	Failed      []ActorFailure `json:"failed,omitempty"`
+	FailedCount int            `json:"failedCount,omitempty"`
+	NextOffset  int64          `json:"nextOffset,omitempty"`
 }
 
 type ActorFailure struct {
@@ -184,8 +187,22 @@ type ActorFailure struct {
 	Error   string `json:"error"`
 }
 
-// existingPages bounds one form_account_create call to 500 existing actors; nextOffset resumes.
-const existingPages = 5
+// One form_account_create call opens the pair on up to existingPages pages of 100 existing actors;
+// nextOffset resumes. The actors go out in batches of existingChunk, existingInFlight at once.
+//
+// sim-api runs the writes of one batch one after another, ~33 ms each, so the 100-actor batches
+// this used to send one by one took 3.3 s apiece, and a template of ~30k actors took 61 calls of 500:
+// one AI Console turn spent 1090 s of its 1181 s in them (prod 2026-12-09, task 12327602), each
+// repeat also a model call on a growing context. Batches in flight together spread over the pods,
+// and a call covers four times as many actors.
+const (
+	existingPages    = 20
+	existingChunk    = 25
+	existingInFlight = 4
+	// maxFailedListed bounds the failures one call lists: up to 2000 identical "no modify" entries
+	// would land in the model's context, and context compression was the main cost of slow turns.
+	maxFailedListed = 20
+)
 
 // BindFormAccount binds the pair to the template unless it already is (account_form/create binds
 // only actors created from now on) and opens it on the template's existing actors you see.
@@ -236,55 +253,130 @@ func (c *Client) BindFormAccount(ctx context.Context, in FormAccountInput) (Form
 	return out, c.openOnExisting(ctx, in, pair, kind, &out)
 }
 
-// openOnExisting opens the pair on up to existingPages pages of the template's actors, each page
-// one non-atomic batch, so an actor you may not modify fails alone.
+// openOnExisting opens the pair on up to existingPages pages of the template's actors in
+// non-atomic batches, so an actor you may not modify fails alone. On a failure it names the offset
+// to repeat from: every actor before it has been answered, and a repeat answers the ones after it
+// that did open as hadIt (ignoreIfExist).
 func (c *Client) openOnExisting(ctx context.Context, in FormAccountInput, pair AccountPair, kind string, out *FormAccountBound) error {
-	offset := in.Offset
-	for page := 0; page < existingPages; page++ {
+	ids, full, listErr := c.templateActorIDs(ctx, in.FormID, in.Offset)
+	if len(ids) == 0 {
+		return listErr
+	}
+	params := make([]map[string]json.RawMessage, len(ids))
+	for i, id := range ids {
+		p := map[string]any{"actorId": id, "nameId": pair.NameID, "currencyId": pair.CurrencyID, "accountType": kind, "search": true, "ignoreIfExist": true}
+		if in.MinLimit != nil { // the binding's limits, as an actor created from the template gets them
+			p["minLimit"] = *in.MinLimit
+		}
+		if in.MaxLimit != nil {
+			p["maxLimit"] = *in.MaxLimit
+		}
+		params[i] = rawParams(p)
+	}
+	results, failedAt, err := c.passEachChunked(ctx, "account_actor/create", params)
+	if err != nil {
+		return fmt.Errorf("account_actor/create (the binding is saved; repeat with offset %d): %w", in.Offset+int64(failedAt), err)
+	}
+	for i, r := range results {
+		var rows accountRows
+		switch {
+		case r.Error != "":
+			out.FailedCount++
+			if len(out.Failed) < maxFailedListed {
+				out.Failed = append(out.Failed, ActorFailure{ActorID: ids[i], Error: r.Error})
+			}
+		case json.Unmarshal(r.Result, &rows) == nil && rows.Existed:
+			out.HadIt++
+		default:
+			out.Opened++
+		}
+	}
+	if listErr != nil {
+		return listErr
+	}
+	if full {
+		out.NextOffset = in.Offset + int64(len(ids))
+	}
+	return nil
+}
+
+// templateActorIDs reads up to existingPages pages of the template's actors from offset. full: every
+// page was full, so more may follow. A page that fails ends the read; the ids before it are returned
+// with an error that names where to repeat from.
+func (c *Client) templateActorIDs(ctx context.Context, formID, offset int64) (ids []string, full bool, err error) {
+	for range existingPages {
+		at := offset + int64(len(ids))
 		actors, err := call[map[string]any, struct {
 			List []struct {
 				ID string `json:"id"`
 			} `json:"list"`
-		}](ctx, c, "actor/filter/list", map[string]any{"accId": c.workspace(), "formId": in.FormID, "fields": []string{"id"}, "orderBy": "createdAt", "orderValue": "ASC", "limit": 100, "offset": offset})
+		}](ctx, c, "actor/filter/list", map[string]any{"accId": c.workspace(), "formId": formID, "fields": []string{"id"}, "orderBy": "createdAt", "orderValue": "ASC", "limit": 100, "offset": at})
 		if err != nil {
-			return fmt.Errorf("actor/filter/list (the binding is saved; repeat with offset %d to open it on existing actors): %w", offset, err)
+			return ids, false, fmt.Errorf("actor/filter/list (the binding is saved; repeat with offset %d to open it on existing actors): %w", at, err)
 		}
-		if len(actors.List) == 0 {
-			return nil
+		for _, a := range actors.List {
+			ids = append(ids, a.ID)
 		}
-		items := make([]map[string]json.RawMessage, len(actors.List))
-		for i, a := range actors.List {
-			params := map[string]any{"actorId": a.ID, "nameId": pair.NameID, "currencyId": pair.CurrencyID, "accountType": kind, "search": true, "ignoreIfExist": true}
-			if in.MinLimit != nil { // the binding's limits, as an actor created from the template gets them
-				params["minLimit"] = *in.MinLimit
-			}
-			if in.MaxLimit != nil {
-				params["maxLimit"] = *in.MaxLimit
-			}
-			items[i] = rawParams(params)
-		}
-		results, err := c.PassEach(ctx, "account_actor/create", items)
-		if err != nil {
-			return fmt.Errorf("account_actor/create (the binding is saved; repeat with offset %d): %w", offset, err)
-		}
-		for _, r := range results {
-			var rows accountRows
-			switch {
-			case r.Error != "":
-				out.Failed = append(out.Failed, ActorFailure{ActorID: actors.List[r.Index].ID, Error: r.Error})
-			case json.Unmarshal(r.Result, &rows) == nil && rows.Existed:
-				out.HadIt++
-			default:
-				out.Opened++
-			}
-		}
-		offset += int64(len(actors.List))
 		if len(actors.List) < 100 {
-			return nil
+			return ids, false, nil
 		}
 	}
-	out.NextOffset = offset
-	return nil
+	return ids, true, nil
+}
+
+// passEachChunked is PassEach over any number of items: batches of existingChunk, existingInFlight
+// at once, answered in order. A batch that fails as a whole stops the batches not yet sent; failedAt
+// is the index of the first item of the earliest such batch.
+func (c *Client) passEachChunked(ctx context.Context, method string, items []map[string]json.RawMessage) (out []BatchResult, failedAt int, err error) {
+	out = make([]BatchResult, len(items))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		wg    sync.WaitGroup
+		mu    sync.Mutex
+		first = -1
+		ferr  error
+	)
+	sem := make(chan struct{}, existingInFlight)
+	unsent := len(items) // the first item never sent, when the loop stops early
+	for start := 0; start < len(items); start += existingChunk {
+		if ctx.Err() != nil {
+			unsent = start
+			break
+		}
+		end := min(start+existingChunk, len(items))
+		sem <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			res, err := c.PassEach(ctx, method, items[start:end])
+			if err != nil {
+				mu.Lock()
+				if first < 0 || start < first {
+					// a batch cut short by another's failure keeps the earlier offset but not
+					// its "context canceled": the cause is the other batch's error
+					if ferr == nil || !errors.Is(err, context.Canceled) {
+						ferr = err
+					}
+					first = start
+				}
+				mu.Unlock()
+				cancel()
+				return
+			}
+			for k, r := range res {
+				r.Index = start + k
+				out[start+k] = r
+			}
+		})
+	}
+	wg.Wait()
+	if first >= 0 {
+		return nil, first, ferr
+	}
+	if err := ctx.Err(); err != nil { // the caller gave up: every batch before unsent was answered
+		return nil, unsent, err
+	}
+	return out, 0, nil
 }
 
 func rawParams(m map[string]any) map[string]json.RawMessage {

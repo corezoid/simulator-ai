@@ -41,6 +41,19 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
 Sharing notifies people only with `isNotify`; still confirm with the user before giving
 someone modify or remove, and before a `replace` that revokes others.
 
+## Direct (1:1) chats
+
+A direct chat (an Events actor with `data.chatType: "p2p"`) holds exactly two people, the owner
+and the peer, both with `view`. The owner always keeps `view`. For a person's call
+`access_rules_save` is refused with `notAllowed` when it would give a rule to a third person or a
+group, or take the peer out of the chat: `remove`, all-false privileges, or a `mode: "replace"`
+that revokes a peer who only views (a peer who may modify or remove stays, as after `chat_open`).
+A rule without `view` of someone outside the two can be removed; giving it `view` counts as
+adding a third person. A chat that already holds more people can only shrink, down to two. Do not
+retry: leave the chat as it is, and for more people open a group chat (`simulator-ai-chat`). With
+an API key sim-api lets such a write through (a process builds case chats that way): add nobody to
+a person's direct chat unless the user asks for exactly that.
+
 ## Templates of system forms
 
 A `templateActors` rule on a system form (Events, Layers, ...) is restricted by the backend:
@@ -67,7 +80,8 @@ workspace, tell the user whom to ask.
 
 - `access_requests_list {actorId}` shows the waiting room: who asked, for `modify` too, when.
 - `access_request_confirm {inviteId}` grants `view` (and `modify` if asked), never more; the
-  requester is notified. Confirm with the user before granting.
+  requester is notified. Confirm with the user before granting. On a direct (1:1) chat it fails
+  with `notAllowed` when it would add a third person (see "Direct (1:1) chats").
 - `access_request_cancel {inviteId}` turns a request down, or withdraws your own (the `invite.id`
   that `access_request_create` returned).
 

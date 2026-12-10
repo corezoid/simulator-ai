@@ -79,7 +79,7 @@ type Position struct {
 
 // Placement contains the R1 metadata projection of public graph/layer/actors/list.
 type Placement struct {
-	// Source: public graph/layer/actors/list result.accessDenied. Whether the caller has no view access to the actor; the placement then carries only laId, id and position
+	// Source: public graph/layer/actors/list result.accessDenied. Whether the caller has no view access to the actor; the placement then carries only laId, id and position, plus for a meeting card the layerSettings of its frame (expand, expandType, nestedFrame, expandPushed, meeting.room)
 	AccessDenied *bool `json:"accessDenied,omitempty"`
 	// Source: public graph/layer/actors/list result.id. Actor identifier
 	ID *string `json:"id,omitempty"`

@@ -9,11 +9,13 @@ import (
 
 // exampleIDs are the example pages embedded, one per everyday shape of a Smart Form: a form with
 // validation and submit, a multi-step form, a server-driven table, a Row/Col/Card/Tabs layout, a
-// list rendered by a loop, a stored config with routes, and product analytics through an
-// Integration block. They come from the ui-kit's docs/cdu-examples (CI parses each and checks every
-// node's props against the catalog), not from apps/cdu-lab/src/fixtures, which are block benches
-// without a Form, a Table or a form.submit.
-var exampleIDs = []string{"E12-conditional-validation", "E11-wizard", "E22-data-grid", "E10-workspace", "E03-loop-list", "R01-page-routing", "E37-analytics-integration"}
+// list rendered by a loop, a stored config with routes, product analytics through an Integration
+// block, two providers' Integration blocks side by side under one consent, and one page per
+// IntegrationWidget provider (an Amazon Connect softphone, an Onfido identity verification). They
+// come from the ui-kit's docs/cdu-examples (CI parses each and checks every node's props against
+// the catalog), not from apps/cdu-lab/src/fixtures, which are block benches without a Form, a
+// Table or a form.submit.
+var exampleIDs = []string{"E12-conditional-validation", "E11-wizard", "E22-data-grid", "E10-workspace", "E03-loop-list", "R01-page-routing", "E37-analytics-integration", "E38-analytics-ga4", "E39-amazon-connect", "E40-onfido"}
 
 // helpEntry is one entry of the ui-kit help bundle (cdu-help.json): the text the Smart Form Editor
 // shows in its hints.

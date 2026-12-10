@@ -1,4 +1,4 @@
 // Package version owns the version shared by MCP discovery and public API telemetry.
 package version
 
-const Current = "0.3.0"
+const Current = "0.4.0"

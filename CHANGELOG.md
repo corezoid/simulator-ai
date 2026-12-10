@@ -2,6 +2,87 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+- CE-16520: sim-api `actor/create` and `actor/update` (develop `a15f541d`, also inside a `batch`) now keep the
+  `hierarchy` edge of an actor field, as legacy pong does: a data value `[{"type": "actor", "value": "<id>"}]` (a
+  parent / children field, any select over actors) links the actor to each actor it names once the write commits, the
+  actor as the parent unless the field's `extra.reverseEdge` reverses it, flagged `formField: true`; an edge drawn
+  earlier in that direction becomes the field's, one already running the other way stays (a plain field then draws
+  none, a reverseEdge field a second edge). Taking the actor out of the field removes the `hierarchy` edge between the
+  two in either direction; `edge/delete` / `edge/by-node/delete` refuse a field's edge ("edges of this type cannot be
+  deleted"). A value naming a deleted, unknown or other workspace's actor gets no edge and no error. The
+  `simulator-ai-actors`, `-forms`, `-graph`, `-tasks` and `-ontology` skills say so (an `ontology_apply` `parent` /
+  `edges[]` item for such a pair only in the field's direction, which also places it): nest through the field and do
+  not draw that pair's edge; unlink or re-point by changing the field, never `edge_delete` / `edge_endpoints_update`;
+  get the edge id to place it from `edge_create` in the field's direction (it returns the field's edge unless one ran
+  the other way) or, with `console-full`, `edge_exist {bidirected: true}`; `layer_prune_long_edges` reports field
+  edges as failures and they stay. The `actor_create`, `edge_delete` and `edges_by_nodes_delete` descriptions say it
+  in a few words within the unchanged console catalog and graph group budgets (their other text is compacted to make
+  room). Tool input schemas and pinned contracts are unchanged.
+- CE-16382: the chat skill states the direct-chat refusals of sim-api: creating a chat needs `actors:management`
+  (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
+  access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
+  more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
+- Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
+  is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
+  immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
+  the `ready`/`changed`/`failed` events and the states; the examples `E39-amazon-connect` and `E40-onfido` join the
+  embedded examples. `smart_form_page_render` names the widget providers whose lists the render hands the page
+  (`integrations.widgets`: `amazonConnect` for any page with an `IntegrationWidget`, once the workspace allows an
+  instance) beside the analytics providers, never the allowed instances; Onfido needs no workspace list, so it is
+  never named there. `full: true` never hands over an Onfido SDK token: the view-model value the block binds as
+  `initOptions.token` is left out, a token in the page reads `[redacted]`, and a binding the plugin cannot follow
+  withholds the view model. The CDU reference comes from sim-api `f150f17b` and simulator-ui-kit `69a884d0`, the heads
+  of the CE-16384 merge requests (sim-api !671, ui-kit !600): one Onfido verification per tab, a second node
+  `ignored`. The `simulator-ai-smart-forms` skill and its CDU v2 starter explain the block: the workspace must allow
+  an Amazon Connect instance; Onfido's SDK token is always a binding to the view model the page's backend fills, never
+  a value in the page, and `complete` is not a verdict; either widget starts only on a published runtime page.
+- CE-16382: `access_rule/actor/share` keeps a direct (p2p) chat to two people with `view`. The `access_rules_save`
+  description and the access skill say that a rule for a third person, or removing or narrowing the peer's `view`,
+  fails with `notAllowed` for a person's call (the owner always keeps `view`); an API key is not held to it.
+- `form_account_create` opens a pair on a template's existing actors in batches of 25, four in flight (as reads
+  do since `eachItems`), and one call covers up to 2000 actors (was 500, one 100-actor batch after another): an AI
+  Console turn on a ~30k-actor template spent 1090 s of 1181 s in 61 such calls (prod 2026-12-09). `failed` lists
+  the first 20 actors that did not get it and the new `failedCount` counts them all; a batch that fails as a whole,
+  or a cancelled call, names the offset to repeat from.
+- CE-16488: layer analysis for agents. `layer_histogram_get` spreads a whole layer's actors over templates,
+  statuses, dates and form fields, with crossfilter `matched` counts under a filter; `layer_filter_match` lists the
+  placements (`laId`) that pass conditions on form fields; `layer_timeline_get` lists the actors and edges that left
+  the layer, as intervals. Public sim-api `graph/layer/histogram/get`, `graph/layer/filter/match` and
+  `graph/layer/timeline/get`, pinned in `contracts/layer-filter-openrpc.json` (`cmd/gen-graph-contract -profile
+  layer-filter`, sim-api develop `af69c2c7`). Read-only, in `graph-read` and `console-full` (`graph_extra`); at
+  most 50 categories per facet, 500 laIds per answer and 500 timeline rows of each kind, with the panel-only
+  `color`, `colors` and `xs`/`ys` left out. The graph skill says when to use which. `graph_elements_get` now returns
+  each placement's `createdAt` (`contracts/graph-elements-openrpc.json` refreshed from sim-api develop).
+- CE-16489: layout contract re-pinned at sim-api develop `ac7025f7`: `density` now says compact 3×2 and comfortable
+  4×3 cells (the backend's param text was stale), so the tool schema takes it from the contract again.
+- CE-16489: group layout of a layer. `layer_layout` (`console-full`, graph_extra) sorts a layer into one block per
+  template, status or field value with nothing overlapping, over the new public `graph/layer/layout/plan` and
+  `…/apply`: a dry run by default answers the plan's `planHash`, totals and groups (never coordinates: the plan is
+  read without `moves`); `apply: true` with that `planHash` (required) writes exactly that plan, and a layer changed since writes nothing and answers
+  the fresh plan to review. `layer_layout_revert` (`…/revert`) undoes a layout within 24 hours and its own `layoutId`
+  redoes it. Contract pinned in `contracts/layout-openrpc.json` from sim-api develop `da34454e`
+  (`cmd/gen-graph-contract -profile layout`). The graph skill says when to use it instead of `layer_compact`.
+- CE-16410: meeting cards on a graph layer. Contracts re-pinned at sim-api develop `ab655082`: placements carry
+  `layerSettings.meeting` (`focusUserId`, `focusSource`, `room`; `null` clears) and `expandType: "meeting"`,
+  and a placement the caller cannot view keeps a meeting card's frame beside `accessDenied`. Placement reads pass
+  them through; the graph skill explains them. No tool writes them.
+- CE-16378: exact actor-pair transfer history and optional capped counts, preserving the cap
+  across long-period windows. Public schemas, tool descriptions and finance guidance updated.
+- Smart Forms integrations: Google Analytics 4 (`googleAnalytics`) next to PostHog. The pinned `application/create`
+  and `application/env/list` results in `contracts/smartforms-openrpc.json` carry `envs[].integrations.googleAnalytics`
+  (`{enabled, measurementId, debugMode?, serverContainerUrl?}`) from the backend's public contract on develop; nothing
+  else in the projection changes, and `smartforms-source.json` records that revision and the hash of its baseline. The
+  CDU reference is regenerated (sources in the integration widgets entry): `Integration.provider` takes
+  `googleAnalytics`, consent is one answer for every provider on the page, `ignored` is a second configuration of the
+  same provider only, `IntegrationSettings.saved` carries `disabledProviders` and `hosts.googleAnalytics`, and the
+  example `E38-analytics-ga4` (both providers on one page) joins the embedded examples. The `simulator-ai-smart-forms`
+  skill says one block per provider, GA4's Measurement ID and server-side Tag Manager container are the environment's
+  (never the block's props), GA4's event and property name limits, and that an admin can turn one provider off.
+  `smart_form_page_render` already names whichever providers a render hands the runtime: its test and the Smart Forms
+  tools' test now feed a Measurement ID and a server container too, and neither reaches any tool output.
+
 ## [0.3.0] - 2026-12-03
 
 - Reads run per item (`layer_digest`'s cards, the ontology lookups, `actor/get` by id lists) go out in batches of 25,

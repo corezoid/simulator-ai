@@ -1,6 +1,6 @@
 {
   "source": "public sim-api OpenRPC projection",
-  "revision": "40e34c4da26aec4b6535da08f9223ebd983821d5",
-  "projectionSha256": "2f04655d1228cc99ccdd61d42d983db83df9095479cb6f198e40430317dc2f56",
+  "revision": "ac7025f713149d24e7bff6b3003978508c9e6808",
+  "projectionSha256": "486fa64ec302f184e04a388e02eae41feaed3fb82a4dde07c1cf814896db4560",
   "methods": 1
 }

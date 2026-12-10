@@ -126,6 +126,10 @@
                     },
                     "description": "The edge hole this placement closed, when it was dropped onto one"
                   },
+                  "createdAt": {
+                    "type": "integer",
+                    "description": "When the edge was placed on the layer (Unix seconds); absent when unknown"
+                  },
                   "edge": {
                     "type": "object",
                     "properties": {
@@ -296,7 +300,7 @@
                 "properties": {
                   "accessDenied": {
                     "type": "boolean",
-                    "description": "Whether the caller has no view access to the actor; the placement then carries only laId, id and position"
+                    "description": "Whether the caller has no view access to the actor; the placement then carries only laId, id and position, plus for a meeting card the layerSettings of its frame (expand, expandType, nestedFrame, expandPushed, meeting.room)"
                   },
                   "actor": {
                     "type": "object",
@@ -978,7 +982,7 @@
                             "description": "User identifier"
                           }
                         },
-                        "description": "Most recent reaction (opt-in via with:[\"lastReaction\"] or with:[\"lastReaction:user\"])"
+                        "description": "Most recent visible reaction other than a view: opening the actor does not replace it (opt-in via with:[\"lastReaction\"] or with:[\"lastReaction:user\"])"
                       },
                       "meeting": {
                         "type": "object",
@@ -1521,7 +1525,7 @@
                       },
                       "expandType": {
                         "type": "string",
-                        "description": "What an expanded node shows: cardView, chart, layer, profile, script (a Smart Form), actor (an actor page) or text",
+                        "description": "What an expanded node shows: cardView, chart, layer, profile, script (a Smart Form), actor (an actor page), text, or meeting (the live call of an Events actor, see layerSettings.meeting)",
                         "enum": [
                           "cardView",
                           "chart",
@@ -1529,10 +1533,11 @@
                           "profile",
                           "script",
                           "actor",
-                          "text"
+                          "text",
+                          "meeting"
                         ],
                         "x-validation-rules": [
-                          "oneof=cardView chart layer profile script actor text"
+                          "oneof=cardView chart layer profile script actor text meeting"
                         ]
                       },
                       "flaskView": {
@@ -1681,6 +1686,37 @@
                           }
                         },
                         "description": "Text-node typography override"
+                      },
+                      "meeting": {
+                        "properties": {
+                          "focusSource": {
+                            "type": "string",
+                            "description": "Which track of the focused participant is featured: camera or screen_share (default camera)",
+                            "enum": [
+                              "camera",
+                              "screen_share"
+                            ],
+                            "x-validation-rules": [
+                              "oneof=camera screen_share"
+                            ]
+                          },
+                          "focusUserId": {
+                            "type": "integer",
+                            "description": "Participant (user id) the card keeps featured; absent means the meeting's standard layout",
+                            "x-validation-rules": [
+                              "gt=0"
+                            ]
+                          },
+                          "room": {
+                            "type": "boolean",
+                            "description": "Whether the placed event is a persistent room (snapshot of data.isPersistentMeeting): the canvas draws the room glyph"
+                          }
+                        },
+                        "description": "Meeting card (Events actors): the placement opens as the live call, focused on one participant when focusUserId is set. null turns the placement back into an ordinary event",
+                        "type": [
+                          "object",
+                          "null"
+                        ]
                       },
                       "neighbors": {
                         "items": {

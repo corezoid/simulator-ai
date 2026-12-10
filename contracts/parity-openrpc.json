@@ -279,7 +279,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -325,7 +325,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -379,7 +379,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -657,7 +657,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -804,7 +804,7 @@
       "items": {
        "type": "string"
       },
-      "description": "Lines to forget first (at most 50): a fact's text, a relation's title, its actor id or actor:<id>, case aside. A forgotten relation's memory edge is deleted; an edge a person drew is never touched",
+      "description": "Lines to forget first (at most 50): a fact's text, a relation's title, its actor id or actor:\u003cid\u003e, case aside. A forgotten relation's memory edge is deleted; an edge a person drew is never touched",
       "x-validation-rules": [
        "max=50",
        "dive",
@@ -978,7 +978,7 @@
     {
      "name": "fields",
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -1073,7 +1073,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -1649,7 +1649,7 @@
      "name": "fields",
      "required": false,
      "schema": {
-      "description": "Projection: keep only these keys; data.<key> keeps one template field",
+      "description": "Projection: keep only these keys; data.\u003ckey\u003e keeps one template field",
       "items": {
        "type": "string"
       },
@@ -1953,7 +1953,7 @@
      "name": "ref",
      "required": false,
      "schema": {
-      "description": "Your own key for the account template, unique within the workspace; generated (formRef_<uuid>) when omitted",
+      "description": "Your own key for the account template, unique within the workspace; generated (formRef_\u003cuuid\u003e) when omitted",
       "type": "string"
      }
     },
@@ -9792,12 +9792,55 @@
    "name": "transfer/filter",
    "params": [
     {
+     "name": "between",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "a": {
+        "type": "string",
+        "description": "First actor identifier",
+        "minLength": 1,
+        "x-validation-rules": [
+         "required",
+         "min=1"
+        ]
+       },
+       "b": {
+        "type": "string",
+        "description": "Second actor identifier, distinct from a",
+        "minLength": 1,
+        "x-validation-rules": [
+         "required",
+         "min=1"
+        ]
+       },
+       "direction": {
+        "type": "string",
+        "description": "aToB, bToA or both (default)",
+        "enum": [
+         "aToB",
+         "bToA",
+         "both"
+        ],
+        "x-validation-rules": [
+         "oneof=aToB bToA both"
+        ]
+       }
+      },
+      "required": [
+       "a",
+       "b"
+      ],
+      "description": "Transfers between two distinct actors on opposite sides; direction defaults to both. Not combinable with actorIds, formFields or kind. Account filters match a leg of this pair"
+     }
+    },
+    {
      "name": "accId",
      "required": true,
      "schema": {
+      "type": "string",
       "description": "Workspace identifier",
       "minLength": 1,
-      "type": "string",
       "x-validation-rules": [
        "required",
        "min=1"
@@ -9807,6 +9850,7 @@
     {
      "name": "type",
      "schema": {
+      "type": "string",
       "description": "Transfer type: completed, authorized, declined, canceled or reversed",
       "enum": [
        "authorized",
@@ -9815,7 +9859,6 @@
        "canceled",
        "reversed"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=authorized declined completed canceled reversed"
       ]
@@ -9824,11 +9867,11 @@
     {
      "name": "actorIds",
      "schema": {
-      "description": "Actor filter — matches a leg on either side, or an owner transfer that moved one of these actors (the actor whose owner changed). Combined with accounts, accountType or formFields, all must hold on the same leg",
+      "type": "array",
       "items": {
        "type": "string"
       },
-      "type": "array",
+      "description": "Actor filter — matches a leg on either side, or an owner transfer that moved one of these actors (the actor whose owner changed). Combined with accounts, accountType or formFields, all must hold on the same leg",
       "x-validation-rules": [
        "max=100"
       ]
@@ -9837,20 +9880,21 @@
     {
      "name": "accounts",
      "schema": {
-      "description": "Account (nameId, currencyId) pairs — matches a leg on either side. Combined with actorIds and/or accountType, all must hold on the same leg",
+      "type": "array",
       "items": {
+       "type": "object",
        "properties": {
         "currencyId": {
-         "description": "Currency identifier",
          "type": "integer",
+         "description": "Currency identifier",
          "x-validation-rules": [
           "required"
          ]
         },
         "nameId": {
+         "type": "string",
          "description": "Account name identifier",
          "minLength": 1,
-         "type": "string",
          "x-validation-rules": [
           "required",
           "min=1"
@@ -9860,10 +9904,9 @@
        "required": [
         "nameId",
         "currencyId"
-       ],
-       "type": "object"
+       ]
       },
-      "type": "array",
+      "description": "Account (nameId, currencyId) pairs — matches a leg on either side. Combined with actorIds and/or accountType, all must hold on the same leg",
       "x-validation-rules": [
        "max=100",
        "dive"
@@ -9873,12 +9916,12 @@
     {
      "name": "accountType",
      "schema": {
+      "type": "string",
       "description": "Type of the leg's account (fact, plan); omitted = any. Alone it matches a transfer with any account leg of that type; with actorIds and/or accounts all must hold on the same leg",
       "enum": [
        "fact",
        "plan"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=fact plan"
       ]
@@ -9887,14 +9930,15 @@
     {
      "name": "formFields",
      "schema": {
-      "description": "Form-field filter: (formId, fieldId) pairs — matches a form-field transfer with a leg on any of them, on either side. Combined with actorIds both must hold on the same leg. Not combinable with accounts or accountType",
+      "type": "array",
       "items": {
+       "type": "object",
        "properties": {
         "fieldId": {
-         "description": "Item id of the field in its template (select_1, ownerId) — not the data.* key",
-         "maxLength": 255,
-         "minLength": 1,
          "type": "string",
+         "description": "Item id of the field in its template (select_1, ownerId) — not the data.* key",
+         "minLength": 1,
+         "maxLength": 255,
          "x-validation-rules": [
           "required",
           "min=1",
@@ -9902,9 +9946,9 @@
          ]
         },
         "formId": {
+         "type": "integer",
          "description": "Account template id of the field. Matched whether the transfer stored it as a number or as a string",
          "minimum": 1,
-         "type": "integer",
          "x-validation-rules": [
           "required",
           "min=1"
@@ -9914,10 +9958,9 @@
        "required": [
         "formId",
         "fieldId"
-       ],
-       "type": "object"
+       ]
       },
-      "type": "array",
+      "description": "Form-field filter: (formId, fieldId) pairs — matches a form-field transfer with a leg on any of them, on either side. Combined with actorIds both must hold on the same leg. Not combinable with accounts or accountType",
       "x-validation-rules": [
        "max=100",
        "dive"
@@ -9927,11 +9970,11 @@
     {
      "name": "kind",
      "schema": {
+      "type": "string",
       "description": "formFields: only form-field transfers (owner transfers included), on any field. Not combinable with accounts or accountType",
       "enum": [
        "formFields"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=formFields"
       ]
@@ -9940,9 +9983,9 @@
     {
      "name": "query",
      "schema": {
+      "type": "string",
       "description": "Full-text search over the transfer comment",
       "maxLength": 200,
-      "type": "string",
       "x-validation-rules": [
        "max=200"
       ]
@@ -9951,27 +9994,27 @@
     {
      "name": "ref",
      "schema": {
-      "description": "Exact ref",
-      "type": "string"
+      "type": "string",
+      "description": "Exact ref"
      }
     },
     {
      "name": "transferId",
      "schema": {
-      "description": "Exact transfer id",
-      "type": "string"
+      "type": "string",
+      "description": "Exact transfer id"
      }
     },
     {
      "name": "dateBy",
      "schema": {
-      "default": "createdAt",
+      "type": "string",
       "description": "What from/to bound and the list is ordered by: createdAt (when the transfer was recorded, default) or originalDate (its business date: a transfer with a leg whose originalDate is in the window; the latest such date orders it and comes back as originalDate; not with formFields or kind formFields, which have no ledger legs)",
+      "default": "createdAt",
       "enum": [
        "createdAt",
        "originalDate"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=createdAt originalDate"
       ]
@@ -9980,24 +10023,24 @@
     {
      "name": "from",
      "schema": {
-      "description": "Window start, unix MILLISECONDS. Default: current month start. to − from may not exceed 366 days (31622400000 ms); pass both or neither",
-      "type": "integer"
+      "type": "integer",
+      "description": "Window start, unix MILLISECONDS. Default: current month start. to − from may not exceed 366 days (31622400000 ms); pass both or neither"
      }
     },
     {
      "name": "to",
      "schema": {
-      "description": "Window end, unix MILLISECONDS. Default: current month end. Max window 366 days (to − from ≤ 31622400000); query longer periods in 366-day slices",
-      "type": "integer"
+      "type": "integer",
+      "description": "Window end, unix MILLISECONDS. Default: current month end. Max window 366 days (to − from ≤ 31622400000); query longer periods in 366-day slices"
      }
     },
     {
      "name": "limit",
      "schema": {
-      "description": "Page size (default 50)",
-      "maximum": 1000,
-      "minimum": 1,
       "type": "integer",
+      "description": "Page size (default 50)",
+      "minimum": 1,
+      "maximum": 1000,
       "x-validation-rules": [
        "min=1",
        "max=1000"
@@ -10007,10 +10050,10 @@
     {
      "name": "offset",
      "schema": {
-      "description": "Offset paging (legacy compatibility; prefer cursor)",
-      "maximum": 10000,
-      "minimum": 0,
       "type": "integer",
+      "description": "Offset paging (legacy compatibility; prefer cursor)",
+      "minimum": 0,
+      "maximum": 10000,
       "x-validation-rules": [
        "min=0",
        "max=10000"
@@ -10020,8 +10063,8 @@
     {
      "name": "cursor",
      "schema": {
-      "description": "Keyset cursor from a previous response's nextCursor",
-      "type": "string"
+      "type": "string",
+      "description": "Keyset cursor from a previous response's nextCursor"
      }
     }
    ],
@@ -10031,12 +10074,68 @@
    "name": "transfer/filter/count",
    "params": [
     {
+     "name": "cap",
+     "schema": {
+      "type": "integer",
+      "description": "Optional count limit (1..1000). Stops after cap+1 matches; returns count=cap and capped=true when more exist. Omit for exact count",
+      "minimum": 1,
+      "maximum": 1000,
+      "x-validation-rules": [
+       "min=1",
+       "max=1000"
+      ]
+     }
+    },
+    {
+     "name": "between",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "a": {
+        "type": "string",
+        "description": "First actor identifier",
+        "minLength": 1,
+        "x-validation-rules": [
+         "required",
+         "min=1"
+        ]
+       },
+       "b": {
+        "type": "string",
+        "description": "Second actor identifier, distinct from a",
+        "minLength": 1,
+        "x-validation-rules": [
+         "required",
+         "min=1"
+        ]
+       },
+       "direction": {
+        "type": "string",
+        "description": "aToB, bToA or both (default)",
+        "enum": [
+         "aToB",
+         "bToA",
+         "both"
+        ],
+        "x-validation-rules": [
+         "oneof=aToB bToA both"
+        ]
+       }
+      },
+      "required": [
+       "a",
+       "b"
+      ],
+      "description": "Transfers between two distinct actors on opposite sides; direction defaults to both. Not combinable with actorIds, formFields or kind. Account filters match a leg of this pair"
+     }
+    },
+    {
      "name": "accId",
      "required": true,
      "schema": {
+      "type": "string",
       "description": "Workspace identifier",
       "minLength": 1,
-      "type": "string",
       "x-validation-rules": [
        "required",
        "min=1"
@@ -10046,6 +10145,7 @@
     {
      "name": "type",
      "schema": {
+      "type": "string",
       "description": "Transfer type: completed, authorized, declined, canceled or reversed",
       "enum": [
        "authorized",
@@ -10054,7 +10154,6 @@
        "canceled",
        "reversed"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=authorized declined completed canceled reversed"
       ]
@@ -10063,11 +10162,11 @@
     {
      "name": "actorIds",
      "schema": {
-      "description": "Actor filter — matches a leg on either side, or an owner transfer that moved one of these actors (the actor whose owner changed). Combined with accounts, accountType or formFields, all must hold on the same leg",
+      "type": "array",
       "items": {
        "type": "string"
       },
-      "type": "array",
+      "description": "Actor filter — matches a leg on either side, or an owner transfer that moved one of these actors (the actor whose owner changed). Combined with accounts, accountType or formFields, all must hold on the same leg",
       "x-validation-rules": [
        "max=100"
       ]
@@ -10076,20 +10175,21 @@
     {
      "name": "accounts",
      "schema": {
-      "description": "Account (nameId, currencyId) pairs — matches a leg on either side. Combined with actorIds and/or accountType, all must hold on the same leg",
+      "type": "array",
       "items": {
+       "type": "object",
        "properties": {
         "currencyId": {
-         "description": "Currency identifier",
          "type": "integer",
+         "description": "Currency identifier",
          "x-validation-rules": [
           "required"
          ]
         },
         "nameId": {
+         "type": "string",
          "description": "Account name identifier",
          "minLength": 1,
-         "type": "string",
          "x-validation-rules": [
           "required",
           "min=1"
@@ -10099,10 +10199,9 @@
        "required": [
         "nameId",
         "currencyId"
-       ],
-       "type": "object"
+       ]
       },
-      "type": "array",
+      "description": "Account (nameId, currencyId) pairs — matches a leg on either side. Combined with actorIds and/or accountType, all must hold on the same leg",
       "x-validation-rules": [
        "max=100",
        "dive"
@@ -10112,12 +10211,12 @@
     {
      "name": "accountType",
      "schema": {
+      "type": "string",
       "description": "Type of the leg's account (fact, plan); omitted = any. Alone it matches a transfer with any account leg of that type; with actorIds and/or accounts all must hold on the same leg",
       "enum": [
        "fact",
        "plan"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=fact plan"
       ]
@@ -10126,14 +10225,15 @@
     {
      "name": "formFields",
      "schema": {
-      "description": "Form-field filter: (formId, fieldId) pairs — matches a form-field transfer with a leg on any of them, on either side. Combined with actorIds both must hold on the same leg. Not combinable with accounts or accountType",
+      "type": "array",
       "items": {
+       "type": "object",
        "properties": {
         "fieldId": {
-         "description": "Item id of the field in its template (select_1, ownerId) — not the data.* key",
-         "maxLength": 255,
-         "minLength": 1,
          "type": "string",
+         "description": "Item id of the field in its template (select_1, ownerId) — not the data.* key",
+         "minLength": 1,
+         "maxLength": 255,
          "x-validation-rules": [
           "required",
           "min=1",
@@ -10141,9 +10241,9 @@
          ]
         },
         "formId": {
+         "type": "integer",
          "description": "Account template id of the field. Matched whether the transfer stored it as a number or as a string",
          "minimum": 1,
-         "type": "integer",
          "x-validation-rules": [
           "required",
           "min=1"
@@ -10153,10 +10253,9 @@
        "required": [
         "formId",
         "fieldId"
-       ],
-       "type": "object"
+       ]
       },
-      "type": "array",
+      "description": "Form-field filter: (formId, fieldId) pairs — matches a form-field transfer with a leg on any of them, on either side. Combined with actorIds both must hold on the same leg. Not combinable with accounts or accountType",
       "x-validation-rules": [
        "max=100",
        "dive"
@@ -10166,11 +10265,11 @@
     {
      "name": "kind",
      "schema": {
+      "type": "string",
       "description": "formFields: only form-field transfers (owner transfers included), on any field. Not combinable with accounts or accountType",
       "enum": [
        "formFields"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=formFields"
       ]
@@ -10179,9 +10278,9 @@
     {
      "name": "query",
      "schema": {
+      "type": "string",
       "description": "Full-text search over the transfer comment",
       "maxLength": 200,
-      "type": "string",
       "x-validation-rules": [
        "max=200"
       ]
@@ -10190,27 +10289,27 @@
     {
      "name": "ref",
      "schema": {
-      "description": "Exact ref",
-      "type": "string"
+      "type": "string",
+      "description": "Exact ref"
      }
     },
     {
      "name": "transferId",
      "schema": {
-      "description": "Exact transfer id",
-      "type": "string"
+      "type": "string",
+      "description": "Exact transfer id"
      }
     },
     {
      "name": "dateBy",
      "schema": {
-      "default": "createdAt",
+      "type": "string",
       "description": "What from/to bound and the list is ordered by: createdAt (when the transfer was recorded, default) or originalDate (its business date: a transfer with a leg whose originalDate is in the window; the latest such date orders it and comes back as originalDate; not with formFields or kind formFields, which have no ledger legs)",
+      "default": "createdAt",
       "enum": [
        "createdAt",
        "originalDate"
       ],
-      "type": "string",
       "x-validation-rules": [
        "oneof=createdAt originalDate"
       ]
@@ -10219,24 +10318,24 @@
     {
      "name": "from",
      "schema": {
-      "description": "Window start, unix MILLISECONDS. Default: current month start. to − from may not exceed 366 days (31622400000 ms); pass both or neither",
-      "type": "integer"
+      "type": "integer",
+      "description": "Window start, unix MILLISECONDS. Default: current month start. to − from may not exceed 366 days (31622400000 ms); pass both or neither"
      }
     },
     {
      "name": "to",
      "schema": {
-      "description": "Window end, unix MILLISECONDS. Default: current month end. Max window 366 days (to − from ≤ 31622400000); query longer periods in 366-day slices",
-      "type": "integer"
+      "type": "integer",
+      "description": "Window end, unix MILLISECONDS. Default: current month end. Max window 366 days (to − from ≤ 31622400000); query longer periods in 366-day slices"
      }
     },
     {
      "name": "limit",
      "schema": {
-      "description": "Page size (default 50)",
-      "maximum": 1000,
-      "minimum": 1,
       "type": "integer",
+      "description": "Page size (default 50)",
+      "minimum": 1,
+      "maximum": 1000,
       "x-validation-rules": [
        "min=1",
        "max=1000"
@@ -10246,10 +10345,10 @@
     {
      "name": "offset",
      "schema": {
-      "description": "Offset paging (legacy compatibility; prefer cursor)",
-      "maximum": 10000,
-      "minimum": 0,
       "type": "integer",
+      "description": "Offset paging (legacy compatibility; prefer cursor)",
+      "minimum": 0,
+      "maximum": 10000,
       "x-validation-rules": [
        "min=0",
        "max=10000"
@@ -10259,8 +10358,8 @@
     {
      "name": "cursor",
      "schema": {
-      "description": "Keyset cursor from a previous response's nextCursor",
-      "type": "string"
+      "type": "string",
+      "description": "Keyset cursor from a previous response's nextCursor"
      }
     }
    ],
@@ -11000,7 +11099,7 @@
          "type": "boolean"
         },
         "title": {
-         "description": "Folder name; the renderer finds pages/<page>/, definitions/ and styles/ by name. Not unique within the parent",
+         "description": "Folder name; the renderer finds pages/\u003cpage\u003e/, definitions/ and styles/ by name. Not unique within the parent",
          "type": "string"
         }
        },
@@ -12857,7 +12956,7 @@
          "type": "string"
         },
         "fieldId": {
-         "description": "Field id inside the template (a select or multiSelect field), or its data key __form__<formId>:<itemId>",
+         "description": "Field id inside the template (a select or multiSelect field), or its data key __form__\u003cformId\u003e:\u003citemId\u003e",
          "minLength": 1,
          "type": "string"
         },
@@ -12898,7 +12997,7 @@
          "type": "string"
         },
         "fieldId": {
-         "description": "Field id inside the template (a select or multiSelect field), or its data key __form__<formId>:<itemId>",
+         "description": "Field id inside the template (a select or multiSelect field), or its data key __form__\u003cformId\u003e:\u003citemId\u003e",
          "minLength": 1,
          "type": "string"
         },
@@ -13034,7 +13133,7 @@
     {
      "name": "with",
      "schema": {
-      "description": "Extras: accountEdgeTypes (also list the per-account edge types: transactions transfersAmount_<nameId>_<currencyId> and account trees), processDetails (ask Corezoid for each process's title, description and status)",
+      "description": "Extras: accountEdgeTypes (also list the per-account edge types: transactions transfersAmount_\u003cnameId\u003e_\u003ccurrencyId\u003e and account trees), processDetails (ask Corezoid for each process's title, description and status)",
       "items": {
        "type": "string"
       },
@@ -13581,7 +13680,7 @@
     {
      "name": "field",
      "schema": {
-      "description": "Restrict to one changed field: a bare field id matches it and data.<field>; a key as stored (data.<field>, data.__form__<formId>:<field>) matches itself",
+      "description": "Restrict to one changed field: a bare field id matches it and data.\u003cfield\u003e; a key as stored (data.\u003cfield\u003e, data.__form__\u003cformId\u003e:\u003cfield\u003e) matches itself",
       "type": "string"
      }
     },
