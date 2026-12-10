@@ -219,3 +219,41 @@ func TestGraphSharePlanSignOnRoot(t *testing.T) {
 		t.Fatalf("too many layers: %v", err)
 	}
 }
+
+// A group's rule below the root is rewritten by the worker even when its privileges stay, so it
+// counts as a change; and an actor without an owner is left out only when the read shows owners.
+func TestGraphSharePlanGroupAndOwnerProof(t *testing.T) {
+	c, _ := shareWorld(t, true, func(s *simfake.Server) {
+		ownGraph(1)(s)
+		s.Put("d", "Dmitry's", sharePlain, shareDmitry)
+		s.Grant("d", shareMe, shareEdit)
+		s.Place("l1", "d")
+		for _, id := range []string{"g", "l1", "a0", "d"} {
+			s.Grant(id, shareTeam, shareView)
+			s.Grant(id, shareAnn, shareView)
+		}
+	})
+	in := shareOf("g", shareTeam, SharePrivs{View: true})
+	in.AllowGroup = true
+	if plan := mustPlan(t, c, in); plan.WouldChange != 3 || plan.AlreadyShared != 1 || plan.OwnerEmails.Total != 1 || plan.OwnerEmails.ByOwner[0].OwnerID != shareDmitry {
+		t.Fatalf("group: %+v", plan)
+	}
+	if plan := mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true})); plan.WouldChange != 0 || plan.OwnerEmails.Total != 0 {
+		t.Fatalf("a person with the same rules: %+v", plan)
+	}
+	// No actor of the read has an owner: nothing shows the owner data was served.
+	c, _ = shareWorld(t, false, func(s *simfake.Server) {
+		for _, a := range []struct {
+			id   string
+			form int64
+		}{{"g", shareGraphs}, {"l1", shareLayersForm}, {"a", sharePlain}} {
+			s.Put(a.id, a.id, a.form, 0)
+			s.Grant(a.id, shareMe, shareEdit)
+		}
+		s.Link("g", "l1")
+		s.Place("l1", "a")
+	})
+	if plan := mustPlan(t, c, shareOf("g", shareAnn, SharePrivs{View: true})); plan.OwnerEmails.Total != 3 || !plan.OwnerEmails.ByOwner[0].Unknown {
+		t.Fatalf("no owner in the whole read: %+v", plan.OwnerEmails)
+	}
+}

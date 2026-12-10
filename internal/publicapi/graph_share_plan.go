@@ -86,7 +86,12 @@ type shareVerdict struct {
 //
 // A reduction is flagged when the grantee holds more than the upper bound; for a workspace owner
 // that can name an object that would not be lowered.
-func forecastObject(o *shareObject, userID int64, carried SharePrivs, who shareCaller, root bool) shareVerdict {
+//
+// group: the grantee is a group, or of unknown kind. sim-api stores an empty reaction order for a
+// group's rule and the worker writes none, so the worker rewrites a group's existing rule below
+// the root even when its privileges stay; sim-api's own completion then mails nobody, a
+// completion through pong would. Such a rule counts as a change.
+func forecastObject(o *shareObject, userID int64, carried SharePrivs, who shareCaller, root, group bool) shareVerdict {
 	if o.Denied {
 		return shareVerdict{Changes: true}
 	}
@@ -94,6 +99,9 @@ func forecastObject(o *shareObject, userID int64, carried SharePrivs, who shareC
 	if o.keeper() == userID {
 		// The grantee keeps the object: the worker writes everything or passes it over.
 		return shareVerdict{Changes: !ok || have != fullShare}
+	}
+	if group && ok && !root {
+		return shareVerdict{Changes: true, Reduces: have.exceeds(carried.and(o.Caller))}
 	}
 	if root {
 		return shareVerdict{Changes: !ok || have != carried, Reduces: ok && have.exceeds(carried)}
@@ -153,20 +161,26 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 	}
 	planParents(f, in)
 	byOwner, unknown := map[int64]*ShareOwnerMails{}, &ShareOwnerMails{Unknown: true}
+	// ownersServed: some actor of this read came with an owner, so the owner data asked for is
+	// served and an actor without one has none.
+	ownersServed := false
+	for i := range snap.Objects {
+		o := &snap.Objects[i]
+		ownersServed = ownersServed || o.Owner != nil
+		// A grantee whose kind user/get did not give may be named by a rule on it.
+		for _, r := range o.Rules {
+			if plan.Grantee.Kind == "unknown" && r.UserID == in.UserID && (r.UserType == "user" || r.UserType == "group" || r.UserType == "api") {
+				plan.Grantee.Kind, plan.Grantee.Nick = r.UserType, r.Name
+			}
+		}
+	}
+	group := plan.Grantee.Kind == "group" || plan.Grantee.Kind == "unknown"
 	for i := range snap.Objects {
 		o := &snap.Objects[i]
 		if o.Kind == "node" {
 			plan.NodeCount++
 		}
-		// The object's kind, not the grantee's own membership, may still be unread.
-		if _, _, ok := o.rule(in.UserID); ok && plan.Grantee.Kind == "unknown" {
-			for _, r := range o.Rules {
-				if r.UserID == in.UserID && (r.UserType == "user" || r.UserType == "group" || r.UserType == "api") {
-					plan.Grantee.Kind, plan.Grantee.Nick = r.UserType, r.Name
-				}
-			}
-		}
-		v := forecastObject(o, in.UserID, plan.CascadePrivs, who, i == 0)
+		v := forecastObject(o, in.UserID, plan.CascadePrivs, who, i == 0, group)
 		if o.Kind == "parentGraph" {
 			v = shareVerdict{Changes: true} // listed only when a view rule is added
 		}
@@ -178,7 +192,7 @@ func forecastShare(snap *shareSnapshot, in GraphShareInput, grantee ShareGrantee
 			continue
 		}
 		plan.WouldChange++
-		if o.Owner == nil && o.Answered {
+		if o.Owner == nil && o.Answered && ownersServed {
 			continue // read in full and without an owner: sim-api mails nobody (email.go ownerEmail)
 		}
 		bucket := unknown
