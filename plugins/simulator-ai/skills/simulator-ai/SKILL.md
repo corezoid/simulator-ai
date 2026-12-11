@@ -23,10 +23,11 @@ Workspace
 └── Users (members, API users) and their twin actors
 ```
 
-- A graph is actors (nodes) and the edges between them, placed on a layer; nodes without edges
-  are a list. Create and place the edges the user states or the content makes plain (process
-  steps, a parent and its parts) unless told otherwise; an actor field already creates its edge:
-  place it, do not create another; ask when unclear (`simulator-ai-graph`).
+- A graph on a layer is its actors (nodes) and the edges between them, both placed there; nodes
+  without edges are a list. Create and place the edges the user states or the content makes plain
+  (process steps, a parent and its parts) unless told otherwise; an actor field already made its
+  edge: name the pair in the field's direction as usual (`edge_create` and `graph_build` edges
+  return that edge) and place it, never a second one; ask when unclear (`simulator-ai-graph`).
 - An actor's `data` is keyed by its template's field ids (`simulator-ai-actors`).
 - System templates (Events, Layers, Graphs, Scripts, ...) have different ids per workspace:
   look them up with `forms_list {type: "system", query}`.

@@ -33,7 +33,6 @@ type LayerArgs struct {
 // their single tool.
 func New(c *publicapi.Client) *server.MCPServer {
 	s := build(c)
-	setInstructions(s, c)
 	if c.Account() != nil && !c.ReactionActorBound() && !c.LayerStatsActorBound() {
 		addAccount(s, c)
 	}
@@ -41,7 +40,8 @@ func New(c *publicapi.Client) *server.MCPServer {
 }
 
 func build(c *publicapi.Client) *server.MCPServer {
-	s := server.NewMCPServer("simulator-ai", Version, server.WithToolCapabilities(false), server.WithInputSchemaValidation(), server.WithRecovery())
+	s := server.NewMCPServer("simulator-ai", Version, server.WithToolCapabilities(false), server.WithInputSchemaValidation(), server.WithRecovery(),
+		server.WithInstructions(instructionsFor(c)))
 	if c.ReactionActorBound() {
 		addReactionReads(s, c)
 		return s

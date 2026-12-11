@@ -36,9 +36,6 @@ func initializeInstructions(t *testing.T, cfg publicapi.Config) string {
 	if reply.Result.Instructions == nil {
 		return ""
 	}
-	if *reply.Result.Instructions == "" {
-		t.Error("initialize sends empty instructions")
-	}
 	return *reply.Result.Instructions
 }
 

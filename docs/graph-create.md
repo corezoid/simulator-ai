@@ -79,7 +79,8 @@ JSON parsed as in the UI writer. Graph/layer relationships use the actual edge t
 
 A graph is its nodes and the edges between them, so after the node placements create the edges
 the user states or the content makes plain and place each with the `laId`s of its two ends (an
-actor field's edge already exists: place it, do not create another; ask when unclear; details in
+actor field's edge already exists: name the pair in the field's direction as usual and place the
+edge `edge_create` returns, never a second one; ask when unclear; details in
 the `simulator-ai-graph` skill).
 
 ```json

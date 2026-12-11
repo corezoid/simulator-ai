@@ -31,18 +31,17 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   edge `laId`s are separate numbering.
 - A **field edge** (`formField: true`) comes from an actor field that names another actor
   (`simulator-ai-actors`, "An actor field is a link"): the platform makes the `hierarchy` edge
-  when the actor is created or updated and removes it when the field drops the actor. Do not draw
-  an edge for a pair one actor already names in a field (`edge_create` in the field's direction
-  returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
+  when the actor is created or updated and removes it when the field drops the actor. Do not create
+  a second edge for a pair one actor already names in a field: name the pair in the field's
+  direction as usual (`edge_create` and `graph_build` edges return the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
   draws a second one, so place that one instead); to remove or re-point such an edge,
   change the field with `actor_update` (the edge deletes refuse it).
 - **Edges are part of the default result.** When you put actors on a layer, create and place
   the edges for the relationships the user states or the content makes plain (steps of a
   process, a parent and its parts), unless the user asks otherwise or the nodes are charts,
-  labels or pictures. An actor field already creates its edge but does not place it: place that
-  edge, do not create another (field edge above). An edge is a workspace object, not part of
-  the layer, and tree types (`isTree` in `ontology_get`) refuse a second parent: ask when a
-  relationship is unclear.
+  labels or pictures. An actor field already makes its edge but does not place it: name that pair
+  in the field's direction as usual and place the edge it returns, never a second one (field edge
+  above). Ask when a relationship is unclear. An edge is a workspace object, not part of the layer.
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.
   Closing one is its own operation (section Holes), never a new actor drawn over it.
