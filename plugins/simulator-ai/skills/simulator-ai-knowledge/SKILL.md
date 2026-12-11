@@ -79,6 +79,9 @@ the whole history: `from: 0`, `to`: now in ms): changes newest first with `prevV
 the stored `data.<id>`, named in `fieldKey`), or a column (`title`, `links`, `account`); without
 `field` link and access rows come too, so page with `offset` or narrow by the field. The value on a date is the
 `nextValue` of the last change before it (or the `prevValue` of the first change after it).
+No change in the history does not mean the value never changed: an imported actor has no history
+rows (a created one starts with a row whose `prevValue` is empty). Say that no change is recorded,
+give the current value and the actor's `createdAt` as the limit of what is known.
 A balance on a date (finance group): `account_by_id_get {accountId, to}` (the row id from
 `accounts_list`): `to` alone is the balance at that moment, so send the end of that day in the
 user's (workspace) time zone, converted to ms (31.03.2026 in Kyiv, UTC+3: `1774990799999`); `from`
