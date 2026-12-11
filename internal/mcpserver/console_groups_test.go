@@ -56,8 +56,9 @@ func TestConsoleGroups(t *testing.T) {
 	if len(union) != len(tools) {
 		t.Errorf("the groups hold %d tools, console-full %d", len(union), len(tools))
 	}
-	// The everyday money group stays small: most Console finance requests need only it.
-	if n := len(consoleGroups["finance"]); n > 18 {
+	// The everyday money group stays small: most Console finance requests need only it. 19:
+	// account_tag_add, as "put the account in folder X" is an everyday request (CE-16501).
+	if n := len(consoleGroups["finance"]); n > 19 {
 		t.Errorf("finance has %d tools; keep the setup ones in finance_setup", n)
 	}
 	everyday := map[string]bool{}

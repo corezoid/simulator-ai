@@ -221,6 +221,10 @@ first.
 
 ## Tags and triggers
 
+- A tag is a **folder of accounts**: "open an account in folder X" (or "with tag X") is
+  `account_create {..., tags: ["X"]}`, which opens it and files the pair under X in one atomic
+  batch (an existing tag of that name is reused, else created); "move / add the account to
+  folder X" is `account_tag_add` with title X.
 - Tags file a pair: `account_tag_add {nameId, currencyId, title}` adds one by title;
   `account_tags_list` reads them; `account_tags_set` replaces the whole set. An actor's folders:
   `account_actor_tags_list` (a folder's `actorId` is the `tag` filter of `accounts_list`).
