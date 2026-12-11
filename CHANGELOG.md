@@ -40,11 +40,9 @@
   access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
   more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
 - CE-16369: `attachment_update` and the attachments skill say how sim-api's `attachment/update` now treats a new
-  name: it is trimmed, keeps the file's extension (from the last dot of the current name) without doubling it,
-  and a name with nothing visible before the extension, a control, line-break or invisible format character inside
-  (direction marks and the soft hyphen included), or more than 255 characters with the extension is refused
+  name: it is trimmed, keeps the file's extension without doubling it, and a blank name is refused
   (`invalidParams`) with the old name kept. The `title` param text of `contracts/parity-openrpc.json` is re-pinned
-  once the sim-api change is on develop (parity pins come only from develop).
+  in this PR once the sim-api change is on develop (parity pins come only from develop).
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
