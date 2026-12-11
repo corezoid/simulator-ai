@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A graph is nodes and the edges between them on a layer, and drawing the edges of related actors is the default (not
+  when the user says otherwise or an actor field already draws the edge; ask when a relationship is unclear): static
+  MCP `instructions` for `console`, `console-full`, `graph-create` (definition only in `graph-read`), the guide and
+  graph skills, a `hint` from `graph_build` for nodes without edges, edge steps in `docs/graph-create.md`.
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.
