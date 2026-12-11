@@ -72,10 +72,11 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 ### Sharing a graph or a layer
 
 `access_rule/actor/share` on a Graphs or Layers actor saves its rules and, unless `isRecursive` is false, copies the
-change in the background onto the graph's layers and the actors placed on them at that moment (a revoke and
-`mode: replace` too). Every changed actor whose owner is not the caller e-mails that owner, whatever `isNotify` says.
-What the copy covers, and the procedure an agent follows (count other owners' objects and ask first), are in the
-`simulator-ai-access` skill, section "Share a graph or a layer with its contents".
+change in the background onto a graph's layers and the actors placed on them at that moment, or a layer's actors (a
+revoke and `mode: replace` too). Every changed actor whose owner is not the caller e-mails that owner, whatever
+`isNotify` says. What the copy covers, and the procedure an agent follows (count other owners' objects and ask first),
+are in the [`simulator-ai-access` skill](../plugins/simulator-ai/skills/simulator-ai-access/SKILL.md), section "Share a
+graph or a layer with its contents".
 
 ## Files
 
