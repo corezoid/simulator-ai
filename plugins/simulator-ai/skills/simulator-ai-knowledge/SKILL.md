@@ -79,10 +79,11 @@ the whole history: `from: 0`, `to`: now in ms): changes newest first with `prevV
 the stored `data.<id>`, named in `fieldKey`), or a column (`title`, `links`, `account`); without
 `field` link and access rows come too, so page with `offset` or narrow by the field. The value on a date is the
 `nextValue` of the last change before it (or the `prevValue` of the first change after it).
-A balance on a date: `account_by_id_get {accountId, to}` (the row id from `accounts_list`): `to` alone
-is the balance at that moment, so send the end of that day in ms (31.03.2025 UTC: `1743465599999`);
-`from` and `to` together give the turnover of that window. All of an actor's rows on a date:
-`accounts_list {actorId, nameId?, currencyId?, to}`. Dates are Unix ms; a value in seconds is converted.
+A balance on a date (finance group): `account_by_id_get {accountId, to}` (the row id from
+`accounts_list`): `to` alone is the balance at that moment, so send the end of that day in ms
+(31.03.2026 UTC: `1775001599999`); `from` and `to` together give the turnover of that window. All of
+an actor's rows on a date: `accounts_list {actorId, nameId?, currencyId?, to}`. These windows are
+Unix ms; one in seconds is converted.
 Payments in a month or on a date ("who paid whom in April"): `transfers_filter {from, to, dateBy:
 "originalDate"}` — the business date of the payment, not when it was entered; the count with
 `transfers_filter_count` and the same filter. sim-api refuses `dateBy: "originalDate"` with
