@@ -127,6 +127,12 @@ func TestReadAttachment(t *testing.T) {
 			fmt.Fprint(w, "ok")
 		case "infected":
 			http.Error(w, "file quarantined", http.StatusForbidden)
+		case "Q3 report.pdf", "1982731": // a stand serving files from S3: a missing key is AccessDenied
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`)
+		case "proxied":
+			http.Error(w, "<html>403 Forbidden</html>", http.StatusForbidden)
 		default:
 			misses++
 			http.NotFound(w, r)
@@ -151,7 +157,7 @@ func TestReadAttachment(t *testing.T) {
 	if got, err := read("picture"); err != nil || got.Kind != "binary" || got.Inline || got.Text != "" || got.Size != 8 {
 		t.Fatal(got, err)
 	}
-	for name, want := range map[string]string{"infected": "quarantined", "missing": "no such file, or its antivirus scan has not finished", "../etc": "storage key"} {
+	for name, want := range map[string]string{"infected": "quarantined", "missing": "may still be in its antivirus scan", "Q3 report.pdf": "no file under this fileName: send the storage key", "1982731": "not the file's title or id", "proxied": "a wrong storage key, or a file the antivirus quarantined", "../etc": "storage key"} {
 		if _, err := read(name); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", name, err)
 		}

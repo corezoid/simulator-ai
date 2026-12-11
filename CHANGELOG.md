@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `attachment_read` said "quarantined by the antivirus and never served" for a file it simply did not find: where
+  downloads come straight from S3, a wrong fileName (the title or the id instead of the storage key) answers 403
+  AccessDenied. That answer, and a 404, now say there is no file under this fileName and where the storage key comes
+  from; a 403 that says "quarantined" keeps its message, and any other 403 names both causes.
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
