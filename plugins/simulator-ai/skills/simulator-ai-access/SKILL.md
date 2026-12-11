@@ -37,8 +37,8 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
    - `isNotify: true` also tells the subjects; leave it out unless the user asks, except for
      a meeting invite (`simulator-ai-meetings`), which is meant to reach people. It does not
      cover owners: each actor the call changes whose owner is not the user your credential
-     names sends that owner an "Access changed" e-mail, which only the owner's own notification
-     settings turn off. A save that changes nothing sends nothing.
+     names sends that owner an "Access changed" e-mail (only the owner's notification settings
+     turn it off) and an in-app notice. A save that changes nothing sends nothing.
    - `isRecursive` matters only for a graph (Graphs actor) or a layer: their change spreads to
      what is inside them (next section) unless `isRecursive: false`. No other actor cascades.
 4. Report what changed from the result, by name.
@@ -58,7 +58,7 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
 - Not covered: actors placed later (see step 6); what is on a nested layer (a layer placed on a
   layer gets the rule, its contents do not); accounts; `sign`, `ds`, `execute` (always per
   actor); any actor or layer you hold no rule on, skipped silently (a skipped layer with all
-  its actors).
+  its actors). A workspace owner is not held to this and is not cut down.
 - The copy replaces, it does not merge: on each reached actor the subject's `view`/`modify`/
   `remove` become exactly what you grant, cut down to what you hold on that actor yourself
   (the actor's owner keeps all three). A narrower grant, or one you hold less of there, lowers
@@ -70,20 +70,23 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    `layer_create` alone has none), then give the same subjects `view` on that graph with
    `isRecursive: false`, only those without a rule there (`access_rules_get`), as the web UI
    does: without it they cannot open the graph; with a cascade they would get every other layer.
-3. **Count other people's objects before the call.** Owner = `ownerId`, else `userId`.
+3. **Count other people's objects before the call**: the shared actor, the parent graph of
+   step 2, the layers and the placed actors. Owner = `ownerId`, else `userId`. Without
+   `graph_get` or `layer_get` among your tools you can neither count nor find the parent
+   graph: say so and ask.
    - Layers of a graph, with their owners: `graph_get {actorId: <graph id>, fields: ["id",
      "title", "formId", "ownerId", "userId"]}` (hierarchy edges to actors of the Layers
      template). It returns 200 edges by default: page with `limit`/`offset` until a page is
      short.
-   - Placed actors in `console-full`: `layer_placements_list {actorId: <layer id>, fields:
-     ["id", "title", "ownerId", "userId"], limit: 1000}` reads them with their owners; it has
-     no `hasMore`, so a full page means read the next `offset`. A stub with `accessDenied` is
-     an actor you cannot share.
-   - Placed actors elsewhere: `layer_get {layerId}` gives the count (`nodes`, paged by
-     `hasMore`) but no owners. Up to 50 nodes, read each owner with `actor_get {actorId,
-     fields: ["id", "ownerId", "userId"]}`. Above 50, do not read them one by one: tell the
-     user how many actors the layer has, that each one owned by someone else e-mails its owner,
-     and ask (this counts as "could not count" below).
+   - Placed actors with their owners: `layer_placements_list {actorId: <layer id>, fields:
+     ["id", "title", "ownerId", "userId"], limit: 1000}` (`console-full`; no `hasMore`, so a
+     full page means read the next `offset`; an `accessDenied` stub is an actor you cannot
+     share).
+   - Without it: `layer_get {layerId}` per layer gives the number of nodes (paged by
+     `hasMore`) but no owners. If all the layers you share hold 50 nodes or fewer **in total**,
+     read each owner with `actor_get {actorId, fields: ["id", "ownerId", "userId"]}`. Above
+     that, tell the user the total and that each actor owned by someone else e-mails its
+     owner, and ask (this counts as "could not count" below).
    - You are the user the credential names, not the person a prompt mentions. An object is
      yours when its `owner.saId` equals `user.saId` of `whoami` (credential `login`): read
      `actor_get {actorId, fields: ["id", "ownerId", "userId"], with: ["owner"]}` on one actor
@@ -98,17 +101,19 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    background task cannot be polled. After a short wait read `access_rules_get` on a few placed
    actors (first, last, one per other owner). Report what is not covered: denied or skipped
    actors, nested layers, accounts. If rules are still missing, read again before re-sharing.
-6. **After adding actors later, share again** with exactly the privileges the subject holds on
-   the graph or layer now (`access_rules_get`), never narrower without asking: unchanged
-   objects are left alone and send nothing, but each newly reached actor of another owner
-   e-mails that owner, so count and ask as in step 3. A placement alone only gives `view` on an actor of
-   a default template that the placer may modify, to people who hold their own `view` rule on
-   the layer.
+6. **Actors added later** are not covered. Share each new actor directly (`objType: "actor"`;
+   a plain actor does not cascade, and its template gets no `view`). Sharing the graph or layer
+   again instead rewrites the subject's `view`/`modify`/`remove` on every placed actor: it
+   gives back rules an owner removed there and lowers rules raised there, and e-mails the
+   owners of the actors it changes. Do that only after saying so and asking. A placement alone
+   only gives `view` on an actor of a default template that the placer may modify, to people
+   who hold their own `view` rule on the layer.
 7. **Approvers, signers, executors:** grant `sign`/`ds`/`execute` on each actor itself.
 8. **Revoking cascades too.** `remove`, all-false privileges or `mode: "replace"` on a graph or
    a layer also takes the subject's `view`/`modify`/`remove` off every contained actor you
    hold a rule on (rules they were given there directly included; their `sign`/`ds`/`execute`
-   stay, with `view`; an owner keeps theirs). Always say what it removes and ask first;
+   stay, with `view`; an owner keeps theirs; a workspace owner's revoke reaches every contained
+   actor). Always say what it removes and ask first;
    `isRecursive: false` changes only the named actor.
 
 ## Direct (1:1) chats
