@@ -159,8 +159,9 @@ patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode (a 
 with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:** with a layer, `graph/layer/actors/list` once; one atomic
 `batch` of `actor/create` (ref `gb:<operationId>:<key>`), `graph/layer/actors/manage` (nodes, then edges by
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
-items; edges between actors already on the layer are drawn after it only when the layer does not show them between
-those two node placements, in one `manage` that also removes the edge's placements without `laIdSource`/`laIdTarget`. Then
+items; edges between actors already on the layer are drawn after it, in one `manage`, only when the layer does not
+show them between those two node placements; that `manage` also removes these edges' placements without
+`laIdSource`/`laIdTarget`, even of an edge already drawn. Then
 `transaction/by-ref/get` + `transaction/atom/create`, and `transfer/by-ref/get` + `transfer/create` per transfer, refs
 `<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
 transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
@@ -218,9 +219,9 @@ is gone, a note over the limit), cleared with an `actor/update` of that key only
 `graph/layer/actors/manage` that places them by result reference, and of up to 99 `edge/create` plus the `manage` that
 draws them (on a layer with edge placements: `graph/layer/edges/list`, then one `manage` that draws the edges not drawn
 between their two node placements and removes the edges' placements without anchors); `edge_type/get` per edge type;
-`actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create`
-for `newLayer`: a new operation whose title a visible layer already has (spaces and case aside) builds nothing and answers
-`done: false`, `existingLayerId` (the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
+`actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create` for `newLayer`: a new operation whose
+title a visible layer already has (spaces and case aside) builds nothing and answers `done: false`, `existingLayerId`
+(the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
 Delete: the layer read,
 then `batch`es of `actor/delete`.
 

@@ -3,9 +3,9 @@
 ## [Unreleased]
 
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
-  `laIdSource` and `laIdTarget` (sim-api stores and counts it, the editor does not draw it). `graph_build` and
-  `ontology_apply` count an edge as drawn only between their two node placements and remove its unanchored placements
-  in the same `manage`, also when it is already drawn; the test backend accepts unanchored placements like sim-api.
+  `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
+  count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
+  is already drawn.
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.
