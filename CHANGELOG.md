@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
+  `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
+  count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
+  is already drawn.
 - A read window sent in Unix seconds is converted to ms. sim-api reads `from`/`to` in ms and answered a window in
   seconds silently as January 1970: "the balance of the dev department on 31.03.2026" came back 0 instead of 750 000.
   `account_by_id_get`, `accounts_list`, the transaction, transfer, counter-period, history and reaction reads and
