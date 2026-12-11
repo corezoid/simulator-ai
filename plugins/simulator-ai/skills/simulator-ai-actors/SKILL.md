@@ -28,7 +28,7 @@ links and layers are `simulator-ai-graph`; accounts are `simulator-ai-finance`.
 | `select` from `accountNames` | `[{"type":"accountName","title":…,"value":"<name id>"}]` |
 | `select` from `workspaceMembers` | `[{"type":"workspaceMembers","title":…,"value":<userId>}]` |
 | `multiSelect` | array of `{title, value}` |
-| `calendar` | `{"startDate":…,"endDate":…}` in Unix seconds |
+| `calendar` | `{"startDate":…,"endDate":…}` in Unix seconds, with `timeZoneOffset` (minutes, JS sign) |
 | `upload` | array of file references, `[]` when empty |
 | `label`, `button`, `image` | no entry: display only |
 
