@@ -115,6 +115,27 @@ func TestOpenAccountFilesItUnderTags(t *testing.T) {
 	}
 }
 
+func TestOpenAccountTagFailures(t *testing.T) {
+	reply := ""
+	c, _ := rpcBackend(t, func(string) string { return reply })
+	in := AccountOpenInput{ActorID: "a1", PairRef: PairRef{NameID: "n", CurrencyID: 3}, AccountType: "max", Tags: []string{"Ops", "Archive"}}
+	// The second tag is refused: the batch rolls back and the error names the tag.
+	reply = `{"isAtomic":true,"rolledBack":true,"list":[{"id":"0","result":{}},` + factRows + `,{"id":"2","result":{"id":"t1","title":"Ops"}},{"id":"3","error":{"code":1,"message":"no view","data":{"reason":"accessDenied"}}}]}`
+	if _, err := c.OpenAccount(context.Background(), in); err == nil || !strings.Contains(err.Error(), `tag "Archive" refused, so the account was not opened`) {
+		t.Fatalf("refused tag: %v", err)
+	}
+	// An account item's failure keeps the plain batch error.
+	reply = `{"isAtomic":true,"rolledBack":true,"list":[{"id":"0","result":{}},{"id":"1","error":{"code":1,"message":"no modify","data":{"reason":"accessDenied"}}},{"id":"2","result":{"id":"t1"}},{"id":"3","result":{"id":"t2"}}]}`
+	if _, err := c.OpenAccount(context.Background(), in); err == nil || strings.Contains(err.Error(), "tag ") {
+		t.Fatalf("account refusal: %v", err)
+	}
+	// A committed tag item without an id is reported, not taken as filed.
+	reply = batchOf(`{"id":"0","result":{}}`, factRows, `{"id":"2","result":{"id":"t1","title":"Ops"}}`, `{"id":"3","result":{}}`)
+	if _, err := c.OpenAccount(context.Background(), in); err == nil || !strings.Contains(err.Error(), "returned no tag") {
+		t.Fatalf("tag without id: %v", err)
+	}
+}
+
 func TestTagRefMatchesSimAPI(t *testing.T) {
 	for in, want := range map[string]string{"Ops": "ops", "OPS": "ops", "my tag": "myTag", "My_Tag": "myTag", "MyTag": "mytag", "_ab": "aB", "a-b": "a-b", "Рахунки клієнтів": "рахункиКлієнтів"} {
 		if got := tagRef(in); got != want {

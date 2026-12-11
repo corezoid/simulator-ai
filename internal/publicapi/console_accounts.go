@@ -135,16 +135,19 @@ func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (Accounts
 	if in.Plan {
 		items = append(items, atomicItem{Method: "account_actor/create", Params: open("plan", false)}) // legacy's twin has no limits
 	}
-	opened := len(items)
+	accountItems := len(items)
 	for _, title := range tags {
 		items = append(items, atomicItem{Method: "account/tags/create", Params: map[string]any{"accId": ws, "nameId": pair.NameID, "currencyId": pair.CurrencyID, "title": title}})
 	}
 	results, err := c.atomicItems(ctx, items)
+	if item := (*atomicItemError)(nil); errors.As(err, &item) && item.Index >= accountItems && item.Index < len(items) {
+		return AccountsOpened{}, fmt.Errorf("tag %q refused, so the account was not opened either (one atomic batch): %w; open it without tags, then file it with account_tag_add", tags[item.Index-accountItems], item.Cause)
+	}
 	if err != nil {
 		return AccountsOpened{}, err
 	}
 	out := AccountsOpened{ActorID: in.ActorID, NameID: pair.NameID, CurrencyID: pair.CurrencyID, Registered: pair.Registered}
-	for i, r := range results[1:opened] {
+	for i, r := range results[1:accountItems] {
 		accountType := kind
 		if i == 1 {
 			accountType = "plan"
@@ -155,7 +158,7 @@ func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (Accounts
 		}
 		out.Accounts = append(out.Accounts, opened)
 	}
-	for _, r := range results[opened:] {
+	for _, r := range results[accountItems:] {
 		var tag AccountTag
 		if json.Unmarshal(r, &tag) != nil || tag.ID == "" {
 			return AccountsOpened{}, errors.New("account/tags/create committed but returned no tag; read account_tags_list before retrying")
