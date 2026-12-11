@@ -1,5 +1,13 @@
 package mcpserver
 
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/corezoid/simulator-ai/internal/publicapi"
+)
+
 // graphTools are the legacy graph tools on single public methods (getEdge, updateEdge, deleteEdge,
 // getEdgeTypes, getLayerActorsPaginated, getLayerActors, manageLayerActors, moveActors,
 // cleanGraphLayer, existLayerElement, layerStats, searchLayerActors, getRelatedActors,
@@ -16,7 +24,7 @@ var graphTools = []parityTool{
 	{Name: "layer_placements_list", Method: "graph/layer/actors/list", Defaults: rowFields, Local: fullLocal, Shape: compactUnlessFull(placementRows), Description: "Read one page of a layer's node placements, newest first: laId, position, layerSettings (shape, picture, cellPosition with full) and the actor (id, title, formId unless you pass fields). limit up to 1000; a denied actor is a stub with accessDenied. Edges: layer_edges_list; all nodes: layer_placements_all."},
 	{Name: "layer_edges_list", Method: "graph/layer/edges/list", Local: fullLocal, Shape: compactUnlessFull(edgeRows), Description: "Read one page of a layer's edge placements: laId, laIdSource, laIdTarget, layerSettings and the edge's type, ends and label (full: all its keys). limit up to 1000."},
 	{Name: "layer_skeleton_get", Method: "graph/layer/skeleton/get", Local: fullLocal, Shape: compactUnlessFull(skeleton), Description: "Read a large layer's layout fast: node and edge placements (laId, id, position), optionally inside a box (x1,y1,x2,y2 graph units); at most 150 nodes and the edges between them, total and the nodes' box (truncated: read a region by box; full: all)."},
-	{Name: "layer_placements_manage", Method: "graph/layer/actors/manage", Description: "Add or remove placements on a layer in one transaction (1-500 items, deletes first): create node {id, position}, create edge {id, laIdSource, laIdTarget}, delete node/edge {id, laId?}. For flowchart blocks use layer_placements_create, which keeps them on the grid."},
+	{Name: "layer_placements_manage", Method: "graph/layer/actors/manage", Around: anchoredEdgeItems, Description: "Add or remove placements on a layer in one transaction (1-500 items, deletes first): create node {id, position}, create edge {id, laIdSource, laIdTarget, both required}, delete node/edge {id, laId?}. Flowchart blocks: layer_placements_create keeps them on the grid."},
 	{Name: "layer_actors_move", Method: "graph/layer/actors/move", Description: "Move placements from one layer to another, with their edges between moved nodes; 1-10 items name actors (and laId) with an optional new position."},
 	{Name: "layer_clean", Method: "graph/layer/clean", Description: "Remove every placement from a layer; actors and edges themselves stay. Destructive: confirm with the user first."},
 	{Name: "layer_element_exist", Method: "graph/layer/element/exist", Description: "Check whether an actor (type node) or edge (type edge) is already placed on a layer, before placing it again."},
@@ -27,4 +35,30 @@ var graphTools = []parityTool{
 	{Name: "hole_reopen", Method: "actor/hole/revert", Description: "Undo hole_close: actorId is the CLOSER; the hole returns to its placements with the closer's current links and the closer leaves the layer (not deleted). layerId, holeActorId narrow it."},
 	{Name: "edge_hole_reopen", Method: "edge/hole/revert", Description: "Undo edge_hole_close: edgeId is the CLOSING edge; the placeholder link returns. layerId, holeEdgeId narrow it."},
 	{Name: "graph_get", Method: "graph/get", Defaults: rowFields, Around: graphMoney, Description: "One step of the graph around an actor (getActorLinks; over all edge types getLinkedActors): the edges touching it, either direction, and the actors at their ends, oldest first; edgeTypeIds and pinned filter edges; sysLinkTypes adds synthetic relations (workspace, creator, owner, layers, layerActors, actorsOwner). Nodes: id, title, formId unless you pass fields. edgeTypes names each edge type with its role; transfers lists the money edges (transfersAmount_*): from paid to, amount, transferId (transfer_get; transferActorId when you may not read the transfer's actor)."},
+}
+
+// anchoredEdgeItems is the Around of layer_placements_manage. sim-api stores a create-edge
+// placement without laIdSource/laIdTarget and counts it, but the graph editor does not draw it: such
+// an item is refused before anything is sent. The items are read as sim-api decodes them
+// (encoding/json, *int anchors) and go on unchanged.
+func anchoredEdgeItems(ctx context.Context, c *publicapi.Client, method string, args, _ map[string]json.RawMessage) (json.RawMessage, error) {
+	var items []struct {
+		Action string `json:"action"`
+		Data   struct {
+			ID         string `json:"id"`
+			Type       string `json:"type"`
+			LaIDSource *int64 `json:"laIdSource"`
+			LaIDTarget *int64 `json:"laIdTarget"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(args["items"], &items) == nil { // unreadable items are the backend's to refuse
+		for i, it := range items {
+			d := it.Data
+			if it.Action == "create" && d.Type == "edge" && (d.LaIDSource == nil || *d.LaIDSource == 0 || d.LaIDTarget == nil || *d.LaIDTarget == 0) {
+				return nil, fmt.Errorf("items[%d]: edge %s needs laIdSource and laIdTarget, the laId of each end's node placement on this layer "+
+					"(the answer that placed the node, or layer_placements_list); without both it is stored but not drawn. Nothing was sent", i, d.ID)
+			}
+		}
+	}
+	return c.Pass(ctx, method, args)
 }
