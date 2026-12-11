@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- CE-16524 correction: `graph_export_create` and the graph skill said a whole-workspace export (`allWorkspace`) fails
+  with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
+  everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor
+  that is neither a graph nor a layer.
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.
