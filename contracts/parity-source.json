@@ -8,6 +8,14 @@
   "note": "includeAiDialogs: sim-api leaves the AI Console dialogs out of the search for an AI agent's token; only this method is re-projected for it, the next whole-projection re-pin from develop drops this record."
  },
  "documentSha256": "987fd9d40b36adaa175f9cf7b2936b39ea4612381e4b2f66f7e24c148722d006",
+ "exportGraphBoundary": {
+  "source": "sim-api develop 9b12927d (export graph boundary: task/export/create ops.followExternalLinks), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "ee0f182022a375cc4d9461611cc1c819a05c6d6d5a009ecb762df901fa82560e",
+  "methods": [
+   "task/export/create"
+  ],
+  "note": "Only ops.followExternalLinks is re-projected from this document; the next whole-projection re-pin from develop supersedes this record."
+ },
  "groupDetails": {
   "source": "sim-api develop 5f3357a5 (group details: group/actor/stats/get, group/list saIds; pong/sim-api!620), internal/server/testdata/public-openrpc.json",
   "documentSha256": "763154efae7c57b27fa5ed822acf2fb9cb5f9e7af0f0c7b729964afeb7a6a329",
