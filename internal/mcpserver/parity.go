@@ -44,7 +44,13 @@ type parityTool struct {
 	Around func(ctx context.Context, c *publicapi.Client, method string, args, local map[string]json.RawMessage) (json.RawMessage, error)
 	// Describe replaces the descriptions of these method params (a limit the plugin handles).
 	Describe map[string]string
+	// MsDates are integer params the backend reads as Unix milliseconds: a value in seconds is
+	// sent in ms (see datesToMs), silently. A stopgap until sim-api CE-16525 does the same.
+	MsDates []string
 }
+
+// fromTo are the window params of the ledger, history and reaction reads.
+var fromTo = []string{"from", "to"}
 
 // rowFields is the compact projection of list rows and graph nodes unless the caller sends fields.
 var rowFields = map[string]any{"fields": []string{"id", "title", "formId"}}
@@ -67,6 +73,9 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 		}
 		if err == nil && len(t.Describe) > 0 {
 			schema, err = describeParams(schema, t.Describe)
+		}
+		if err == nil && len(t.MsDates) > 0 {
+			err = integerParams(schema, t.MsDates)
 		}
 		if err != nil {
 			panic(err) // pinned build artifact, never remote input
@@ -94,6 +103,7 @@ func parityHandler(c *publicapi.Client, t parityTool) server.ToolHandlerFunc {
 				delete(args, k)
 			}
 		}
+		datesToMs(args, t.MsDates)
 		for k, v := range t.Defaults {
 			if _, ok := args[k]; !ok {
 				args[k], _ = json.Marshal(v)
