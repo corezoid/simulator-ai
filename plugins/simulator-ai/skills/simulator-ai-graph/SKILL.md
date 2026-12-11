@@ -440,7 +440,12 @@ Both need the `import_export:management` workspace permission.
   connectorsToAccounts and accountToActors are on unless turned off; transactions, balances,
   processes, users and systemCounters are off unless turned on). Then `graph_export_create`.
   The archive holds only what you may read; a task that hits something you may not read fails
-  and lists it.
+  and lists it. A graph's export (or a layer's) stops at the graph — its layers and the actors
+  placed on them; a link to an actor on no layer stays a reference. Other actors in the same
+  request take what is linked to them; the archive is the union, in any order. Set
+  `ops.followExternalLinks: true` only when the user wants linked objects outside the graph too:
+  it follows links transitively and can reach far beyond the graph, so that run (like
+  `allWorkspace`) fails with `exportTooLarge` past 20 000 objects.
 - **Import.** The archive's `fileName`: an export's `details.file.fileName`, or a file the user
   gives you, uploaded with `graph_file_upload {fileName: "<name>.graph", content: <base64>}`
   (up to 700 KiB). Ask, per kind (actors, templates, transfers, transactions, processes), what to

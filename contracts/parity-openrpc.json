@@ -12077,6 +12077,10 @@
         "description": "Include connector-to-account links (worker default: on)",
         "type": "boolean"
        },
+       "followExternalLinks": {
+        "description": "Also export objects outside the graph that its actors link to, following links transitively (worker default: off - only the graph, its layers and the actors placed on them)",
+        "type": "boolean"
+       },
        "maxRecursionLevel": {
         "description": "Stop the traversal after this many actor levels; absent means no limit",
         "type": "integer"
