@@ -44,8 +44,8 @@ actors' `ref` in one `batch` of `actor/get` and name the transfer; one the calle
 `transferActorIds` / `transferActorId`.
 
 `history_list` maps `field` to the key history rows store: a template field named by its id or title (any case) is
-sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), anything else as given; a `to` below
-10^11 is read as Unix seconds (both bounds ×1000, `note`). `graph_traverse`, `graph_path_find` and `graph_get` add
+sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), anything else as given; `from`/`to` in
+Unix seconds are sent in ms, as on every ledger, reaction and chart read (below). `graph_traverse`, `graph_path_find` and `graph_get` add
 `edgeTypes [{id, name, role}]` for the types of their edges from `ontology/get {fields: ["edgeTypes"]}`; a type that
 list lacks and whose edge has a weight is `role: transactions`; a failed read leaves the answer as it is.
 
@@ -73,6 +73,14 @@ Money edges are refused by every edge write (`edge_create`, `edges_create`, `gra
 periods are split as for `createdAt`, every window carrying `dateBy`. `entity_context_get` adds `payments` from one `batch` of `transfer/filter`
 (last 366 days, 10 each): `{actorIds: [actor]}` and `{query: <token>}` for up to two words of its title that hold a digit.
 `graph_traverse` adds `countsByForm`.
+
+**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction and chart reads and the
+`originalDate` of a posting as Unix ms, and answers a date in seconds without an error, as a moment in January 1970
+(a balance on a date comes back 0). The tools that document such a
+param in ms (`MsDates` on a parity tool; `chart_data_get`) send a value `0 < v <= 2147483647` ×1000 before the call and
+say so once in their description; 0, values already in ms and absent params go as sent. `transaction_get`'s
+`createdAt` is matched exactly and is not converted; params documented in seconds (`actors_filter`,
+`layer_timeline_get`, `graph_list`) are untouched.
 
 **Long periods.** sim-api reads transactions and transfers in a window of at most 366 days. `transfers_filter`,
 `transactions_filter`, `transactions_list`, `account_transactions_list` and the two `*_filter_count` tools split a

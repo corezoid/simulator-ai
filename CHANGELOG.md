@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- A date sent in Unix seconds is converted to ms. sim-api reads `from`/`to` and `originalDate` in ms and answered a
+  date in seconds silently as January 1970: "the balance of the dev department on 31.03.2026" came back 0 instead of
+  750 000. `account_by_id_get`, `accounts_list`, the transaction, transfer, counter-period, history and reaction reads,
+  `chart_data_get`, `transaction_create` and `transaction_by_actor_ref_create` now send a value `0 < v <= 2147483647`
+  ×1000 (0 and ms as sent) and say so in their description; `history_list` uses the same rule instead of its own
+  (it no longer adds `note`).
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.

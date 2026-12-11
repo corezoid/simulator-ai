@@ -44,7 +44,13 @@ type parityTool struct {
 	Around func(ctx context.Context, c *publicapi.Client, method string, args, local map[string]json.RawMessage) (json.RawMessage, error)
 	// Describe replaces the descriptions of these method params (a limit the plugin handles).
 	Describe map[string]string
+	// MsDates are integer params the backend reads as Unix milliseconds: a value in seconds is
+	// sent in ms (see datesToMs), and the description says so once.
+	MsDates []string
 }
+
+// fromTo are the window params of the ledger, history and reaction reads.
+var fromTo = []string{"from", "to"}
 
 // rowFields is the compact projection of list rows and graph nodes unless the caller sends fields.
 var rowFields = map[string]any{"fields": []string{"id", "title", "formId"}}
@@ -68,6 +74,9 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 		if err == nil && len(t.Describe) > 0 {
 			schema, err = describeParams(schema, t.Describe)
 		}
+		if err == nil && len(t.MsDates) > 0 {
+			err = integerParams(schema, t.MsDates)
+		}
 		if err != nil {
 			panic(err) // pinned build artifact, never remote input
 		}
@@ -75,7 +84,7 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 		// manage takes delete items and move takes placements off the source layer.
 		destructive := t.Destructive || strings.HasSuffix(t.Method, "/delete") || t.Method == "graph/layer/clean" || t.Method == "graph/layer/actors/manage" || t.Method == "graph/layer/actors/move" || t.Method == "attachment/detach" ||
 			t.Method == "access_rule/actor/request/confirm" || t.Method == "access_rule/actor/request/cancel" // grant or turn down another user's access
-		tool := mcp.NewTool(t.Name, mcp.WithDescription(t.Description+" Public "+t.Method+"."), mcp.WithRawInputSchema(schema),
+		tool := mcp.NewTool(t.Name, mcp.WithDescription(t.Description+secondsNote(t.MsDates)+" Public "+t.Method+"."), mcp.WithRawInputSchema(schema),
 			mcp.WithReadOnlyHintAnnotation(!m.Write), mcp.WithDestructiveHintAnnotation(destructive), mcp.WithIdempotentHintAnnotation(!m.Write || t.Idempotent))
 		s.AddTool(tool, parityHandler(c, t))
 	}
@@ -94,6 +103,7 @@ func parityHandler(c *publicapi.Client, t parityTool) server.ToolHandlerFunc {
 				delete(args, k)
 			}
 		}
+		datesToMs(args, t.MsDates)
 		for k, v := range t.Defaults {
 			if _, ok := args[k]; !ok {
 				args[k], _ = json.Marshal(v)
