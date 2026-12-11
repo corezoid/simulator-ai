@@ -64,6 +64,11 @@ With ids, step by step:
 - `accounts_list {actorId, ...filters}`: an actor's `fact` rows unless `accountType` or
   `accountTypes` asks for others, 20 per page; `from` and `to` (Unix ms) together give the
   turnover of a window; `accounts_count` counts.
+- A balance on a date: `accounts_list {actorId, nameId, currencyId, to}` or, for one row,
+  `account_by_id_get {accountId, to}`: `to` alone is the balance at that moment, so send the end
+  of that day in ms (31.03.2025 UTC: `1743465599999`); with `from` it is the window's turnover.
+- Every date argument (`from`, `to`, `originalDate`) is Unix ms. A value in seconds is converted,
+  but send ms.
 - What a chart (dashboard) shows for a period, its per-bucket values and their total:
   `chart_data_get` (see the charts skill), not a rebuild from `accounts_list`.
 - `transactions_list {actorId, nameId, currencyId}` explains a balance; `account_transactions_list
@@ -193,7 +198,8 @@ does not show in its balance. `ignoreIfExist: true` answers a pair the actor alr
 ## By account id
 
 `account_by_id_get {accountId}` reads one row when you hold its id (from a transaction, a formula
-source, a trigger); `from`/`to` (Unix ms) as in `accounts_list`.
+source, a trigger); `to` alone gives the balance at that moment, `from` and `to` (Unix ms) the
+turnover of the window.
 
 ## Set a balance
 
