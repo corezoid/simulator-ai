@@ -5,6 +5,13 @@
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.
+- CE-16501: AI Console can file an account in a tag (a folder of accounts). `account_create` takes `tags` (up to 10
+  titles): the same atomic batch that opens the account files its pair under each tag with `account/tags/create`
+  (an existing tag of that canonical name is reused, else created; a title repeated by that name is sent once), so
+  nothing is opened unless every tag is filed, and the answer lists them as `tags [{id, title}]`. `account_tag_add`
+  joins the `finance` group, so a run routed only to everyday finance ("open an account in folder X", "put it in
+  folder X") has it; a refused tag is named in the error. The `account_create`, `account_tag_add`, `account_tags_list`
+  descriptions and the finance skill say a tag is a folder of accounts.
 
 ## [0.4.0] - 2026-12-10
 

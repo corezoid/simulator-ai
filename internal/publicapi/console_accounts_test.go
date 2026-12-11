@@ -78,6 +78,51 @@ func TestOpenStatisticalAccountSendsNoSearch(t *testing.T) {
 	}
 }
 
+func TestOpenAccountFilesItUnderTags(t *testing.T) {
+	c, calls := rpcBackend(t, func(string) string {
+		return batchOf(`{"id":"0","result":{}}`, factRows, `{"id":"2","result":{"id":"t1","title":"Expected payments","ref":"expectedPayments"}}`,
+			`{"id":"3","result":{"id":"t2","title":"Ops","ref":"ops"}}`)
+	})
+	in := AccountOpenInput{ActorID: "a1", PairRef: PairRef{NameID: "n", CurrencyID: 3}, AccountType: "max",
+		Tags: []string{" Expected payments ", "expected_payments", "Ops", "ops"}}
+	out, err := c.OpenAccount(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Accounts) != 1 || out.Accounts[0].Credit != "c1" || len(out.Tags) != 2 || out.Tags[0] != (AccountTag{ID: "t1", Title: "Expected payments"}) || out.Tags[1].ID != "t2" {
+		t.Fatalf("%+v", out)
+	}
+	batch, _ := json.Marshal((*calls)[0].Params)
+	for _, want := range []string{
+		`"isAtomic":true`,
+		`"method":"account/tags/create","params":{"accId":"ws","currencyId":3,"nameId":"n","title":"Expected payments"}`,
+		`"method":"account/tags/create","params":{"accId":"ws","currencyId":3,"nameId":"n","title":"Ops"}`,
+	} {
+		if !strings.Contains(string(batch), want) {
+			t.Errorf("batch lacks %s: %s", want, batch)
+		}
+	}
+	if n := strings.Count(string(batch), "account/tags/create"); n != 2 {
+		t.Errorf("%d tag items: %s", n, batch)
+	}
+	for _, bad := range [][]string{{" "}, {"_ _"}, {strings.Repeat("x", 256)}, {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"}} {
+		if _, err := c.OpenAccount(context.Background(), AccountOpenInput{ActorID: "a1", PairRef: PairRef{NameID: "n", CurrencyID: 3}, Tags: bad}); err == nil {
+			t.Errorf("tags %q accepted", bad)
+		}
+	}
+	if len(*calls) != 1 {
+		t.Errorf("a refused tag still called the backend: %d calls", len(*calls))
+	}
+}
+
+func TestTagRefMatchesSimAPI(t *testing.T) {
+	for in, want := range map[string]string{"Ops": "ops", "OPS": "ops", "my tag": "myTag", "My_Tag": "myTag", "MyTag": "mytag", "_ab": "aB", "a-b": "a-b", "Рахунки клієнтів": "рахункиКлієнтів"} {
+		if got := tagRef(in); got != want {
+			t.Errorf("tagRef(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestBindFormAccountOpensItOnExistingActors(t *testing.T) {
 	batches := 0
 	c, calls := rpcBackend(t, func(method string) string {

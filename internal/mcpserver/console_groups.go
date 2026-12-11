@@ -59,7 +59,10 @@ var consoleGroups = map[string][]string{
 	"finance": {"account_create", "accounts_list", "account_get", "account_by_id_get", "account_pair_create",
 		"currencies_list", "account_names_list", "transfer_create", "transfer_get", "transfer_by_ref_get", "transfers_filter",
 		"transaction_create", "transaction_get", "transaction_by_ref_get", "transactions_list", "account_transactions_list",
-		"transactions_filter", "actor_system_get"},
+		"transactions_filter", "actor_system_get",
+		// Tags are the folders of accounts: "open an account in folder X" is account_create with tags,
+		// "put it in folder X" account_tag_add (CE-16501).
+		"account_tag_add"},
 	"finance_setup": {"accounts_count", "account_update", "account_status_update", "account_delete", "account_by_ref_create",
 		"account_by_ref_get", "accounts_by_ref_list", "account_pair_unregister", "account_amount_set", "account_formula_get",
 		"account_formula_preview", "account_formula_set", "currency_get", "currency_create", "currency_update",
