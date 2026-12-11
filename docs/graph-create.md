@@ -77,10 +77,10 @@ a graph or layer is an actor creation, not a special internal route. A native bl
 the FlowchartBlock root formId plus the child definition's prefixed fields, with the view
 JSON parsed as in the UI writer. Graph/layer relationships use the actual edge type.
 
-A graph is its nodes together with the edges between them, so the sequence does not end at the
-node placements: create each edge between the actors, then place it with the placement ids
-(`laId`) the node placement returned for its two ends. An edge that is not placed is not drawn
-on the layer, and this profile refuses an edge placement without both ids.
+A graph is its nodes and the edges between them, so after the node placements create the edges
+the user states or the content makes plain and place each with the `laId`s of its two ends (an
+actor field's edge already exists: place it, do not create another; ask when unclear; details in
+the `simulator-ai-graph` skill).
 
 ```json
 {"name":"graph_actor_create","arguments":{"operationId":"demo:layer:1","formId":123,"title":"Approval flow","data":{}}}
