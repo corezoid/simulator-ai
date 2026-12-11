@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Access texts tell the truth about sharing a graph or a layer: the owner of every changed actor gets an "Access
+  changed" e-mail and an in-app notice whatever `isNotify` says, and only a Graphs or Layers actor cascades. The access
+  skill gains a procedure to share a graph or a layer (count other owners' objects and ask first). Meeting invites
+  send `isNotify`; task assignments leave it out unless the user asks.
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.

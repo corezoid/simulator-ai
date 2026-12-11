@@ -59,7 +59,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | Tool [legacy] | Public method |
 | --- | --- |
 | `access_rules_get` [getAccessRules, getTemplateActorsAccess, getTreeLayerAccess] (objType actor, formTemplate, templateActors, account) | `access_rule/<objType>/list` |
-| `access_rules_save` [saveAccessRules, saveTemplateActorsAccess, saveTreeLayerAccess] (`mode` merge, or replace: everyone not named is revoked) | `access_rule/<objType>/share` (replace reads `…/list` first) |
+| `access_rules_save` [saveAccessRules, saveTemplateActorsAccess, saveTreeLayerAccess] (`mode` merge, or replace: everyone not named is revoked except whoever may modify or remove the object, the system owner and public-link guests) | `access_rule/<objType>/share` (replace reads `…/list` first) |
 | `access_request_create` [requestAccess] (an actor of the host workspace) · `access_requests_list` · `access_request_confirm` · `access_request_cancel` | `access_rule/actor/request/create` · `…/list` · `…/confirm` · `…/cancel` |
 | `reactions_list` [getReactions] · `reactions_count` · `reactions_mark_read` [markReactionsRead] | `reaction/list` · `reaction/count` · `reaction/read/update` |
 | `reaction_create` · `reaction_update` · `reaction_delete` [createReaction, updateReaction, deleteReaction] | `reaction/create` · `reaction/update` · `reaction/delete` |
@@ -68,6 +68,15 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `actor_attach` (actor card, Smart Form or pinned form card on an actor) | `actor/update` (`cardActorId` / `appId`) · `edge_type/get` + `edge/create` (`pinned`), with a new form actor in one atomic `batch` |
 | `users_search` [searchUsers, getUsers] (without query a page of members) · `user_get` [getUser] · `workspaces_list` [getWorkspaces] | `user/list` · `user/get` · `workspace/list` |
 | `groups_list` (`query`; `saIds`, up to 200: naming at most 20 also finds groups created since sign-in, and a page of at most 20 re-reads member counts from SuperAdmin where it answers) · `group_actor_stats_get` (how many of a group's members signed, ds'd or did an actor, numbers only; `groupId` is the group's `saId`, `notFound` usually means its `id` was passed); `console-full` only | `group/list` (`workspaces.readonly`, any member) · `group/actor/stats/get` (`actors.readonly`, view on the actor + `viewUsers`) |
+
+### Sharing a graph or a layer
+
+`access_rule/actor/share` on a Graphs or Layers actor saves its rules and, unless `isRecursive` is false, copies the
+change in the background onto a graph's layers and the actors placed on them at that moment, or a layer's actors (a
+revoke and `mode: replace` too). Every changed actor whose owner is not the caller e-mails that owner, whatever
+`isNotify` says. What the copy covers, and the procedure an agent follows (count other owners' objects and ask first),
+are in the [`simulator-ai-access` skill](../plugins/simulator-ai/skills/simulator-ai-access/SKILL.md), section "Share a
+graph or a layer with its contents".
 
 ## Files
 
