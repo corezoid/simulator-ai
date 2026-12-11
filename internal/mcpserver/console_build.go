@@ -109,12 +109,12 @@ type buildReply struct {
 }
 
 // unlinkedHint answers a finished call that drew two or more nodes and no edge: a neutral next step,
-// not an error, since unrelated nodes are a valid request.
-const unlinkedHint = "No edges in this call. To link these nodes: graph_build {layerId, use: [this operationId], edges}."
+// not an error, since unrelated nodes are a valid request. It names the layer and the operation.
+const unlinkedHint = `No edges in this call. To link these nodes: graph_build {operationId: "<new>", layerId: %q, use: [%q], edges}.`
 
 func buildHint(in buildInput, res publicapi.GraphBuildResult) string {
 	if res.Done && len(in.Nodes) >= 2 && len(in.Edges) == 0 {
-		return unlinkedHint
+		return fmt.Sprintf(unlinkedHint, res.LayerID, in.OperationID)
 	}
 	return ""
 }

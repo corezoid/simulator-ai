@@ -481,14 +481,18 @@ func TestGraphBuildRepeatFindsLayer(t *testing.T) {
 func TestGraphBuildHintsUnlinkedNodes(t *testing.T) {
 	call, _ := fakeConsole(t)
 	reply, failed := call("graph_build", `{"operationId":"list","newLayer":"Team","formId":42,"nodes":[["a","A"],["b","B"],["c","C"]]}`)
-	if failed || !strings.Contains(reply, `"done":true`) || !strings.Contains(reply, `"edges":{"total":0,"done":0}`) || !strings.Contains(reply, `"hint":"`+unlinkedHint+`"`) {
+	if failed || !strings.Contains(reply, `"done":true`) || !strings.Contains(reply, `"edges":{"total":0,"done":0}`) || !strings.Contains(reply, `"hint":"`) {
 		t.Fatal(reply)
 	}
 	var built struct {
 		LayerID string `json:"layerId"`
+		Hint    string `json:"hint"`
 	}
 	if err := json.Unmarshal([]byte(reply), &built); err != nil || built.LayerID == "" {
 		t.Fatal(reply, err)
+	}
+	if want := fmt.Sprintf(unlinkedHint, built.LayerID, "list"); built.Hint != want {
+		t.Fatalf("hint %q, want %q", built.Hint, want)
 	}
 	links, failed := call("graph_build", `{"operationId":"links","layerId":"`+built.LayerID+`","use":["list"],"edges":[["a","b"],["a","c"]]}`)
 	if failed || !strings.Contains(links, `"edges":{"total":2,"done":2}`) || strings.Contains(links, `"hint"`) {
