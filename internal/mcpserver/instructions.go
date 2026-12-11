@@ -10,7 +10,7 @@ import (
 // itself and does not pass these on; there the guide skill it loads carries the rule.
 const (
 	graphDefinition = "A graph is actors (nodes) and the edges between them, placed on a layer; nodes without edges are a list, not a graph. A Graphs actor is only the folder of its layers."
-	graphLinkRule   = "When you put related actors on a layer, create and place the edges between them too, unless the user asks otherwise or an actor-typed field already draws that edge. Edges stay in the workspace and a hierarchy edge allows one parent: ask when the relationship is not stated. Details: the simulator-ai-graph skill."
+	graphLinkRule   = "Create and place the edges of actors you put on a layer where the user states their relationships or the content makes them plain (steps of a process, a parent and its parts), unless the user asks otherwise; an actor-typed field already creates its edge: place it, do not create another; ask when a relationship is unclear. Details: the simulator-ai-graph skill."
 )
 
 // instructionsFor is the profile's instructions: the rule where edges can be created (console,
