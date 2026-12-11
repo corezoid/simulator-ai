@@ -48,7 +48,7 @@ Your host client's normal model usage and billing still apply.
 
 ## Quick start
 
-You need Go **1.27.4+**, Git, a current Claude Code, Codex or Kiro client, and access to a Simulator
+You need Go **1.27.5+**, Git, a current Claude Code, Codex or Kiro client, and access to a Simulator
 instance with the public API enabled. You sign in with your own Simulator.Company account in the
 browser; an API-user key from your workspace administrator is an optional alternative.
 
@@ -65,7 +65,7 @@ simulator-ai --version
 Keep the executable on the client process's `PATH`. For a persistent installation, run
 `go install ./cmd/simulator-ai` and add your Go binary directory to `PATH`.
 
-On **Windows x64**, use PowerShell (Go 1.27.4+ for a source build):
+On **Windows x64**, use PowerShell (Go 1.27.5+ for a source build):
 
 ```powershell
 git clone https://github.com/corezoid/simulator-ai.git

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
+  (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
+  or a toolchain download.
+
 ## [0.4.0] - 2026-12-10
 
 - CE-16520: sim-api `actor/create` and `actor/update` (develop `a15f541d`, also inside a `batch`) now keep the
