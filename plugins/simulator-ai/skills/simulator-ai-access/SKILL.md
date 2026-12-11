@@ -1,6 +1,6 @@
 ---
 name: simulator-ai-access
-description: "Access to Simulator actors, templates and accounts: share, grant, revoke, who has access; request or answer access after \"access denied\". Triggers: \"share with\", \"надай доступ\", \"нет доступа\"."
+description: "Simulator access to actors, graphs, layers, templates, accounts: share, grant, revoke, who has it; request, answer access after \"access denied\". Triggers: \"share with\", \"надай доступ\", \"нет доступа\"."
 ---
 
 Use the installed `simulator-ai` catalog (profile `console` or `console-full`). Access rules
@@ -13,7 +13,7 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
 
 | objType | objId | What it covers |
 | --- | --- | --- |
-| `actor` | the actor id | one actor (a chat, a task, a layer, any record) |
+| `actor` | the actor id | one actor (a chat, a task, a graph, a layer, any record) |
 | `formTemplate` | the template id | the template itself (who may edit it) |
 | `templateActors` | the template id | the default access to every actor of the template |
 | `account` | the account name id, plus `currencyId` | one account of an actor |
@@ -34,12 +34,82 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
      (you among them), the system owner and public-link guests stay unless `remove` names them.
    - `reactionOrders: {sign, ds, execute}` orders approval stages (1 first; the same number
      acts in parallel). Send it only to set a sequence.
-   - `isNotify: true` tells the subjects (default quiet). An actor change cascades to its layers
-     unless `isRecursive: false`.
+   - `isNotify: true` also tells the subjects; leave it out unless the user asks, except for
+     a meeting invite (`simulator-ai-meetings`), which is meant to reach people. It does not
+     cover owners: each actor the call changes whose owner is not the user your credential
+     names sends that owner an "Access changed" e-mail, which only the owner's own notification
+     settings turn off. A save that changes nothing sends nothing.
+   - `isRecursive` matters only for a graph (Graphs actor) or a layer: their change spreads to
+     what is inside them (next section) unless `isRecursive: false`. No other actor cascades.
 4. Report what changed from the result, by name.
 
-Sharing notifies people only with `isNotify`; still confirm with the user before giving
-someone modify or remove, and before a `replace` that revokes others.
+Confirm with the user before giving someone modify or remove and before a `replace` that
+revokes others. For a graph or a layer, the next section says when to ask.
+
+## Share a graph or a layer with its contents
+
+Access is explicit per object: a rule on a graph or a layer does not open the actors on it, and
+a placed actor the person may not view is drawn "Access denied". So a share (or revoke) of a
+Graphs or Layers actor is saved on that actor at once and then copied in the background:
+
+- Graphs actor → its layers (Layers actors joined to it by a hierarchy edge) → the actors placed
+  on each layer **now**. Layers actor → the actors placed on it now. The template of each reached
+  actor gets `view`.
+- Not covered: actors placed later (see step 6); what is on a nested layer (a layer placed on a
+  layer gets the rule, its contents do not); accounts; `sign`, `ds`, `execute` (always per
+  actor); any actor or layer you hold no rule on, skipped silently (a skipped layer with all
+  its actors).
+- The copy replaces, it does not merge: on each reached actor the subject's `view`/`modify`/
+  `remove` become exactly what you grant, cut down to what you hold on that actor yourself
+  (the actor's owner keeps all three). A narrower grant, or one you hold less of there, lowers
+  a rule the subject was given on that actor directly, and e-mails its owner.
+
+1. **Finish building first**: create and place everything, then share once.
+2. **Pick the id.** The whole graph: the Graphs actor. One layer: the layer id; if it has a
+   parent graph (`graph_get {actorId: <layer id>}` shows the hierarchy edge; a layer made by
+   `layer_create` alone has none), then give the same subjects `view` on that graph with
+   `isRecursive: false`, only those without a rule there (`access_rules_get`), as the web UI
+   does: without it they cannot open the graph; with a cascade they would get every other layer.
+3. **Count other people's objects before the call.** Owner = `ownerId`, else `userId`.
+   - Layers of a graph, with their owners: `graph_get {actorId: <graph id>, fields: ["id",
+     "title", "formId", "ownerId", "userId"]}` (hierarchy edges to actors of the Layers
+     template). It returns 200 edges by default: page with `limit`/`offset` until a page is
+     short.
+   - Placed actors in `console-full`: `layer_placements_list {actorId: <layer id>, fields:
+     ["id", "title", "ownerId", "userId"], limit: 1000}` reads them with their owners; it has
+     no `hasMore`, so a full page means read the next `offset`. A stub with `accessDenied` is
+     an actor you cannot share.
+   - Placed actors elsewhere: `layer_get {layerId}` gives the count (`nodes`, paged by
+     `hasMore`) but no owners. Up to 50 nodes, read each owner with `actor_get {actorId,
+     fields: ["id", "ownerId", "userId"]}`. Above 50, do not read them one by one: tell the
+     user how many actors the layer has, that each one owned by someone else e-mails its owner,
+     and ask (this counts as "could not count" below).
+   - You are the user the credential names, not the person a prompt mentions. An object is
+     yours when its `owner.saId` equals `user.saId` of `whoami` (credential `login`): read
+     `actor_get {actorId, fields: ["id", "ownerId", "userId"], with: ["owner"]}` on one actor
+     per distinct `ownerId`. `saId` and `userId` differ: never compare `ownerId` with a guessed
+     userId. With an API key, no `whoami`, or any doubt, count every owner as someone else,
+     the named person included.
+   - Tell the user how many layers and actors belong to other owners: each owner gets one
+     e-mail per changed object, `isNotify` does not stop it. **Ask first whenever that count
+     is 1 or more, or you could not count**, and always before sharing with a group.
+4. **One call:** `access_rules_save {objType: "actor", objId, rules: [...]}`, no `isNotify`.
+5. **Verify; nothing reports the cascade.** Its result covers only the named actor and the
+   background task cannot be polled. After a short wait read `access_rules_get` on a few placed
+   actors (first, last, one per other owner). Report what is not covered: denied or skipped
+   actors, nested layers, accounts. If rules are still missing, read again before re-sharing.
+6. **After adding actors later, share again** with exactly the privileges the subject holds on
+   the graph or layer now (`access_rules_get`), never narrower without asking: unchanged
+   objects are left alone and send nothing, but each newly reached actor of another owner
+   e-mails that owner, so count and ask as in step 3. A placement alone only gives `view` on an actor of
+   a default template that the placer may modify, to people who hold their own `view` rule on
+   the layer.
+7. **Approvers, signers, executors:** grant `sign`/`ds`/`execute` on each actor itself.
+8. **Revoking cascades too.** `remove`, all-false privileges or `mode: "replace"` on a graph or
+   a layer also takes the subject's `view`/`modify`/`remove` off every contained actor you
+   hold a rule on (rules they were given there directly included; their `sign`/`ds`/`execute`
+   stay, with `view`; an owner keeps theirs). Always say what it removes and ask first;
+   `isRecursive: false` changes only the named actor.
 
 ## Direct (1:1) chats
 
