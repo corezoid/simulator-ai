@@ -77,11 +77,21 @@ a graph or layer is an actor creation, not a special internal route. A native bl
 the FlowchartBlock root formId plus the child definition's prefixed fields, with the view
 JSON parsed as in the UI writer. Graph/layer relationships use the actual edge type.
 
+A graph is its nodes and the edges between them, so after the node placements create the edges
+the user states or the content makes plain and place each with the `laId`s of its two ends (an
+actor field's edge already exists: place it, do not create another; ask when unclear; details in
+the `simulator-ai-graph` skill).
+
 ```json
 {"name":"graph_actor_create","arguments":{"operationId":"demo:layer:1","formId":123,"title":"Approval flow","data":{}}}
 {"name":"graph_actor_operation_get","arguments":{"operationId":"demo:layer:1"}}
-{"name":"graph_placements_create","arguments":{"operationId":"demo:nodes:1","actorId":"actual-layer-id","items":[{"action":"create","data":{"id":"actual-block-actor-id","type":"node","position":{"x":0,"y":0}}}]}}
+{"name":"graph_placements_create","arguments":{"operationId":"demo:nodes:1","actorId":"actual-layer-id","items":[{"action":"create","data":{"id":"actual-block-actor-id","type":"node","position":{"x":0,"y":0}}},{"action":"create","data":{"id":"second-block-actor-id","type":"node","position":{"x":0,"y":200}}}]}}
+{"name":"graph_edge_create","arguments":{"operationId":"demo:edge:1","source":"actual-block-actor-id","target":"second-block-actor-id","edgeTypeId":3}}
+{"name":"graph_placements_create","arguments":{"operationId":"demo:edges:1","actorId":"actual-layer-id","items":[{"action":"create","data":{"id":"actual-edge-id","type":"edge","laIdSource":11,"laIdTarget":12}}]}}
 ```
+
+`3`, `11` and `12` stand for the edge type id from `graph_edge_types_list` and the two node `laId`s
+the first placement call returned.
 
 `123` and IDs above are placeholders, not seeded IDs. Inspect the actual template fields
 and fill them for the intended workspace. A plain node placement example does not establish

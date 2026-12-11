@@ -10,6 +10,13 @@ receipts and a public-contract check before each write; no update/delete tools. 
 server orchestration, model SDK, database, shell tool or legacy fallback. Skills are packaged
 separately from MCP and do not manufacture permissions.
 
+`initialize` returns static MCP `instructions` chosen by profile
+(`internal/mcpserver/instructions.go`): `console`, `console-full` and `graph-create` get what a
+graph is and that the edges between related actors are drawn by default; `graph-read` gets the
+definition alone; an actor-bound `graph-read` and other profiles get none. The hosted AI Console
+relay answers `initialize` itself and drops them; there the `simulator-ai` guide skill, which the
+relay loads in full, carries the rule. TODO(sim-api): forward instructions from the relay.
+
 The contracts directory records source revisions and public schema projections. Typed metadata
 reads discard unknown backend fields and strip denied actor details. The parity tools in `read`,
 `graph-read` and Console profiles instead expose their declared public request/result shapes,

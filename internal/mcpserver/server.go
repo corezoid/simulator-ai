@@ -33,6 +33,7 @@ type LayerArgs struct {
 // their single tool.
 func New(c *publicapi.Client) *server.MCPServer {
 	s := build(c)
+	setInstructions(s, c)
 	if c.Account() != nil && !c.ReactionActorBound() && !c.LayerStatsActorBound() {
 		addAccount(s, c)
 	}

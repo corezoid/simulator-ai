@@ -475,3 +475,35 @@ func TestGraphBuildRepeatFindsLayer(t *testing.T) {
 		t.Fatal(reply)
 	}
 }
+
+// A finished build of two or more nodes without one edge answers a hint, not an error; the edges
+// the hint asks for join the same nodes by the first operation's keys.
+func TestGraphBuildHintsUnlinkedNodes(t *testing.T) {
+	call, _ := fakeConsole(t)
+	reply, failed := call("graph_build", `{"operationId":"list","newLayer":"Team","formId":42,"nodes":[["a","A"],["b","B"],["c","C"]]}`)
+	if failed || !strings.Contains(reply, `"done":true`) || !strings.Contains(reply, `"edges":{"total":0,"done":0}`) || !strings.Contains(reply, `"hint":"`+unlinkedHint+`"`) {
+		t.Fatal(reply)
+	}
+	var built struct {
+		LayerID string `json:"layerId"`
+	}
+	if err := json.Unmarshal([]byte(reply), &built); err != nil || built.LayerID == "" {
+		t.Fatal(reply, err)
+	}
+	links, failed := call("graph_build", `{"operationId":"links","layerId":"`+built.LayerID+`","use":["list"],"edges":[["a","b"],["a","c"]]}`)
+	if failed || !strings.Contains(links, `"edges":{"total":2,"done":2}`) || strings.Contains(links, `"hint"`) {
+		t.Fatal(links)
+	}
+	for what, args := range map[string]string{
+		"one node":           `{"operationId":"one","layerId":"` + built.LayerID + `","formId":42,"nodes":[["d","D"]]}`,
+		"nodes with an edge": `{"operationId":"pair","layerId":"` + built.LayerID + `","formId":42,"nodes":[["e","E"],["f","F"]],"edges":[["e","f"]]}`,
+	} {
+		if reply, failed = call("graph_build", args); failed || !strings.Contains(reply, `"done":true`) || strings.Contains(reply, `"hint"`) {
+			t.Errorf("%s: %s", what, reply)
+		}
+	}
+	// Nothing was built on a layer whose title is taken: no hint beside existingLayerId.
+	if reply, failed = call("graph_build", `{"operationId":"again","newLayer":"Team","formId":42,"nodes":[["a","A"],["b","B"]]}`); failed || !strings.Contains(reply, `"existingLayerId"`) || strings.Contains(reply, `"hint"`) {
+		t.Error(reply)
+	}
+}
