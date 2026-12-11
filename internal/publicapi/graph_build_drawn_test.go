@@ -171,3 +171,31 @@ func TestGraphBuildRemovesLooseCopyOfADrawnEdge(t *testing.T) {
 		}
 	}
 }
+
+// One manage call holds at most maxLayerItems: the creates always go, the removals of unanchored
+// placements fill what is left and are cut first (one left behind is not drawn anyway).
+func TestDrawRequestCutsRemovalsFirst(t *testing.T) {
+	c, _ := fakeClient(t)
+	for _, tc := range []struct{ creates, stale, want int }{
+		{1, 1, 2}, {0, 3, 3}, {2, maxLayerItems - 2, maxLayerItems}, {2, maxLayerItems, maxLayerItems},
+		{0, maxLayerItems + 100, maxLayerItems}, {maxLayerItems, 3, maxLayerItems},
+	} {
+		creates := make([]GraphPlacementItem, tc.creates)
+		for i := range creates {
+			creates[i] = GraphPlacementItem{Action: "create", Data: GraphPlacementData{ID: "e", Type: "edge"}}
+		}
+		stale := make([]placementDelete, tc.stale)
+		for i := range stale {
+			stale[i].Action = "delete"
+		}
+		out := drawRequest(c, "L", creates, stale)
+		if len(out.Items) != tc.want || out.ActorID != "L" {
+			t.Fatalf("%+v: %d items, want %d", tc, len(out.Items), tc.want)
+		}
+		for i, item := range out.Items {
+			if _, create := item.(GraphPlacementItem); create != (i < tc.creates) {
+				t.Fatalf("%+v: item %d is %T; the creates come first and all go", tc, i, item)
+			}
+		}
+	}
+}
