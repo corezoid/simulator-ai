@@ -35,7 +35,7 @@ func addDashboard(s *server.MCPServer, c *publicapi.Client) {
 	if err != nil {
 		panic(err)
 	}
-	t := mcp.NewTool("chart_data_get", mcp.WithDescription(chartDataDescription+secondsNote(fromTo)), mcp.WithRawInputSchema(input), mcp.WithRawOutputSchema(output),
+	t := mcp.NewTool("chart_data_get", mcp.WithDescription(chartDataDescription), mcp.WithRawInputSchema(input), mcp.WithRawOutputSchema(output),
 		mcp.WithReadOnlyHintAnnotation(true), mcp.WithDestructiveHintAnnotation(false), mcp.WithIdempotentHintAnnotation(true))
 	s.AddTool(t, func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		// 100 actorIds of up to 255 bytes do not fit the default 4 KiB argument bound.

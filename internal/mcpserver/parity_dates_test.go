@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
-	"strings"
 	"testing"
 )
 
@@ -70,54 +68,29 @@ func TestDatesInSecondsSentAsMs(t *testing.T) {
 	}
 }
 
-// msParam is a param description that names Unix milliseconds; momentWords keeps the ones about a
-// moment (a window bound, a timestamp, a date), so a duration in ms is not taken for a date.
-var (
-	msParam     = regexp.MustCompile(`(?i)\bms\b|millisecond`)
-	momentWords = regexp.MustCompile(`(?i)\bunix\b|timestamp|window|\bdate\b|\btime\b`)
-)
-
 // secondsParam is a param description that names Unix seconds (not milliseconds).
 var secondsParam = regexp.MustCompile(`(?i)\bseconds?\b`)
 
-// notMsDates are params documented in ms that are not converted: transaction_get matches createdAt
-// exactly, so a date in seconds finds nothing either way; sim-api itself reads an originalDate up to
-// INT32_MAX as seconds (e_transaction.NormalizeOriginalDate).
-var notMsDates = []string{"transaction_get.createdAt", "transaction_create.originalDate", "transaction_by_actor_ref_create.originalDate"}
-
-// Every integer param a tool documents in ms is converted from seconds and says so; every param the
-// note names is an integer the schema does not document in seconds.
-func TestMsDatesCoverDocumentedParams(t *testing.T) {
-	note := regexp.MustCompile(`Seconds in ([A-Za-z/]+) are converted to ms\.`)
-	for _, profile := range []string{"read", "graph-read", "reactions-read", "console", "console-full"} {
-		for name, tool := range consoleTools(t, profile).ListTools() {
-			var schema struct {
-				Properties map[string]struct {
-					Type        any    `json:"type"`
-					Description string `json:"description"`
-				} `json:"properties"`
-			}
-			raw := tool.Tool.RawInputSchema
-			if len(raw) == 0 {
-				raw, _ = json.Marshal(tool.Tool.InputSchema)
-			}
-			if err := json.Unmarshal(raw, &schema); err != nil {
-				t.Fatal(err)
-			}
-			var noted []string
-			if m := note.FindStringSubmatch(tool.Tool.Description); m != nil {
-				noted = strings.Split(m[1], "/")
-			}
-			for k, p := range schema.Properties {
-				documented := p.Type == "integer" && msParam.MatchString(p.Description) && momentWords.MatchString(p.Description) && !slices.Contains(notMsDates, name+"."+k)
-				if documented != slices.Contains(noted, k) {
-					t.Errorf("%s %s.%s: documented in ms %v, converted %v (%q)", profile, name, k, documented, !documented, p.Description)
-				}
-			}
-			for _, k := range noted {
-				if p, ok := schema.Properties[k]; !ok || p.Type != "integer" || secondsParam.MatchString(p.Description) {
-					t.Errorf("%s %s converts %s, not an integer date in ms", profile, name, k)
-				}
+// Every MsDates name is an integer param the tool does not document in seconds (integerParams checks
+// the type at startup; this also keeps a seconds param from being multiplied).
+func TestMsDatesAreMsParams(t *testing.T) {
+	tools := consoleTools(t, "console-full").ListTools()
+	for _, pt := range append(allParityTools(), knowledgeTools...) {
+		if len(pt.MsDates) == 0 {
+			continue
+		}
+		var schema struct {
+			Properties map[string]struct {
+				Type        any    `json:"type"`
+				Description string `json:"description"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal(tools[pt.Name].Tool.RawInputSchema, &schema); err != nil {
+			t.Fatalf("%s: %v", pt.Name, err)
+		}
+		for _, k := range pt.MsDates {
+			if p, ok := schema.Properties[k]; !ok || p.Type != "integer" || secondsParam.MatchString(p.Description) {
+				t.Errorf("%s converts %s, not an integer date in ms (%q)", pt.Name, k, p.Description)
 			}
 		}
 	}

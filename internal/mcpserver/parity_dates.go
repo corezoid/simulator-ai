@@ -42,14 +42,6 @@ func msDate(v *int64) *int64 {
 	return &ms
 }
 
-// secondsNote is the description sentence of the converted date params.
-func secondsNote(names []string) string {
-	if len(names) == 0 {
-		return ""
-	}
-	return " Seconds in " + strings.Join(names, "/") + " are converted to ms."
-}
-
 // integerParams checks that every converted date is an integer param of the schema.
 func integerParams(schema json.RawMessage, names []string) error {
 	var doc struct {

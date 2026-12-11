@@ -120,9 +120,7 @@ func TestSmartFormSchemaBudgets(t *testing.T) {
 		{"group smart_forms", size("console-full", consoleGroups["smart_forms"]...), 31 << 10},
 		// +256 B: layer_get and attachment_upload carry the long_tasks group tag (CE-16314, +26 B).
 		// +256 B: account_create files the pair under tags, the folders of accounts (CE-16501, +169 B).
-		// +256 B: a from/to in seconds is converted to ms, said once in accounts_list and reactions_list
-		// (+80 B).
-		{"console catalog", size("console"), 108<<10 + 768},
+		{"console catalog", size("console"), 108<<10 + 512},
 	} {
 		t.Logf("%s: %d bytes", tc.what, tc.got)
 		if tc.got > tc.budget {

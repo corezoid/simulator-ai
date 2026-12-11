@@ -77,8 +77,7 @@ periods are split as for `createdAt`, every window carrying `dateBy`. `entity_co
 **Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction and chart reads as Unix ms and
 answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes back 0). The
 tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
-`0 < v <= 2147483647` ×1000 before the call and say so once in their description; 0, values already in ms and absent
-params go as sent. A posting's `originalDate` is not converted here: sim-api itself reads one up to 2147483647 as
+`0 < v <= 2147483647` ×1000 before the call, silently; 0, values already in ms and absent params go as sent. A posting's `originalDate` is not converted here: sim-api itself reads one up to 2147483647 as
 seconds (`NormalizeOriginalDate`). `transaction_get`'s `createdAt` is matched exactly and is not converted; params
 documented in seconds (`actors_filter`, `layer_timeline_get`, `graph_list`) are untouched.
 

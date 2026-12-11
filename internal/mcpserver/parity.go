@@ -45,7 +45,7 @@ type parityTool struct {
 	// Describe replaces the descriptions of these method params (a limit the plugin handles).
 	Describe map[string]string
 	// MsDates are integer params the backend reads as Unix milliseconds: a value in seconds is
-	// sent in ms (see datesToMs), and the description says so once.
+	// sent in ms (see datesToMs), silently.
 	MsDates []string
 }
 
@@ -84,7 +84,7 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 		// manage takes delete items and move takes placements off the source layer.
 		destructive := t.Destructive || strings.HasSuffix(t.Method, "/delete") || t.Method == "graph/layer/clean" || t.Method == "graph/layer/actors/manage" || t.Method == "graph/layer/actors/move" || t.Method == "attachment/detach" ||
 			t.Method == "access_rule/actor/request/confirm" || t.Method == "access_rule/actor/request/cancel" // grant or turn down another user's access
-		tool := mcp.NewTool(t.Name, mcp.WithDescription(t.Description+secondsNote(t.MsDates)+" Public "+t.Method+"."), mcp.WithRawInputSchema(schema),
+		tool := mcp.NewTool(t.Name, mcp.WithDescription(t.Description+" Public "+t.Method+"."), mcp.WithRawInputSchema(schema),
 			mcp.WithReadOnlyHintAnnotation(!m.Write), mcp.WithDestructiveHintAnnotation(destructive), mcp.WithIdempotentHintAnnotation(!m.Write || t.Idempotent))
 		s.AddTool(tool, parityHandler(c, t))
 	}
