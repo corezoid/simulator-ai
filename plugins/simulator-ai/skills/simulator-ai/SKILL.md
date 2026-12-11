@@ -117,6 +117,7 @@ descriptions.
 | Templates: fields, tree, default accounts | `simulator-ai-forms` |
 | Graphs, layers, flowcharts | `simulator-ai-graph` |
 | Accounts, transactions, transfers, counters | `simulator-ai-finance` |
+| Notify when a balance crosses a threshold or a field takes a value; what a trigger called, re-send a call | `simulator-ai-triggers` |
 | Put facts into the graph: several related records, links, accounts and payments at once (`ontology_apply`, a patch with a dry run); saved views; remembering the person's facts (in their language, on their own actor) | `simulator-ai-ontology` |
 | Sharing, permissions, access requests | `simulator-ai-access` |
 | Comments and reaction counts | `simulator-ai-reactions` |

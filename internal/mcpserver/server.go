@@ -75,6 +75,8 @@ func build(c *publicapi.Client) *server.MCPServer {
 		addParity(s, c, ledgerTools)
 		addParity(s, c, accountExtraTools)
 		addConsoleFinance(s, c)
+		addParity(s, c, triggerCallTools)
+		addConsoleTriggers(s, c)
 		addParity(s, c, userTools)
 		addParity(s, c, attachmentTools)
 		addParity(s, c, corezoidTools)

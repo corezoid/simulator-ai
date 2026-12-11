@@ -94,8 +94,24 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `account_by_id_get` [getAccount] · `account_amount_set` [setAccountAmount] | `account_actor/by-id/get` · `account_actor/amount/update` |
 | `account_formula_get` [getAccountFormula] · `account_formula_preview` · `account_formula_set` [setAccountFormula] | `account_actor/formula/get` · `…/preview` · `…/update` |
 | `atom_transaction_create` [atomCreateTransaction] | `transaction/atom/create` |
-| `account_tags_list` · `account_tag_add` · `account_tags_set` · `account_actor_tags_list` / `_count` · `account_triggers_list` / `_set` · `account_actor_triggers_list` / `_set` [saveAccountActors] | `account/tags/list` · `…/create` · `…/update` · `account_actor/tags/list` / `count` · `account/triggers/*` · `account_actor/triggers/*` (every `_set` replaces the set) |
+| `account_tags_list` · `account_tag_add` · `account_tags_set` · `account_actor_tags_list` / `_count` | `account/tags/list` · `…/create` · `…/update` · `account_actor/tags/list` / `count` (`_set` replaces the set) |
+
+## Triggers (`console-full`, group `triggers`)
+
+| Tool [legacy] | Public method |
+| --- | --- |
+| `trigger_create` (validated as ui-kit's trigger dialog; binds and shares in the same atomic batch, reads the binding back) | `form/system/get` (AccountTriggers), the target's `…/triggers/list`, atomic `batch` of `actor/create` + the target's `…/triggers/update` + `access_rule/actor/share` (view for `apiUserId`) |
+| `trigger_update` (the whole configuration) | `actor/update` |
+| `trigger_bind` · `trigger_unbind` (destructive) — one trigger, the others kept: read, write, read back, `lost` | `account/triggers/list` / `update` (pair) · `account_actor/triggers/list` / `update` (an actor's account) · `actor/field/triggers/list` / `update` (a field) |
+| `account_triggers_list` / `_set` · `account_actor_triggers_list` / `_set` [saveAccountActors] | `account/triggers/*` · `account_actor/triggers/*` (every `_set` replaces the set) |
 | `actor_field_triggers_list` / `_set` [getDataFieldActorsByActor, saveDataFieldActorsByActor] | `actor/field/triggers/list` / `update` |
+| `trigger_calls_list` (compact unless `full`) · `trigger_calls_count` · `trigger_call_resend` (destructive: calls external webhooks) | `trigger/calls/filter` · `…/filter/count` · `…/resend` |
+
+A trigger calls only the API users that can see it, so `trigger_create` shares it with `apiUserId`, and the group
+carries `access_rules_get` / `access_rules_save` and `actor_corezoid_processes_list`. Making a trigger end is
+`trigger_update` with `endDate` (unix seconds, at most 2147483647) or `trigger_unbind`: the workspace-wide `trigger/end` and `trigger/workspace/*` are
+system-only in sim-api and not tools. A trigger by template field for every actor of a template (legacy
+`saveDataFieldActorsByForm`) is not available.
 
 ## Skills and agents
 

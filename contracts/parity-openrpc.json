@@ -13837,6 +13837,413 @@
     }
    ],
    "summary": "Returns the whole actor tree (only for tree edge types)"
+  },
+  {
+   "name": "trigger/calls/filter",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "from",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window start (ms), inclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "to",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window end (ms), exclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "actorIdInit",
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier"
+     }
+    },
+    {
+     "name": "actors",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Target actor filter",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "eventType",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Zone filter",
+      "x-validation-rules": [
+       "min=1",
+       "dive",
+       "oneof=upperZone lowerZone normalZone matched unmatched"
+      ]
+     }
+    },
+    {
+     "name": "accounts",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "currencyId": {
+         "type": "integer",
+         "description": "Currency identifier",
+         "x-validation-rules": [
+          "required"
+         ]
+        },
+        "nameId": {
+         "type": "string",
+         "description": "Account name identifier",
+         "minLength": 1,
+         "x-validation-rules": [
+          "required",
+          "min=1"
+         ]
+        }
+       },
+       "required": [
+        "nameId",
+        "currencyId"
+       ]
+      },
+      "description": "Account (nameId, currencyId) pairs (account branch)",
+      "x-validation-rules": [
+       "max=100",
+       "dive"
+      ]
+     }
+    },
+    {
+     "name": "accountId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Account id filter (account branch)",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "incomeType",
+     "schema": {
+      "type": "string",
+      "description": "Income side (account branch)",
+      "enum": [
+       "credit",
+       "debit",
+       "total"
+      ],
+      "x-validation-rules": [
+       "oneof=credit debit total"
+      ]
+     }
+    },
+    {
+     "name": "dataField",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Watched data fields — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "formId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Target actor account template filter — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "limit",
+     "schema": {
+      "type": "integer",
+      "description": "Page size (default 20, max 50)",
+      "minimum": 1,
+      "maximum": 50,
+      "x-validation-rules": [
+       "min=1",
+       "max=50"
+      ]
+     }
+    },
+    {
+     "name": "offset",
+     "schema": {
+      "type": "integer",
+      "description": "Offset paging",
+      "minimum": 0,
+      "x-validation-rules": [
+       "min=0"
+      ]
+     }
+    }
+   ],
+   "summary": "Filters trigger call history (account triggers by account access, data triggers by actor access)"
+  },
+  {
+   "name": "trigger/calls/filter/count",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "from",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window start (ms), inclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "to",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window end (ms), exclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "actorIdInit",
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier"
+     }
+    },
+    {
+     "name": "actors",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Target actor filter",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "eventType",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Zone filter",
+      "x-validation-rules": [
+       "min=1",
+       "dive",
+       "oneof=upperZone lowerZone normalZone matched unmatched"
+      ]
+     }
+    },
+    {
+     "name": "accounts",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "currencyId": {
+         "type": "integer",
+         "description": "Currency identifier",
+         "x-validation-rules": [
+          "required"
+         ]
+        },
+        "nameId": {
+         "type": "string",
+         "description": "Account name identifier",
+         "minLength": 1,
+         "x-validation-rules": [
+          "required",
+          "min=1"
+         ]
+        }
+       },
+       "required": [
+        "nameId",
+        "currencyId"
+       ]
+      },
+      "description": "Account (nameId, currencyId) pairs (account branch)",
+      "x-validation-rules": [
+       "max=100",
+       "dive"
+      ]
+     }
+    },
+    {
+     "name": "accountId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Account id filter (account branch)",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "incomeType",
+     "schema": {
+      "type": "string",
+      "description": "Income side (account branch)",
+      "enum": [
+       "credit",
+       "debit",
+       "total"
+      ],
+      "x-validation-rules": [
+       "oneof=credit debit total"
+      ]
+     }
+    },
+    {
+     "name": "dataField",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Watched data fields — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "formId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Target actor account template filter — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    }
+   ],
+   "summary": "Counts the trigger calls trigger/calls/filter pages through"
+  },
+  {
+   "name": "trigger/calls/resend",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "actorId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier (must match the call's actorIdInit)",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "callId",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "External call identifier",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    }
+   ],
+   "summary": "Re-sends a recorded trigger call to the trigger's current webhooks (requires the workspace's trigger-firing flag)"
   }
  ]
 }

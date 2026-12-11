@@ -13,6 +13,18 @@
   same rule instead of its own (it no longer adds `note`). A posting's `originalDate` is left to sim-api, which already
   reads one up to 2147483647 as seconds. The knowledge skill names `account_by_id_get {accountId, to}` (it said `id`),
   and both it and the finance skill give the balance-on-a-date recipe.
+- AI Console works with account and field triggers end to end, in a new `triggers` group (`console-full`) and the
+  `simulator-ai-triggers` skill. `trigger_create` validates a trigger as ui-kit's trigger dialog does (both thresholds,
+  a period with its length, `=` / `!=` for a data trigger, an end date ahead) and, in one atomic batch, creates it on
+  the AccountTriggers template, binds it to an account pair, one actor's account or an actor's field (the target's
+  other triggers kept) and gives an API user `view` on it, as a trigger calls only the API users that see it; the
+  binding is read back and triggers someone else unbound meanwhile come back as `lost`. `trigger_update` replaces the
+  configuration (an `endDate` ends the trigger), `trigger_bind` / `trigger_unbind` change one trigger of a target.
+  `trigger_calls_list` / `trigger_calls_count` read what triggers called (sim-api `trigger/calls/filter` and its new
+  `…/filter/count`; a `from`/`to` in Unix seconds is sent in ms, as on the ledger reads), `trigger_call_resend` sends
+  a recorded call again. The six binding tools are in `triggers` too (they stay in `finance_setup` while a router
+  without the group routes there). Needs sim-api with the trigger call methods public; their pin comes from the
+  sim-api feature branch until it lands in develop.
 - CE-16524 correction: `graph_export_create` and the graph skill said a whole-workspace export (`allWorkspace`) fails
   with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
   everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor

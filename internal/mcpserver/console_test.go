@@ -144,9 +144,10 @@ func TestConsoleCatalog(t *testing.T) {
 		"smart_form_release_get,smart_form_release_rollback,smart_form_releases_list,smart_form_trash_list,smart_form_trash_restore,task_get," +
 		"transaction_by_actor_ref_create,transaction_by_ref_get,transaction_children_list,transaction_create,transaction_get,transactions_filter," +
 		"transactions_filter_count,transactions_list,transfer_by_ref_get,transfer_create,transfer_form_fields_create,transfer_get,transfers_filter," +
-		"transfers_filter_count,user_get,users_search,workspaces_list"
+		"transfers_filter_count,trigger_bind,trigger_call_resend,trigger_calls_count,trigger_calls_list,trigger_create,trigger_unbind,trigger_update," +
+		"user_get,users_search,workspaces_list"
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != want || len(names) != 229 {
+	if got := strings.Join(names, ","); got != want || len(names) != 236 {
 		t.Fatalf("console catalog has %d tools:\n%s", len(names), got)
 	}
 	for _, name := range []string{"actor_get", "smart_form_components", "flowchart_blocks_list", "flowchart_layout", "layer_get", "smart_form_files_get", "smart_form_release_get", "access_rules_get", "attachment_read", "reactions_list", "users_search", "skills_find", "skill_get", "agents_find", "agent_get", "build_link", "bbcode_tags_get", "simulation_check", "simulation_run", "simulation_snapshot_get", "smart_form_reference_grep", "smart_form_reference_read", "chart_data_get"} {

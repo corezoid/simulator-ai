@@ -67,10 +67,10 @@ func keepConsoleCore(s *server.MCPServer) {
 // idempotentTools are console writes whose repeat returns the same result and changes nothing more.
 // chat_open is not: a group chat is new on every call.
 // graph_build repeats safely under its operationId.
-var idempotentTools = map[string]bool{"account_pair_create": true, "account_create": true, "form_account_create": true, "graph_build": true}
+var idempotentTools = map[string]bool{"account_pair_create": true, "account_create": true, "form_account_create": true, "graph_build": true, "trigger_bind": true, "trigger_unbind": true, "trigger_update": true}
 
 // destructiveTools delete what they touch; clients may ask for confirmation on this hint.
-var destructiveTools = map[string]bool{"edges_by_nodes_delete": true, "layer_prune_long_edges": true, "access_rules_save": true, "graph_build_delete": true}
+var destructiveTools = map[string]bool{"edges_by_nodes_delete": true, "layer_prune_long_edges": true, "access_rules_save": true, "graph_build_delete": true, "trigger_unbind": true}
 
 // maxConsoleInput keeps one tool call, and so its request, under sim-api's 1 MiB JSON-RPC body
 // limit; Smart Form file batches are the largest inputs.
