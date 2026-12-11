@@ -33,10 +33,19 @@ Prefer it to a chain of `actor_get` + `graph_get` + `accounts_list` + `reactions
 ## Where is it mentioned
 
 `actor_backlinks_get {actorId}`: `incoming` edges by type, and `mentions` — actors and comments
-whose text names it (`[actor=<id>]`), each with a `snippet`; a comment also names the actor it
+that link it as a chip (`[actor=<id>]`), each with a `snippet`; a comment also names the actor it
 stands under (`rootActorId`, `rootTitle`): that is where it was said. Page with
-`mentionsOffset: mentionsNextOffset`. Answer with the actor (or the comment's actor) and the
-snippet; do not walk `reactions_list` actor by actor to find mentions.
+`mentionsOffset: mentionsNextOffset`.
+
+A name typed as plain text is not a chip, so also search the text: `search_all {query: "<name>",
+filters: ["actors"], fields: ["id", "title", "description"]}` (or `actors_search` with `searchType:
+"text"` and the same `fields`: its default semantic search may leave comments out). A comment comes
+back titled `Event reaction: <actor id> #…` with its text in `description`; that id is the actor it
+stands under (`actor_get` names it). The text search matches word starts and may miss other word
+forms: search the stem («Дельт» finds «Дельта» and «Дельти»). Say "not mentioned" only after both.
+
+Answer with the actor (or the comment's actor) and the snippet; do not walk `reactions_list` actor
+by actor to find mentions.
 
 **AI Console dialogs** (Events actors of the console's own conversations) mention everything the
 person talked about. The searches, the card, the mentions and the walks leave them out (on a

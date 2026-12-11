@@ -98,8 +98,9 @@ it. Closing a hole on a layer with a real actor is `hole_close` (`simulator-ai-g
 
 ## Search and filter
 
-- `actors_search {query, formId?, searchType?}`: by title or fragment; `searchType: "semantic"`
-  for meaning. `search_all` searches users and actors in one call; `layer_actors_search` one layer.
+- `actors_search {query, formId?, searchType?}`: by title or fragment; semantic by default where
+  the installation has it, `searchType: "text"` for words (by their start) and comment text. `search_all`
+  searches users and actors in one call; `layer_actors_search` one layer.
 - `actors_filter {formId, queryData, ...}`: a template's actors by field values, MongoDB-like:
   `{"status":"paid","amount":{"$gte":1000}}`. Also `linkedToActorId` (connected by a hierarchy
   edge, either direction), `ownerIds`, `from`/`to` (Unix seconds), `starred`, `search`
