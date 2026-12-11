@@ -108,9 +108,9 @@ type buildReply struct {
 	Hint string `json:"hint,omitempty"`
 }
 
-// unlinkedHint answers a finished call that drew two or more nodes and no edge. It speaks of the
-// call, not the layer, and is not an error: unrelated nodes are a valid request.
-const unlinkedHint = "This call drew no edges: nodes without edges are a list, not a graph. If the nodes are related and no actor field already links them, add the edges: graph_build with edges only and this operationId in use."
+// unlinkedHint answers a finished call that drew two or more nodes and no edge: a neutral next step,
+// not an error, since unrelated nodes are a valid request.
+const unlinkedHint = "No edges in this call. To link these nodes: graph_build {layerId, use: [this operationId], edges}."
 
 func buildHint(in buildInput, res publicapi.GraphBuildResult) string {
 	if res.Done && len(in.Nodes) >= 2 && len(in.Edges) == 0 {

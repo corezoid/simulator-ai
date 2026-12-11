@@ -218,15 +218,14 @@ is gone, a note over the limit), cleared with an `actor/update` of that key only
 draws them; `edge_type/get` per edge type; `actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create`
 for `newLayer`: a new operation whose title a visible layer already has (spaces and case aside) builds nothing and answers
 `done: false`, `existingLayerId` (the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
-A finished call with two or more nodes and no `edges` answers a `hint` (not an error): nodes without edges are a list,
-not a graph; related nodes that no actor field links get their edges in an edges-only call naming this operation in `use`.
 Delete: the layer read,
 then `batch`es of `actor/delete`.
 
 **Input:** nodes and edges are short tuples (`[key, title]`, `[from, to, name?]`) or objects; call-level `formId`,
 `kind` and `edgeType` are defaults. **Result:** `done`, `layerId`, `nodes`/`edges` `{total, done, existing}`, `area`,
 `ids` only for the keys asked for; `chunks` (runs of batches by outcome), `error` and `resume`
-only when something is left to build. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
+only when something is left to build. A finished call of two or more nodes and no `edges` adds a `hint`
+(not an error): the edges-only `graph_build` that would link them. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
 `gb:<operationId>:<key>` (unique within its template) and stays out of the recent list; a repeated call builds only
 the keys that are not on the layer. Layouts: ranks top to bottom with every node's children in a block under it (rank order by
 barycentre; more than six childless children fold into a near-square block; a row wider than `rowCells` is narrowed,
