@@ -43,6 +43,7 @@ func addDashboard(s *server.MCPServer, c *publicapi.Client) {
 		if err != nil {
 			return failure(err), nil
 		}
+		in.From, in.To = msDate(in.From), msDate(in.To)
 		v, err := c.GetDashboard(ctx, in)
 		if err != nil {
 			return failure(err), nil
