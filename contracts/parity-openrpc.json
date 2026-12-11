@@ -6028,7 +6028,7 @@
      "name": "title",
      "required": true,
      "schema": {
-      "description": "New file name; the original extension is appended when missing",
+      "description": "New file name; trimmed at both ends, the file's extension is kept. See the method description for what counts as the extension and which names are refused",
       "type": "string"
      }
     }

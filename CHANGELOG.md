@@ -39,6 +39,10 @@
   (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
   access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
   more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
+- CE-16369: `attachment_update` and the attachments skill say how sim-api's `attachment/update` now treats a new
+  name: it is trimmed, keeps the file's extension without doubling it, and a blank name is refused
+  (`invalidParams`) with the old name kept. `contracts/parity-openrpc.json` re-pins the `title` param text of
+  `attachment/update` at sim-api develop `1b7bddf3` (record `attachmentRename` in `parity-source.json`).
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
