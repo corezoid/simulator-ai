@@ -45,7 +45,6 @@ func TestDatesInSecondsSentAsMs(t *testing.T) {
 		{"accounts_list", `{"actorId":"a","nameId":"n","from":1743465600,"to":1743465599999}`, "account_actor/list", `"from":1743465600000,"to":1743465599999`},
 		{"transactions_filter", `{"from":1743465600,"to":1746057599}`, "transaction/filter", `"from":1743465600000,"to":1746057599000`},
 		{"history_list", `{"objType":"actor","objId":"a","from":0,"to":1743465599}`, "history/list", `"from":0,"to":1743465599000`},
-		{"transaction_create", `{"accountId":"row","amount":1,"ref":"r","originalDate":1741996800}`, "transaction/create", `"originalDate":1741996800000`},
 		{"chart_data_get", `{"chartId":"c","from":1743465600,"to":1746057599}`, "dashboard/get", `"from":1743465600000,"to":1746057599000`},
 	} {
 		*calls = nil
@@ -72,8 +71,9 @@ var msParam = regexp.MustCompile(`(?i)\bms\b|millisecond`)
 var secondsParam = regexp.MustCompile(`(?i)\bseconds?\b`)
 
 // notMsDates are params documented in ms that are not converted: transaction_get matches createdAt
-// exactly, so a date in seconds finds nothing either way.
-var notMsDates = []string{"transaction_get.createdAt"}
+// exactly, so a date in seconds finds nothing either way; sim-api itself reads an originalDate up to
+// INT32_MAX as seconds (e_transaction.NormalizeOriginalDate).
+var notMsDates = []string{"transaction_get.createdAt", "transaction_create.originalDate", "transaction_by_actor_ref_create.originalDate"}
 
 // Every integer param a tool documents in ms is converted from seconds and says so; every param the
 // note names is an integer the schema does not document in seconds.
