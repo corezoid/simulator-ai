@@ -233,7 +233,7 @@ func (c *Client) checkTrigger(ctx context.Context, id, valueType string) error {
 		return fmt.Errorf("actor %s is not a trigger (an actor of the AccountTriggers template); a call's trigger is its actorIdInit", id)
 	}
 	if was := optionValue(actor.Data.ValueType); was != "" && triggerWatches(was) != triggerWatches(valueType) {
-		return fmt.Errorf("trigger %s is a %s trigger, which watches %s; its bindings would never fire a %s trigger: create a new one instead", id, was, triggerWatches(was), valueType)
+		return fmt.Errorf("trigger %s is a %s trigger, which watches %s, and keeps that kind (its bindings would never fire a %s trigger): create a new one instead", id, was, triggerWatches(was), valueType)
 	}
 	return nil
 }
@@ -249,14 +249,14 @@ func optionValue(raw json.RawMessage) string {
 	return value
 }
 
-// bindingRefused explains an access refusal of a binding write: the write sends back every trigger
-// already bound to the target, and sim-api checks view on each, so one the caller cannot see blocks
-// every change of that target.
+// bindingRefused explains an access refusal of a binding write. Besides the rights on the target,
+// the write sends back every trigger already bound there and sim-api checks view on each, so one the
+// caller cannot see blocks every change of that target.
 func bindingRefused(err error) error {
 	var api *APIError
 	if errors.As(err, &api) && api.Reason == "accessDenied" {
-		return fmt.Errorf("%w (a binding write sends back every trigger already bound to the target, and each must be one you can view: "+
-			"a trigger someone else bound there and did not share blocks it; its owner must share it with you)", err)
+		return fmt.Errorf("%w (either the rights on the target are missing — modify on the pair, view on the actor — or a trigger already "+
+			"bound to the target is one you cannot view: the write sends back every one, so its owner must share it with you)", err)
 	}
 	return err
 }
