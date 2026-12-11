@@ -218,6 +218,8 @@ is gone, a note over the limit), cleared with an `actor/update` of that key only
 draws them; `edge_type/get` per edge type; `actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create`
 for `newLayer`: a new operation whose title a visible layer already has (spaces and case aside) builds nothing and answers
 `done: false`, `existingLayerId` (the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
+A finished call with two or more nodes and no `edges` answers a `hint` (not an error): nodes without edges are a list,
+not a graph; related nodes that no actor field links get their edges in an edges-only call naming this operation in `use`.
 Delete: the layer read,
 then `batch`es of `actor/delete`.
 

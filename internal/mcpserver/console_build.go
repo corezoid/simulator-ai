@@ -101,11 +101,30 @@ const (
 	buildDeleteDetails = "Delete the actors a graph_build operationId created on a layer, with their placements and edges; a layer it created stays. Destructive: run dryRun (counts only) first and confirm with the user."
 )
 
+// buildReply is graph_build's answer: the run's result and, for nodes built without an edge, a hint.
+// buildOutput leaves additional properties open, so the hint costs the catalog no bytes.
+type buildReply struct {
+	publicapi.GraphBuildResult
+	Hint string `json:"hint,omitempty"`
+}
+
+// unlinkedHint answers a finished call that drew two or more nodes and no edge. It speaks of the
+// call, not the layer, and is not an error: unrelated nodes are a valid request.
+const unlinkedHint = "This call drew no edges: nodes without edges are a list, not a graph. If the nodes are related and no actor field already links them, add the edges: graph_build with edges only and this operationId in use."
+
+func buildHint(in buildInput, res publicapi.GraphBuildResult) string {
+	if res.Done && len(in.Nodes) >= 2 && len(in.Edges) == 0 {
+		return unlinkedHint
+	}
+	return ""
+}
+
 // addGraphBuild registers graph_build and the removal of what one operation built.
 func addGraphBuild(s *server.MCPServer, c *publicapi.Client) {
 	addConsoleTool(s, mcp.WithRawOutputSchema(json.RawMessage(buildOutput)), "graph_build", buildDescription, buildSchema, true,
-		func(ctx context.Context, in buildInput) (publicapi.GraphBuildResult, error) {
-			return graphBuild(ctx, c, in)
+		func(ctx context.Context, in buildInput) (buildReply, error) {
+			res, err := graphBuild(ctx, c, in)
+			return buildReply{GraphBuildResult: res, Hint: buildHint(in, res)}, err
 		})
 	addConsoleTool(s, mcp.WithRawOutputSchema(json.RawMessage(`{"type":"object","properties":{"found":{"type":"integer"},"deleted":{"type":"integer"}}}`)), "graph_build_delete", buildDeleteDetails, buildDeleteSchema, true, c.DeleteGraphBuild)
 }
