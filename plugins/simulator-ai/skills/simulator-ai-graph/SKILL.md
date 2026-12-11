@@ -36,12 +36,13 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
   draws a second one, so place that one instead); to remove or re-point such an edge,
   change the field with `actor_update` (the edge deletes refuse it).
-- **Edges are part of the default result.** When you put related actors on a layer, create the
-  edges between them and place them too, unless the user asks otherwise, an actor field already
-  draws that edge (place the field's edge instead), or the nodes are charts, labels or pictures.
-  An edge is a workspace object, not part of the layer, and a tree type such as `hierarchy`
-  refuses a second parent: draw the relationships the user stated or the content makes plain
-  (steps of a process, a parent and its parts), and ask when a relationship is not stated.
+- **Edges are part of the default result.** When you put actors on a layer, create and place
+  the edges for the relationships the user states or the content makes plain (steps of a
+  process, a parent and its parts), unless the user asks otherwise or the nodes are charts,
+  labels or pictures. An actor field already creates its edge but does not place it: place that
+  edge, do not create another (field edge above). An edge is a workspace object, not part of
+  the layer, and tree types (`isTree` in `ontology_get`) refuse a second parent: ask when a
+  relationship is unclear.
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.
   Closing one is its own operation (section Holes), never a new actor drawn over it.
@@ -203,7 +204,7 @@ the block (`smart_form_components {types: ["GraphEditor"]}` for its props) and r
 
 One call creates the actors, places them and creates and draws the edges. You name nodes by
 your own `key`; no actor ids, `laId`s or coordinates. Pass `edges` for the relationships
-between the nodes (The model, "Edges are part of the default result"); a call of two or more
+between the nodes ("Edges are part of the default result" above); a call of two or more
 nodes without them answers a `hint`.
 
 1. **Kinds** (flowchart only): `flowchart_blocks_list {query?}` → `blockId`s (`startStop`,

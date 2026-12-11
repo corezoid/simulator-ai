@@ -24,9 +24,9 @@ Workspace
 ```
 
 - A graph is actors (nodes) and the edges between them, placed on a layer; nodes without edges
-  are a list, not a graph. Put related actors on a layer with their edges by default, unless the
-  user asks otherwise or an actor field already draws that edge; ask when a relationship is not
-  stated (`simulator-ai-graph`, "Edges are part of the default result").
+  are a list. Create and place the edges the user states or the content makes plain (process
+  steps, a parent and its parts) unless told otherwise; an actor field already creates its edge:
+  place it, do not create another; ask when unclear (`simulator-ai-graph`).
 - An actor's `data` is keyed by its template's field ids (`simulator-ai-actors`).
 - System templates (Events, Layers, Graphs, Scripts, ...) have different ids per workspace:
   look them up with `forms_list {type: "system", query}`.
