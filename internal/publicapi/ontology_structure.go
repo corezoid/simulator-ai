@@ -150,19 +150,16 @@ func (c *Client) drawEdges(ctx context.Context, b *GraphBuild, later []laterEdge
 		return fmt.Errorf("the structure is written; reading the layer's edges to draw them failed (repeat the patch): %w", err)
 	}
 	var missing []GraphPlacementItem
-	stale := map[string][]int64{}
+	var stale []placementDelete
 	for i, l := range later {
 		already, loose := drawn.draw(ids[i], l.src, l.dst)
-		if already {
-			continue
-		}
-		src, dst := l.src, l.dst
-		missing = append(missing, GraphPlacementItem{Action: "create", Data: GraphPlacementData{ID: ids[i], Type: "edge", LaIDSource: &src, LaIDTarget: &dst}})
-		if len(loose) > 0 {
-			stale[ids[i]] = loose
+		stale = append(stale, loose...)
+		if !already {
+			src, dst := l.src, l.dst
+			missing = append(missing, GraphPlacementItem{Action: "create", Data: GraphPlacementData{ID: ids[i], Type: "edge", LaIDSource: &src, LaIDTarget: &dst}})
 		}
 	}
-	if len(missing) == 0 {
+	if len(missing)+len(stale) == 0 {
 		return nil
 	}
 	if _, err = call[layerManageAnyRequest, GraphCreatedPlacements](ctx, c, "graph/layer/actors/manage", drawRequest(c, b.LayerID, missing, stale)); err != nil {

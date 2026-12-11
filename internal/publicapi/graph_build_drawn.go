@@ -46,37 +46,34 @@ func (r *buildRun) drawnEdges(ctx context.Context) (*layerEdges, error) {
 // empty says the layer holds no edge placement, so nothing can be there twice.
 func (l *layerEdges) empty() bool { return len(l.drawn) == 0 && len(l.loose) == 0 }
 
-// draw answers whether the edge is already drawn between these two node placements; if not it is
-// counted drawn from now on and the edge's unanchored placements are handed over for removal.
-func (l *layerEdges) draw(edge string, src, dst int64) (already bool, stale []int64) {
-	key := edgeAnchor{edge, src, dst}
-	if l.drawn[key] {
-		return true, nil
+// draw answers whether the edge is already drawn between these two node placements (from now on it
+// is) and hands over, once per edge, its unanchored placements for removal: drawn or not, a repeat
+// heals the layer that counts a placement the editor does not show.
+func (l *layerEdges) draw(edge string, src, dst int64) (already bool, stale []placementDelete) {
+	for _, laID := range l.loose[edge] {
+		gone := placementDelete{Action: "delete"}
+		gone.Data.ID, gone.Data.Type, gone.Data.LaID = edge, "edge", laID
+		stale = append(stale, gone)
 	}
-	l.drawn[key] = true
-	stale = l.loose[edge]
 	delete(l.loose, edge)
-	return false, stale
+	key := edgeAnchor{edge, src, dst}
+	already, l.drawn[key] = l.drawn[key], true
+	return already, stale
 }
 
 // drawRequest is one graph/layer/actors/manage call that draws the edges and, in the same
-// transaction (sim-api applies deletes first), removes the unanchored placements they replace. The
+// transaction (sim-api applies deletes first), removes the unanchored placements of those edges. The
 // removals give way when the call is full: an unanchored placement left behind is not drawn anyway.
-func drawRequest(c *Client, layerID string, creates []GraphPlacementItem, stale map[string][]int64) layerManageAnyRequest {
-	out := layerManageAnyRequest{AccID: c.workspace(), ActorID: layerID, Items: make([]any, 0, len(creates))}
+func drawRequest(c *Client, layerID string, creates []GraphPlacementItem, stale []placementDelete) layerManageAnyRequest {
+	out := layerManageAnyRequest{AccID: c.workspace(), ActorID: layerID, Items: make([]any, 0, len(creates)+len(stale))}
 	for _, item := range creates {
 		out.Items = append(out.Items, item)
 	}
-	for _, item := range creates {
-		for _, laID := range stale[item.Data.ID] {
-			if len(out.Items) >= maxLayerItems {
-				return out
-			}
-			gone := placementDelete{Action: "delete"}
-			gone.Data.ID, gone.Data.Type, gone.Data.LaID = item.Data.ID, "edge", laID
-			out.Items = append(out.Items, gone)
+	for _, gone := range stale {
+		if len(out.Items) >= maxLayerItems {
+			break
 		}
-		delete(stale, item.Data.ID)
+		out.Items = append(out.Items, gone)
 	}
 	return out
 }

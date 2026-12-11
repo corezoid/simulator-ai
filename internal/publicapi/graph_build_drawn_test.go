@@ -135,3 +135,39 @@ func TestGraphBuildKeepsAPlacementBetweenOtherCopies(t *testing.T) {
 		}
 	}
 }
+
+// An edge already drawn between its node placements and also kept on the layer without anchors
+// (the editor counts 3 links and draws 2 lines): a repeat removes the unanchored copy, places
+// nothing new, and the next repeat sends no manage at all.
+func TestGraphBuildRemovesLooseCopyOfADrawnEdge(t *testing.T) {
+	ctx := context.Background()
+	c, f := fakeClient(t)
+	target := GraphBuildTarget{LayerID: "L", OperationID: "op-3"}
+	in := GraphBuildInput{Nodes: gridNodes("n", 2, GraphPoint{}), Edges: []BuildEdge{{From: "n0", To: "n1"}}}
+	if out := build(t, c, target, in); !out.Done || out.Edges.Done != 1 {
+		t.Fatalf("%+v", out)
+	}
+	drawn := anchoredOnce(t, f, "L")
+	if _, err := call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
+		"items": []any{map[string]any{"action": "create", "data": map[string]any{"id": drawn.Edge, "type": "edge"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	for i, wantItems := range []int{1, 0} {
+		before := len(f.Calls())
+		if out := build(t, c, target, in); !out.Done || out.Edges.Existing != 1 || out.Edges.Done != 0 {
+			t.Fatalf("call %d: %+v", i, out)
+		}
+		var manages []simfake.Call
+		for _, sent := range f.Calls()[before:] {
+			if sent.Method == "graph/layer/actors/manage" {
+				manages = append(manages, sent)
+			}
+		}
+		if wantItems == 0 && len(manages) != 0 || wantItems > 0 && (len(manages) != 1 || manages[0].Items != wantItems) {
+			t.Fatalf("call %d: manage requests %+v", i, manages)
+		}
+		if kept := anchoredOnce(t, f, "L"); kept != drawn {
+			t.Fatalf("call %d: the drawn placement changed: %+v, was %+v", i, kept, drawn)
+		}
+	}
+}

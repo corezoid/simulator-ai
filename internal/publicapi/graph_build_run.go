@@ -289,7 +289,7 @@ func (r *buildRun) end(e buildEnd) buildPlaced {
 
 // drawChunk creates a batch of edges and draws those the layer does not show between their node
 // placements; it answers how many were already drawn. A placement of the edge that lacks an anchor
-// (stored and counted, never drawn) is not a drawn edge: the anchored one replaces it.
+// (stored and counted, never drawn) is not a drawn edge: it is removed in the same call.
 func (r *buildRun) drawChunk(ctx context.Context, creates []atomicItem, place layerManageRequest, drawn *layerEdges) (int, error) {
 	c := r.b.c
 	if drawn.empty() {
@@ -301,7 +301,7 @@ func (r *buildRun) drawChunk(ctx context.Context, creates []atomicItem, place la
 		return 0, err
 	}
 	var missing []GraphPlacementItem
-	stale := map[string][]int64{}
+	var stale []placementDelete
 	for j, raw := range results {
 		var edge buildCreated
 		if json.Unmarshal(raw, &edge) != nil || edge.ID == "" {
@@ -309,16 +309,13 @@ func (r *buildRun) drawChunk(ctx context.Context, creates []atomicItem, place la
 		}
 		item := place.Items[j]
 		already, loose := drawn.draw(edge.ID, *item.Data.LaIDSource, *item.Data.LaIDTarget)
-		if already {
-			continue
-		}
-		item.Data.ID = edge.ID
-		missing = append(missing, item)
-		if len(loose) > 0 {
-			stale[edge.ID] = loose
+		stale = append(stale, loose...)
+		if !already {
+			item.Data.ID = edge.ID
+			missing = append(missing, item)
 		}
 	}
-	if len(missing) > 0 {
+	if len(missing)+len(stale) > 0 {
 		if _, err = call[layerManageAnyRequest, GraphCreatedPlacements](ctx, c, "graph/layer/actors/manage", drawRequest(c, place.ActorID, missing, stale)); err != nil {
 			return 0, err
 		}
