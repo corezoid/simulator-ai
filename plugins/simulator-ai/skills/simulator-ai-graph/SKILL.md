@@ -445,7 +445,8 @@ Both need the `import_export:management` workspace permission.
   request take what is linked to them; the archive is the union, in any order. Set
   `ops.followExternalLinks: true` only when the user wants linked objects outside the graph too:
   it follows links transitively and can reach far beyond the graph, so that run (like an export
-  of an actor that is not a graph) fails with `exportTooLarge` past 20 000 objects.
+  of an actor that is neither a graph nor a layer) fails with `exportTooLarge` past 20 000 objects
+  (the default; a deployment can change it).
   `allWorkspace` has no such limit: it is meant to take everything.
 - **Import.** The archive's `fileName`: an export's `details.file.fileName`, or a file the user
   gives you, uploaded with `graph_file_upload {fileName: "<name>.graph", content: <base64>}`
