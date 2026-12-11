@@ -45,7 +45,7 @@ type parityTool struct {
 	// Describe replaces the descriptions of these method params (a limit the plugin handles).
 	Describe map[string]string
 	// MsDates are integer params the backend reads as Unix milliseconds: a value in seconds is
-	// sent in ms (see datesToMs), silently.
+	// sent in ms (see datesToMs), silently. A stopgap until sim-api CE-16525 does the same.
 	MsDates []string
 }
 
