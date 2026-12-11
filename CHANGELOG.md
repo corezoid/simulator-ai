@@ -21,10 +21,10 @@
   binding is read back and triggers someone else unbound meanwhile come back as `lost`. `trigger_update` replaces the
   configuration (an `endDate` ends the trigger), `trigger_bind` / `trigger_unbind` change one trigger of a target.
   `trigger_calls_list` / `trigger_calls_count` read what triggers called (sim-api `trigger/calls/filter` and its new
-  `…/filter/count`), `trigger_call_resend` sends a recorded call again. The six binding tools are in
-  `triggers` too (they stay in `finance_setup` while a router without the group routes there). Needs sim-api with the trigger call methods public; their pin comes from the sim-api
-  feature branch until it lands in develop.
-
+  `…/filter/count`; a `from`/`to` in Unix seconds is sent in ms, as on the ledger reads), `trigger_call_resend` sends
+  a recorded call again. The six binding tools are in `triggers` too (they stay in `finance_setup` while a router
+  without the group routes there). Needs sim-api with the trigger call methods public; their pin comes from the
+  sim-api feature branch until it lands in develop.
 - CE-16524 correction: `graph_export_create` and the graph skill said a whole-workspace export (`allWorkspace`) fails
   with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
   everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor

@@ -46,6 +46,7 @@ func TestDatesInSecondsSentAsMs(t *testing.T) {
 		{"accounts_list", `{"actorId":"a","nameId":"n","from":1740787200,"to":1743465599999}`, "account_actor/list", map[string]string{"from": "1740787200000", "to": "1743465599999"}},
 		{"transactions_filter", `{"from":1743465600,"to":1746057599}`, "transaction/filter", map[string]string{"from": "1743465600000", "to": "1746057599000"}},
 		{"history_list", `{"objType":"actor","objId":"a","from":0,"to":1743465599}`, "history/list", map[string]string{"from": "0", "to": "1743465599000"}},
+		{"trigger_calls_list", `{"from":1743465600,"to":1746057599999}`, "trigger/calls/filter", map[string]string{"from": "1743465600000", "to": "1746057599999"}},
 		{"chart_data_get", `{"chartId":"c","from":1743465600,"to":1746057599}`, "dashboard/get", map[string]string{"from": "1743465600000", "to": "1746057599000"}},
 	} {
 		*calls = nil
