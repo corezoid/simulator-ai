@@ -72,8 +72,8 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    does: without it they cannot open the graph; with a cascade they would get every other layer.
 3. **Count other people's objects before the call**: the shared actor, the parent graph of
    step 2, the layers and the placed actors. Owner = `ownerId`, else `userId`. Without
-   `graph_get` or `layer_get` among your tools you can neither count nor find the parent
-   graph: say so and ask.
+   `graph_get` you cannot find the layers or the parent graph; without `layer_get` or
+   `layer_placements_list` you cannot count placed actors: say so and ask.
    - Layers of a graph, with their owners: `graph_get {actorId: <graph id>, fields: ["id",
      "title", "formId", "ownerId", "userId"]}` (hierarchy edges to actors of the Layers
      template). It returns 200 edges by default: page with `limit`/`offset` until a page is
@@ -94,7 +94,7 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
      userId. With an API key, no `whoami`, or any doubt, count every owner as someone else,
      the named person included.
    - Tell the user how many layers and actors belong to other owners: each owner gets one
-     e-mail per changed object, `isNotify` does not stop it. **Ask first whenever that count
+     e-mail and in-app notice per changed object, `isNotify` does not stop it. **Ask first whenever that count
      is 1 or more, or you could not count**, and always before sharing with a group.
 4. **One call:** `access_rules_save {objType: "actor", objId, rules: [...]}`, no `isNotify`.
 5. **Verify; nothing reports the cascade.** Its result covers only the named actor and the
@@ -102,8 +102,12 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    actors (first, last, one per other owner). Report what is not covered: denied or skipped
    actors, nested layers, accounts. If rules are still missing, read again before re-sharing.
 6. **Actors added later** are not covered. Share each new actor directly (`objType: "actor"`;
-   a plain actor does not cascade, and its template gets no `view`). Sharing the graph or layer
-   again instead rewrites the subject's `view`/`modify`/`remove` on every placed actor: it
+   a plain actor does not cascade); count the new ones owned by someone else and ask as in
+   step 3. A direct share gives no `view` on the actor's template: if the subject holds no rule
+   there, give `view` on it (`objType: "formTemplate"`, never `templateActors`, which opens
+   every actor of the template). Sharing the graph or layer again instead rewrites the
+   subject's `view`/`modify`/`remove` on every placed actor you hold a rule on (every one, for
+   a workspace owner): it
    gives back rules an owner removed there and lowers rules raised there, and e-mails the
    owners of the actors it changes. Do that only after saying so and asking. A placement alone
    only gives `view` on an actor of a default template that the placer may modify, to people
