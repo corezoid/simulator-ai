@@ -40,32 +40,42 @@ func TestSecondsToMs(t *testing.T) {
 // backend receives ms on the plain and the windowed (Around) paths, and chart_data_get too.
 func TestDatesInSecondsSentAsMs(t *testing.T) {
 	send, calls := parityServer(t, "console-full")
-	for _, tc := range []struct{ tool, args, method, want string }{
-		{"account_by_id_get", `{"accountId":"row","to":1743465599}`, "account_actor/by-id/get", `"to":1743465599000`},
-		{"accounts_list", `{"actorId":"a","nameId":"n","from":1743465600,"to":1743465599999}`, "account_actor/list", `"from":1743465600000,"to":1743465599999`},
-		{"transactions_filter", `{"from":1743465600,"to":1746057599}`, "transaction/filter", `"from":1743465600000,"to":1746057599000`},
-		{"history_list", `{"objType":"actor","objId":"a","from":0,"to":1743465599}`, "history/list", `"from":0,"to":1743465599000`},
-		{"chart_data_get", `{"chartId":"c","from":1743465600,"to":1746057599}`, "dashboard/get", `"from":1743465600000,"to":1746057599000`},
+	for _, tc := range []struct {
+		tool, args, method string
+		want               map[string]string // a param absent from want must not be sent
+	}{
+		{"account_by_id_get", `{"accountId":"row","to":1743465599}`, "account_actor/by-id/get", map[string]string{"to": "1743465599000"}},
+		{"accounts_list", `{"actorId":"a","nameId":"n","from":1740787200,"to":1743465599999}`, "account_actor/list", map[string]string{"from": "1740787200000", "to": "1743465599999"}},
+		{"transactions_filter", `{"from":1743465600,"to":1746057599}`, "transaction/filter", map[string]string{"from": "1743465600000", "to": "1746057599000"}},
+		{"history_list", `{"objType":"actor","objId":"a","from":0,"to":1743465599}`, "history/list", map[string]string{"from": "0", "to": "1743465599000"}},
+		{"chart_data_get", `{"chartId":"c","from":1743465600,"to":1746057599}`, "dashboard/get", map[string]string{"from": "1743465600000", "to": "1746057599000"}},
 	} {
 		*calls = nil
 		send(fmt.Sprintf(`"method":"tools/call","params":{"name":%q,"arguments":%s}`, tc.tool, tc.args))
-		var sent string
+		var sent map[string]json.RawMessage
 		for _, c := range *calls {
 			if c.Method == tc.method {
-				b, _ := json.Marshal(c.Params)
-				sent = string(b)
+				sent = c.Params
 			}
 		}
-		for _, w := range strings.Split(tc.want, ",") {
-			if !strings.Contains(sent, w) {
-				t.Errorf("%s sent %s, want %s", tc.tool, sent, w)
+		if sent == nil {
+			t.Errorf("%s made no %s call", tc.tool, tc.method)
+			continue
+		}
+		for _, k := range []string{"from", "to"} {
+			if got := string(sent[k]); got != tc.want[k] {
+				t.Errorf("%s sent %s %q, want %q", tc.tool, k, got, tc.want[k])
 			}
 		}
 	}
 }
 
-// msParam is a param description that names Unix milliseconds.
-var msParam = regexp.MustCompile(`(?i)\bms\b|millisecond`)
+// msParam is a param description that names Unix milliseconds; momentWords keeps the ones about a
+// moment (a window bound, a timestamp, a date), so a duration in ms is not taken for a date.
+var (
+	msParam     = regexp.MustCompile(`(?i)\bms\b|millisecond`)
+	momentWords = regexp.MustCompile(`(?i)\bunix\b|timestamp|window|\bdate\b|\btime\b`)
+)
 
 // secondsParam is a param description that names Unix seconds (not milliseconds).
 var secondsParam = regexp.MustCompile(`(?i)\bseconds?\b`)
@@ -99,7 +109,7 @@ func TestMsDatesCoverDocumentedParams(t *testing.T) {
 				noted = strings.Split(m[1], "/")
 			}
 			for k, p := range schema.Properties {
-				documented := p.Type == "integer" && msParam.MatchString(p.Description) && !slices.Contains(notMsDates, name+"."+k)
+				documented := p.Type == "integer" && msParam.MatchString(p.Description) && momentWords.MatchString(p.Description) && !slices.Contains(notMsDates, name+"."+k)
 				if documented != slices.Contains(noted, k) {
 					t.Errorf("%s %s.%s: documented in ms %v, converted %v (%q)", profile, name, k, documented, !documented, p.Description)
 				}
