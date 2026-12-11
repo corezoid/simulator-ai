@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `layer_actors_search` said it searches by title; sim-api matches the word starts of the title and the description
+  (and an exact ref), so a hit whose title lacks the query was read as a wrong match. The description says so, at the
+  same length.
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
