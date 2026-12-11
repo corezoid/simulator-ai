@@ -201,9 +201,15 @@ type AttachmentContent struct {
 	Pages [][]byte `json:"-"` // JPEG
 }
 
+// storageKey says where the storage key of a file comes from: a title or an id sent in its place
+// finds no file.
+const storageKey = "send the storage key (the fileName in the request's Attachments, or from attachments_by_actor_list, attachments_list or attachment_upload), not the file's title or id"
+
 // ReadAttachment downloads a file by its storage key (fileName). A file ufs is still scanning is
 // retried with backoff: sim-api's own route answers 425, a stand serving the route from ufs 404
-// (also for a quarantined file); sim-api answers 403 for a quarantined one, never served.
+// (also for a quarantined file); sim-api and pong answer 403 with "quarantined" in the body for a
+// quarantined one, never served. A stand serving the route straight from S3 answers a missing key
+// with 403 AccessDenied (seen on mw): that is the wrong key, not a quarantine.
 func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (AttachmentContent, error) {
 	if e := consoleOnly(c); e != nil {
 		return AttachmentContent{}, e
@@ -241,11 +247,18 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 		case http.StatusOK:
 			return readContent(in.FileName, in.Offset, resp)
 		case http.StatusNotFound:
-			return AttachmentContent{}, errors.New("no such file, or its antivirus scan has not finished (or it is quarantined) on a stand serving files from ufs; try again later")
+			return AttachmentContent{}, errors.New("no file under this fileName yet: a file uploaded a moment ago may still be in its antivirus scan (try again later); otherwise " + storageKey)
 		case http.StatusTooEarly:
 			return AttachmentContent{}, errors.New("the antivirus scan of the file has not finished; try again later")
 		case http.StatusForbidden:
-			return AttachmentContent{}, errors.New("the file is quarantined by the antivirus and is never served")
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			switch {
+			case strings.Contains(string(body), "quarantined"):
+				return AttachmentContent{}, errors.New("the file is quarantined by the antivirus and is never served")
+			case strings.Contains(string(body), "<Code>AccessDenied</Code>"):
+				return AttachmentContent{}, errors.New("no file under this fileName: " + storageKey)
+			}
+			return AttachmentContent{}, errors.New("refused (http 403): a wrong storage key, or a file the antivirus quarantined; " + storageKey)
 		}
 		return AttachmentContent{}, fmt.Errorf("download failed (http %d)", resp.StatusCode)
 	}
