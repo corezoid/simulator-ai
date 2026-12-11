@@ -94,8 +94,9 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
      userId. With an API key, no `whoami`, or any doubt, count every owner as someone else,
      the named person included.
    - Tell the user how many layers and actors belong to other owners: each owner gets one
-     e-mail and in-app notice per changed object, `isNotify` does not stop it. **Ask first whenever that count
-     is 1 or more, or you could not count**, and always before sharing with a group.
+     e-mail and in-app notice per changed object, `isNotify` does not stop it. **Ask first
+     whenever that count is 1 or more, or you could not count**, and always before sharing
+     with a group.
 4. **One call:** `access_rules_save {objType: "actor", objId, rules: [...]}`, no `isNotify`.
 5. **Verify; nothing reports the cascade.** Its result covers only the named actor and the
    background task cannot be polled. After a short wait read `access_rules_get` on a few placed
@@ -105,13 +106,13 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    a plain actor does not cascade); count the new ones owned by someone else and ask as in
    step 3. A direct share gives no `view` on the actor's template: if the subject holds no rule
    there, give `view` on it (`objType: "formTemplate"`, never `templateActors`, which opens
-   every actor of the template). Sharing the graph or layer again instead rewrites the
-   subject's `view`/`modify`/`remove` on every placed actor you hold a rule on (every one, for
-   a workspace owner): it
-   gives back rules an owner removed there and lowers rules raised there, and e-mails the
-   owners of the actors it changes. Do that only after saying so and asking. A placement alone
-   only gives `view` on an actor of a default template that the placer may modify, to people
-   who hold their own `view` rule on the layer.
+   every actor of the template; it needs modify on the template, so if refused, tell the user).
+   Sharing the graph or layer again instead rewrites the subject's `view`/`modify`/`remove` on
+   every placed actor you hold a rule on (every one, for a workspace owner): it gives back rules
+   an owner removed there and lowers rules raised there, and e-mails the owners of the actors it
+   changes. Do that only after saying so and asking. A placement alone only gives `view` on an
+   actor of a default template that the placer may modify, to people who hold their own `view`
+   rule on the layer.
 7. **Approvers, signers, executors:** grant `sign`/`ds`/`execute` on each actor itself.
 8. **Revoking cascades too.** `remove`, all-false privileges or `mode: "replace"` on a graph or
    a layer also takes the subject's `view`/`modify`/`remove` off every contained actor you
