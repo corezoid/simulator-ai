@@ -80,8 +80,9 @@ the stored `data.<id>`, named in `fieldKey`), or a column (`title`, `links`, `ac
 `field` link and access rows come too, so page with `offset` or narrow by the field. The value on a date is the
 `nextValue` of the last change before it (or the `prevValue` of the first change after it).
 A balance on a date (finance group): `account_by_id_get {accountId, to}` (the row id from
-`accounts_list`): `to` alone is the balance at that moment, so send the end of that day in ms
-(31.03.2026 UTC: `1775001599999`); `from` and `to` together give the turnover of that window. All of
+`accounts_list`): `to` alone is the balance at that moment, so send the end of that day in the
+user's (workspace) time zone, converted to ms (31.03.2026 in Kyiv, UTC+3: `1774990799999`); `from`
+and `to` together give the turnover of that window. All of
 an actor's rows on a date: `accounts_list {actorId, nameId?, currencyId?, to}`. These windows are
 Unix ms; one in seconds is converted.
 Payments in a month or on a date ("who paid whom in April"): `transfers_filter {from, to, dateBy:

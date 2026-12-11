@@ -66,10 +66,11 @@ With ids, step by step:
   turnover of a window; `accounts_count` counts.
 - A balance on a date: `accounts_list {actorId, nameId, currencyId, to}` or, for one row,
   `account_by_id_get {accountId, to}`: `to` alone is the balance at that moment, so send the end
-  of that day in ms (31.03.2026 UTC: `1775001599999`); with `from` it is the window's turnover.
+  of that day in the user's (workspace) time zone, converted to ms (31.03.2026 in Kyiv, UTC+3:
+  `1774990799999`); with `from` it is the window's turnover.
 - The `from`/`to` windows of the ledger, history, reaction and chart reads are Unix ms; one sent in
-  seconds is converted, but send ms. A posting's `originalDate` is ms too (sim-api reads one in
-  seconds as seconds). Other tools differ: check each param's description.
+  seconds is converted, but send ms. Send a posting's `originalDate` in ms; a value in seconds is
+  also accepted. Other tools differ: check each param's description.
 - What a chart (dashboard) shows for a period, its per-bucket values and their total:
   `chart_data_get` (see the charts skill), not a rebuild from `accounts_list`.
 - `transactions_list {actorId, nameId, currencyId}` explains a balance; `account_transactions_list
