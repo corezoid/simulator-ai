@@ -32,7 +32,8 @@ alone assigns nobody.
    rules: [{userId: <executor>, privs: {view: true, execute: true}}, {userId: <approver>,
    privs: {view: true, sign: true}}]}`. One person may hold several flags in one rule. Order
    approvals with `reactionOrders: {sign: 1}`, `{sign: 2}` (the same number signs in
-   parallel). Leave `isNotify` out unless the user asks to tell them (`simulator-ai-access`).
+   parallel). Leave `isNotify` out unless the user asks to tell them, and offer it: without it
+   the assignees still find the task in To Do, just with no e-mail or push (`simulator-ai-access`).
 5. **Report** the task and who holds which role.
 
 If the workspace has its own order template with example records, read one (`actor_get`,
