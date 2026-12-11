@@ -9,8 +9,9 @@ import (
 )
 
 // maxUnixSeconds is the largest date read as Unix seconds: as milliseconds it would be a moment in
-// January 1970, and as seconds it reaches 2038. sim-api reads every from, to and originalDate in ms
-// and answers a date sent in seconds without an error, with the balance or the rows of 1970.
+// January 1970, and as seconds it reaches 2038. sim-api reads the from/to of its ledger, history,
+// reaction and chart reads in ms and answers a window sent in seconds without an error, with the
+// balance or the rows of 1970 (an originalDate it already reads as seconds: NormalizeOriginalDate).
 const maxUnixSeconds = math.MaxInt32
 
 // secondsToMs returns a date in Unix ms: a positive value up to maxUnixSeconds is taken as seconds;
