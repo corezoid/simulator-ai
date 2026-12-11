@@ -175,18 +175,106 @@ func TestUnbindTriggerKeepsTheOthers(t *testing.T) {
 }
 
 func TestUpdateTriggerWritesTheWholeConfiguration(t *testing.T) {
-	c, calls := rpcBackend(t, func(string) string { return `{"id":"t1","title":"Low balance"}` })
+	c, calls := rpcBackend(t, sequence(map[string][]string{
+		"actor/get":       {`{"id":"t1","formId":42,"data":{"valueType":[{"title":"amount","value":"amount"}]}}`},
+		"form/system/get": {`{"id":42,"title":"AccountTriggers"}`},
+		"actor/update":    {`{"id":"t1","title":"Low balance"}`},
+	}))
 	out, err := c.UpdateTrigger(context.Background(), TriggerUpdateInput{TriggerID: "t1", TriggerConfig: amountTrigger(5, 10)})
 	if err != nil || out.ID != "t1" {
 		t.Fatalf("%+v %v", out, err)
 	}
-	raw, _ := json.Marshal((*calls)[0].Params)
+	last := (*calls)[len(*calls)-1]
+	raw, _ := json.Marshal(last.Params)
 	for _, want := range []string{`"actorId":"t1"`, `"lowerValue":"5"`, `"endDate":{}`, `"operator":[]`} {
-		if (*calls)[0].Method != "actor/update" || !strings.Contains(string(raw), want) {
+		if last.Method != "actor/update" || !strings.Contains(string(raw), want) {
 			t.Errorf("actor/update lacks %s: %s", want, raw)
 		}
 	}
 	if _, err := c.UpdateTrigger(context.Background(), TriggerUpdateInput{TriggerConfig: amountTrigger(5, 10)}); err == nil {
 		t.Fatal("no triggerId accepted")
+	}
+}
+
+// A watched actor's id taken for the trigger's, or a bound trigger moved between an account and a
+// field, is refused before anything is written.
+func TestUpdateTriggerRefusesWhatIsNoTriggerOrChangesItsKind(t *testing.T) {
+	data := TriggerConfig{Title: "x", ValueType: "data", Operator: "=", ComparisonValue: "done"}
+	for name, actor := range map[string]string{
+		"not a trigger":        `{"id":"a1","formId":7,"data":{"status":"new"}}`,
+		"account to data":      `{"id":"t1","formId":42,"data":{"valueType":[{"title":"count","value":"count"}]}}`,
+		"legacy string amount": `{"id":"t1","formId":42,"data":{"valueType":"amount"}}`,
+	} {
+		c, calls := rpcBackend(t, sequence(map[string][]string{"actor/get": {actor}, "form/system/get": {`{"id":42,"title":"AccountTriggers"}`}}))
+		if _, err := c.UpdateTrigger(context.Background(), TriggerUpdateInput{TriggerID: "t1", TriggerConfig: data}); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+		for _, call := range *calls {
+			if call.Method == "actor/update" {
+				t.Errorf("%s: written", name)
+			}
+		}
+	}
+	c, _ := rpcBackend(t, sequence(map[string][]string{
+		"actor/get":       {`{"id":"t1","formId":42,"data":{"valueType":[{"title":"amount","value":"amount"}]}}`},
+		"form/system/get": {`{"id":42,"title":"AccountTriggers"}`},
+		"actor/update":    {`{"id":"t1","title":"x"}`},
+	}))
+	if _, err := c.UpdateTrigger(context.Background(), TriggerUpdateInput{TriggerID: "t1", TriggerConfig: amountTrigger(1, 2)}); err != nil {
+		t.Fatalf("amount stays amount: %v", err)
+	}
+}
+
+// A read-back failing after the batch committed names the trigger, so a retry does not make another.
+func TestCreateTriggerReadBackFailureNamesTheTrigger(t *testing.T) {
+	c, _ := rpcBackend(t, sequence(map[string][]string{
+		"account/triggers/list": {`{"list":[]}`, `"error":{"code":1,"message":"timeout","data":{"reason":"notAvailable"}}`},
+		"form/system/get":       {`{"id":42,"title":"AccountTriggers"}`},
+		"batch":                 {batchOf(`{"id":"0","result":{"id":"new","title":"Low balance"}}`, `{"id":"1","result":{}}`)},
+	}))
+	_, err := c.CreateTrigger(context.Background(), TriggerCreateInput{TriggerConfig: amountTrigger(1, 2), Target: &TriggerTarget{Kind: "pair", NameID: "n", CurrencyID: 1}})
+	if err == nil || !strings.Contains(err.Error(), "trigger new was created") || !strings.Contains(err.Error(), "do not create it again") {
+		t.Fatalf("%v", err)
+	}
+}
+
+// A binding write refused for access says that a trigger already bound there may be the cause; a
+// refusal of the batch stores nothing and reads nothing back.
+func TestBindingWriteRefusedForAccessIsExplained(t *testing.T) {
+	refused := `"error":{"code":1,"message":"access denied: trigger","data":{"reason":"accessDenied"}}`
+	c, _ := rpcBackend(t, sequence(map[string][]string{"account/triggers/list": {`{"list":[{"id":"private"}]}`}, "account/triggers/update": {refused}}))
+	_, err := c.BindTrigger(context.Background(), TriggerBindInput{TriggerID: "t1", Target: TriggerTarget{Kind: "pair", NameID: "n", CurrencyID: 1}})
+	if err == nil || !strings.Contains(err.Error(), "already bound to the target") {
+		t.Fatalf("%v", err)
+	}
+	c, calls := rpcBackend(t, sequence(map[string][]string{
+		"account/triggers/list": {`{"list":[{"id":"private"}]}`},
+		"form/system/get":       {`{"id":42,"title":"AccountTriggers"}`},
+		"batch": {`{"isAtomic":true,"rolledBack":true,"list":[{"id":"0","result":{"id":"new"}},` +
+			`{"id":"1","error":{"code":1,"message":"access denied: trigger","data":{"reason":"accessDenied"}}}]}`},
+	}))
+	_, err = c.CreateTrigger(context.Background(), TriggerCreateInput{TriggerConfig: amountTrigger(1, 2), Target: &TriggerTarget{Kind: "pair", NameID: "n", CurrencyID: 1}})
+	if err == nil || !strings.Contains(err.Error(), "already bound to the target") || !strings.Contains(err.Error(), "nothing was created") {
+		t.Fatalf("%v", err)
+	}
+	if n := len(*calls); n != 3 {
+		t.Fatalf("a refused batch is not read back: %d calls", n)
+	}
+}
+
+// An end in milliseconds, or past what the platform stores, is refused; two sides named alike are one.
+func TestTriggerEndDateAndSides(t *testing.T) {
+	now := time.Unix(1_765_000_000, 0)
+	for _, end := range []int64{1_767_225_600_000, 2_147_483_648} {
+		cfg := amountTrigger(1, 2)
+		cfg.EndDate = end
+		if err := cfg.validate(now); err == nil || !strings.Contains(err.Error(), "not milliseconds") {
+			t.Errorf("endDate %d: %v", end, err)
+		}
+	}
+	cfg := amountTrigger(1, 2)
+	cfg.IncomeTypes = []string{"debit", "credit", "debit"}
+	if err := cfg.validate(now); err != nil || strings.Join(cfg.IncomeTypes, ",") != "debit,credit" {
+		t.Fatalf("%v %v", err, cfg.IncomeTypes)
 	}
 }

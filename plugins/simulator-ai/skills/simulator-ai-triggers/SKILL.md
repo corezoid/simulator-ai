@@ -26,7 +26,7 @@ is built. The trigger does nothing else: "notify me" means a call to such a proc
 - `periodName` (`day`, `month`, `quarter`, `year`) with `periodValue` (a whole number) makes it
   watch the turnover of the last N periods instead of the balance; give both or neither.
 - `customParams` (string keys and values) ride in every call's payload — e.g. who to notify.
-- `endDate` (unix seconds, ahead) stops the trigger: the platform fires it one last time and
+- `endDate` (unix **seconds**, ahead — not the milliseconds of the call history) stops the trigger: the platform fires it one last time and
   freezes it.
 - A trigger calls only when the zone **changes**, and once right after it is bound (its first
   evaluation), even when the value is normal: the process decides what to do with `normalZone`.
@@ -54,13 +54,17 @@ actor's account of it, so confirm with the user first; `field` is one field of o
 - `trigger_bind` / `trigger_unbind {triggerId, target}` change one trigger and keep the others.
   Prefer them to the `*_triggers_set` tools, which replace the whole set (read the list first and
   send every id to keep). Unbinding is a write: confirm first.
+- Every binding write sends back the whole set: a binding someone adds at the same moment can be
+  lost, and a trigger someone else bound there without sharing it with the user blocks the write
+  (access denied) until its owner shares it.
 - What is bound: `account_triggers_list` (pair), `account_actor_triggers_list` (one actor's
   account), `actor_field_triggers_list` (a field); `account_get` with triggers shows them on an
   account.
 - `trigger_update {triggerId, ...}` replaces the **whole** configuration: read the trigger with
-  `actor_get` first and send every key to keep (a key left out is cleared, the end date too).
-- To stop a trigger: `trigger_update` with `endDate`, or unbind it. Deleting the actor
-  (`actor_delete`) removes it everywhere: confirm first.
+  `actor_get` first and send every key to keep (a key left out is cleared, the end date too). An
+  account trigger (amount, count) cannot become a data trigger or back: create a new one.
+- To stop a trigger: `trigger_update` with `endDate`, or unbind it. Deleting the actor removes it
+  everywhere (`actor_delete`, a graph tool: not in this group): confirm first.
 - Who receives the calls: `access_rules_get` on the trigger; `access_rules_save` gives an API user
   `view` (that is enough). An API key can limit the events it takes (`events.control`); a key that
   excludes `trigger` gets nothing.
@@ -75,7 +79,7 @@ actor's account of it, so confirm with the user first; `field` is one field of o
   (the receiver refused or did not answer). `full: true` adds the request and response bodies.
 - No rows can mean the trigger has no API user that sees it, not that the value never moved.
 - `trigger_call_resend {actorId, callId}` sends a recorded call again to the trigger's webhooks as
-  they are now. It calls external systems: confirm with the user first. On a workspace whose
+  they are now: `actorId` is the row's `actorIdInit` (the trigger), not its `actorId`. It calls external systems: confirm with the user first. On a workspace whose
   triggers are still fired by the previous stack it answers `notAvailable` ("trigger firing is not
   enabled for this workspace"): nothing was sent; say so.
 

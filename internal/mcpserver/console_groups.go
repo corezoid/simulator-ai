@@ -70,7 +70,11 @@ var consoleGroups = map[string][]string{
 		"transactions_filter_count", "transaction_children_list", "atom_transaction_create", "transfers_filter_count",
 		"counter_get", "counter_by_period_get", "counter_increment", "counter_set",
 		"account_tags_list", "account_tag_add", "account_tags_set", "account_actor_tags_list", "account_actor_tags_count",
-		"form_accounts_list", "form_account_create", "transfer_form_fields_create"},
+		// The binding sets stay here as well while a router or relay without the triggers group sends
+		// trigger requests to finance_setup.
+		"account_triggers_list", "account_triggers_set", "account_actor_triggers_list", "account_actor_triggers_set",
+		"actor_field_triggers_list", "actor_field_triggers_set", "form_accounts_list", "form_account_create",
+		"transfer_form_fields_create"},
 	// triggers makes a trigger, binds it to an account pair, one actor's account or a field, reads
 	// what it called and re-sends a call. A trigger calls only the API users that can see it, so the
 	// group shares it (access_rules_*) and reads which Corezoid processes an actor reaches

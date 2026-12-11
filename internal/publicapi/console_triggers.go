@@ -152,7 +152,9 @@ func (c *Client) CreateTrigger(ctx context.Context, in TriggerCreateInput) (Trig
 		items = append(items, atomicItem{Method: "access_rule/actor/share", Params: map[string]any{"accId": ws, "actorId": "$0.id", "actions": share}, UseRefs: true})
 	}
 	results, err := c.atomicItems(ctx, items)
-	if err != nil {
+	if item := (*atomicItemError)(nil); err != nil && in.Target != nil && errors.As(err, &item) && item.Index == 1 {
+		return TriggerCreated{}, bindingRefused(err)
+	} else if err != nil {
 		return TriggerCreated{}, err
 	}
 	var created struct {
@@ -166,7 +168,8 @@ func (c *Client) CreateTrigger(ctx context.Context, in TriggerCreateInput) (Trig
 	if in.Target != nil {
 		binding, err := c.readBack(ctx, *in.Target, list, params, before, "")
 		if err != nil {
-			return out, err
+			// The tool answers only the error: name the trigger, so a retry does not make a second one.
+			return out, fmt.Errorf("trigger %s was created, bound and shared; do not create it again: %w", out.ID, err)
 		}
 		out.Binding = &binding
 	}
@@ -197,12 +200,65 @@ func (c *Client) UpdateTrigger(ctx context.Context, in TriggerUpdateInput) (Trig
 	if err := in.validate(time.Now()); err != nil {
 		return TriggerUpdated{}, err
 	}
+	if err := c.checkTrigger(ctx, in.TriggerID, in.ValueType); err != nil {
+		return TriggerUpdated{}, err
+	}
 	params := map[string]any{"accId": c.workspace(), "actorId": in.TriggerID, "title": in.Title, "data": in.data(), "fields": []string{"id", "title"}}
 	out, err := call[map[string]any, TriggerUpdated](ctx, c, "actor/update", params)
 	if err != nil {
 		return TriggerUpdated{}, err
 	}
 	return out, nil
+}
+
+// checkTrigger refuses to write a trigger's configuration over an actor that is no trigger (a
+// watched actor's id taken for the trigger's would lose its title and data) and to move a bound
+// trigger between an account and a field: its bindings stay, and sim-api checks the kind only when
+// a binding set is written, so it would silently never fire.
+func (c *Client) checkTrigger(ctx context.Context, id, valueType string) error {
+	actor, err := call[map[string]any, struct {
+		FormID int64 `json:"formId"`
+		Data   struct {
+			ValueType json.RawMessage `json:"valueType"`
+		} `json:"data"`
+	}](ctx, c, "actor/get", map[string]any{"accId": c.workspace(), "actorId": id, "fields": []string{"id", "formId", "data"}})
+	if err != nil {
+		return err
+	}
+	formID, err := c.systemFormID(ctx, "AccountTriggers")
+	if err != nil {
+		return err
+	}
+	if actor.FormID != formID {
+		return fmt.Errorf("actor %s is not a trigger (an actor of the AccountTriggers template); a call's trigger is its actorIdInit", id)
+	}
+	if was := optionValue(actor.Data.ValueType); was != "" && triggerWatches(was) != triggerWatches(valueType) {
+		return fmt.Errorf("trigger %s is a %s trigger, which watches %s; its bindings would never fire a %s trigger: create a new one instead", id, was, triggerWatches(was), valueType)
+	}
+	return nil
+}
+
+// optionValue reads a select value as pong-front-end writes it ([{title, value}]) or as a plain string.
+func optionValue(raw json.RawMessage) string {
+	var options []triggerOption
+	if json.Unmarshal(raw, &options) == nil && len(options) > 0 {
+		return options[0].Value
+	}
+	var value string
+	_ = json.Unmarshal(raw, &value)
+	return value
+}
+
+// bindingRefused explains an access refusal of a binding write: the write sends back every trigger
+// already bound to the target, and sim-api checks view on each, so one the caller cannot see blocks
+// every change of that target.
+func bindingRefused(err error) error {
+	var api *APIError
+	if errors.As(err, &api) && api.Reason == "accessDenied" {
+		return fmt.Errorf("%w (a binding write sends back every trigger already bound to the target, and each must be one you can view: "+
+			"a trigger someone else bound there and did not share blocks it; its owner must share it with you)", err)
+	}
+	return err
 }
 
 // TriggerBindInput names one trigger and one target.
@@ -250,7 +306,7 @@ func (c *Client) changeBinding(ctx context.Context, in TriggerBindInput, bind bo
 		write[k] = v
 	}
 	if _, err := call[map[string]any, json.RawMessage](ctx, c, update, write); err != nil {
-		return TriggerBinding{}, fmt.Errorf("%s: %w", update, err)
+		return TriggerBinding{}, bindingRefused(fmt.Errorf("%s: %w", update, err))
 	}
 	return c.readBack(ctx, in.Target, list, params, before, removed)
 }

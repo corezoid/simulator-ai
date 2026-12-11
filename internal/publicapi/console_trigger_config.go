@@ -46,8 +46,20 @@ var (
 	triggerOperators    = []string{"=", "!="}
 )
 
+// maxTriggerEnd is the last end date the platform stores: the end sweep's column
+// (freeze_end_date) is a 32-bit integer of unix seconds.
+const maxTriggerEnd = math.MaxInt32
+
 // triggerTargetKinds are the bindings a value type can take: sim-api refuses any other pairing.
 var triggerTargetKinds = map[string][]string{"amount": {"pair", "account"}, "count": {"pair", "account"}, "data": {"field"}}
+
+// triggerWatches is what a value type is evaluated on: an account (amount, count) or a field (data).
+func triggerWatches(valueType string) string {
+	if valueType == "data" {
+		return "a field"
+	}
+	return "an account"
+}
 
 // validate is ui-kit's validateDraft: what would leave the trigger broken or never firing. An
 // account trigger needs a side and both thresholds, lower not above upper, and a period given whole
@@ -58,7 +70,10 @@ func (t *TriggerConfig) validate(now time.Time) error {
 	if strings.TrimSpace(t.Title) == "" || len([]rune(t.Title)) > 255 {
 		fail("title is required (up to 255 characters)")
 	}
-	if t.EndDate < 0 || t.EndDate > 0 && t.EndDate <= now.Unix() {
+	switch {
+	case t.EndDate < 0 || t.EndDate > maxTriggerEnd:
+		fail("endDate is unix seconds, not milliseconds, up to %d (2038-01-19)", maxTriggerEnd)
+	case t.EndDate > 0 && t.EndDate <= now.Unix():
 		fail("endDate must be a moment still ahead (unix seconds); a trigger past its end never fires")
 	}
 	if len(t.CustomParams) > 50 {
@@ -79,11 +94,15 @@ func (t *TriggerConfig) validate(now time.Time) error {
 		if len(t.IncomeTypes) == 0 {
 			t.IncomeTypes = []string{"total"} // legacy's default side
 		}
+		sides := make([]string, 0, len(t.IncomeTypes))
 		for _, side := range t.IncomeTypes {
 			if triggerIncomeTitles[side] == "" {
 				fail("incomeTypes takes total, debit, credit; not %q", side)
+			} else if !slices.Contains(sides, side) {
+				sides = append(sides, side) // a side named twice is written once, as the dialog's checkboxes
 			}
 		}
+		t.IncomeTypes = sides
 		if t.LowerValue == nil || t.UpperValue == nil || !realNumber(*t.LowerValue) || !realNumber(*t.UpperValue) {
 			fail("an %s trigger needs both lowerValue and upperValue: the normal zone between them (a missing bound never fires)", t.ValueType)
 		} else if *t.LowerValue > *t.UpperValue {
