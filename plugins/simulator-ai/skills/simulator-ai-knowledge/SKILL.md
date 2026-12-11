@@ -69,7 +69,7 @@ number.
 - A whole layer for a person (structure, key records, balances, money between its actors):
   `layer_digest {layerId}` in one call, before anything else.
 - What is on a layer, how many: `layer_stats_get` counts its nodes and edges; `layer_actors_search`
-  finds one by title (`simulator-ai-graph`).
+  finds one by title or description (`simulator-ai-graph`).
 
 ## What changed, what it was on a date
 
