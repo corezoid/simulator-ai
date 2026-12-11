@@ -78,8 +78,11 @@ because the answer depends on it. Then work from what it says, naming the file y
 
 ## Change
 
-`attachment_update {attachmentId, title}` renames. `attachment_detach {actorId, attachmentIds}`
-takes files off an actor; the files stay in the workspace. Confirm before detaching.
+`attachment_update {attachmentId, title}` renames: the name is trimmed and keeps the file's extension, so send it
+with or without the extension — it is never doubled. A refused name (`invalidParams`: blank, or another rule the
+message names) leaves the old one: ask the user for another name.
+`attachment_detach {actorId, attachmentIds}` takes files off an actor; the files stay in the workspace. Confirm
+before detaching.
 
 ## An actor's picture
 

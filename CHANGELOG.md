@@ -9,6 +9,10 @@
   same rule instead of its own (it no longer adds `note`). A posting's `originalDate` is left to sim-api, which already
   reads one up to 2147483647 as seconds. The knowledge skill names `account_by_id_get {accountId, to}` (it said `id`),
   and both it and the finance skill give the balance-on-a-date recipe.
+- CE-16524 correction: `graph_export_create` and the graph skill said a whole-workspace export (`allWorkspace`) fails
+  with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
+  everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor
+  that is neither a graph nor a layer.
 - Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
   (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
   or a toolchain download.
@@ -42,6 +46,10 @@
   (an API key: scope `actors.management`); a third person, a group or taking the peer out of a 1:1 chat, also on
   access-request confirm and invite accept, and an `actor_update` that moves `data.chatType` away from `p2p` or puts
   more than two people in a `p2p` chat, fail with `notAllowed` (the `chatType` rule holds for a key too). Skill text only.
+- CE-16369: `attachment_update` and the attachments skill say how sim-api's `attachment/update` now treats a new
+  name: it is trimmed, keeps the file's extension without doubling it, and a blank name is refused
+  (`invalidParams`) with the old name kept. `contracts/parity-openrpc.json` re-pins the `title` param text of
+  `attachment/update` at sim-api develop `1b7bddf3` (record `attachmentRename` in `parity-source.json`).
 - Smart Forms integration widgets: an Amazon Connect softphone and an Onfido identity verification. The CDU reference
   is regenerated with the `IntegrationWidget` block: for `amazonConnect` `config` `{provider, ccpUrl, phone,
   immediateCall?}`, for `onfido` `{provider, sdkVersion?, initOptions: {token, …}}`, `labels`, the `invoke` commands,
