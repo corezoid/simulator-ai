@@ -11,8 +11,10 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
 
 ## The model
 
-- A **layer** is a canvas: an actor of the Layers system template. A **graph** is a container
-  actor of the Graphs template, linked to its layers by hierarchy edges.
+- A **graph** is actors (nodes) and the edges between them, placed on a layer; nodes without
+  edges are a list, not a graph. A **layer** is a canvas: an actor of the Layers system template.
+  A **Graphs actor** (Graphs template) is only the folder of its layers, linked to them by
+  hierarchy edges.
 - A **node** is an actor **placed** on a layer: the placement has its own `laId`, a `position`
   (the block centre in graph units: x right, y down, 50-unit cells) and `layerSettings`. One
   actor can be placed on many layers, or twice on one.
@@ -34,6 +36,12 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
   draws a second one, so place that one instead); to remove or re-point such an edge,
   change the field with `actor_update` (the edge deletes refuse it).
+- **Edges are part of the default result.** When you put related actors on a layer, create the
+  edges between them and place them too, unless the user asks otherwise, an actor field already
+  draws that edge (place the field's edge instead), or the nodes are charts, labels or pictures.
+  An edge is a workspace object, not part of the layer, and a tree type such as `hierarchy`
+  refuses a second parent: draw the relationships the user stated or the content makes plain
+  (steps of a process, a parent and its parts), and ask when a relationship is not stated.
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.
   Closing one is its own operation (section Holes), never a new actor drawn over it.
@@ -194,7 +202,9 @@ the block (`smart_form_components {types: ["GraphEditor"]}` for its props) and r
 ## Draw a flowchart or any graph: `graph_build`
 
 One call creates the actors, places them and creates and draws the edges. You name nodes by
-your own `key`; no actor ids, `laId`s or coordinates.
+your own `key`; no actor ids, `laId`s or coordinates. Pass `edges` for the relationships
+between the nodes (The model, "Edges are part of the default result"); a call of two or more
+nodes without them answers a `hint`.
 
 1. **Kinds** (flowchart only): `flowchart_blocks_list {query?}` → `blockId`s (`startStop`,
    `process`, `decision`, ...; the workspace's catalog is the truth). Ask about real ambiguity
@@ -227,17 +237,18 @@ your own `key`; no actor ids, `laId`s or coordinates.
 8. **Undo:** `graph_build_delete {layerId, operationId, dryRun: true}`, confirm, then without
    `dryRun`.
 
-To file a layer under a graph: `edge_create {source: <graphId>, target: <layerId>}`.
+To file a layer under a Graphs actor: `edge_create {source: <graphId>, target: <layerId>}`.
 
 By hand (a few nodes added to an existing chart): `flowchart_layout {nodes, edges, origin}` →
 `actors_create` (formId, color, data verbatim) → `layer_placements_create` nodes (position,
-layerSettings verbatim) → `edges_create` → `layer_placements_create` edges by `laId`. Each call
-is its own transaction: on a failure continue from what exists.
+layerSettings verbatim) → `edges_create` → `layer_placements_create` edges by the `laId`s the
+node placement answered. Each call is its own transaction: on a failure continue from what exists.
 
 ## Other graphs
 
 Ordinary actors (an org chart, a mind map, a domain model): `graph_build` with their `formId`
-(`simulator-ai-actors` for `data`). Placing by hand, keep rows and columns 4 cells apart.
+(`simulator-ai-actors` for `data`) and their `edges`. Placing by hand, keep rows and columns 4
+cells apart, then create and place the edges as above.
 
 `layer_placements_manage {actorId: <layerId>, items}` (`console-full`, 1–500 items, deletes
 first) also places special nodes through `layerSettings`: a text label (`isTextNode`,
