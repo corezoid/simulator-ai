@@ -42,7 +42,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `layer_placements_list` · `layer_edges_list` [getLayerActorsPaginated] | `graph/layer/actors/list` · `graph/layer/edges/list` |
 | `layer_placements_all` [getAllLayerPlacements] | `graph/layer/actors/list`, every page |
 | `layer_skeleton_get` [getLayerActors] | `graph/layer/skeleton/get` |
-| `layer_placements_manage` [manageLayerActors] (`layer_placements_create` for flowchart blocks) | `graph/layer/actors/manage` |
+| `layer_placements_manage` [manageLayerActors] (`layer_placements_create` for flowchart blocks) | `graph/layer/actors/manage`; a create-edge item without both `laIdSource` and `laIdTarget` is refused unsent |
 | `layer_positions_update` [updateLayerPositions] · `layer_actors_move` [moveActors] · `layer_clean` [cleanGraphLayer] | `…/positions/update` · `…/actors/move` · `graph/layer/clean` |
 | `layer_element_exist` [existLayerElement] · `layer_actors_search` [searchLayerActors] | `graph/layer/element/exist` · `graph/layer/actors/search/list` |
 | `layer_stats_get` [layerStats] | `graph/layer/stats/get` |
