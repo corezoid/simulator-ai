@@ -227,7 +227,7 @@ sources and current value.
 in `transaction_create`, with its own `ref`): any refusal stores none. Confirm with the user
 first.
 
-## Tags and triggers
+## Tags
 
 - A tag is a **folder of accounts**: "open an account in folder X" (or "with tag X") is
   `account_create {..., tags: ["X"]}`, which opens it and files the pair under X in one atomic
@@ -236,15 +236,13 @@ first.
 - Tags file a pair: `account_tag_add {nameId, currencyId, title}` adds one by title;
   `account_tags_list` reads them; `account_tags_set` replaces the whole set. An actor's folders:
   `account_actor_tags_list` (a folder's `actorId` is the `tag` filter of `accounts_list`).
-- Triggers are actors of the AccountTriggers template: pair-level (`account_triggers_list` /
-  `_set`), one actor's own account (`account_actor_triggers_list` / `_set`), or a data field of
-  an actor (`actor_field_triggers_list` / `_set`, data kind).
-- Every `_set` REPLACES the whole set, others' bindings included: read the list first and send
+- `account_tags_set` REPLACES the whole set, others' tags included: read the list first and send
   every id to keep.
+- Triggers (notify when a balance crosses a threshold, their history and re-sending) have their
+  own skill: `simulator-ai-triggers`.
 
 ## Not available
 
 Child actors' accounts (legacy getChildAccounts) are not carried over: account trees were removed
 from the platform. To total a subtree, walk it (`graph_list` with type children) and read each
-child's accounts (`accounts_list`). Triggers by template field (for every actor of a template)
-are out of scope.
+child's accounts (`accounts_list`).

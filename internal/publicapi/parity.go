@@ -82,6 +82,7 @@ var ParityMethods = map[string]ParityMethod{
 	"account_actor/triggers/update": {"finance", true}, "account_actor/tags/list": {"finance", false}, "account_actor/tags/count": {"finance", false},
 	"actor/field/triggers/list": {"finance", false}, "actor/field/triggers/update": {"finance", true},
 	"transfer/form-fields/create": {"finance", true},
+	"trigger/calls/filter":        {"finance", false}, "trigger/calls/filter/count": {"finance", false}, "trigger/calls/resend": {"finance", true},
 	// The knowledge-base reads of the AI Console (console only for now).
 	"ontology/get": {"knowledge", false}, "graph/traverse": {"knowledge", false}, "graph/path/find": {"knowledge", false},
 	"actor/context/get": {"knowledge", false}, "actor/backlinks/get": {"knowledge", false}, "history/list": {"knowledge", false},

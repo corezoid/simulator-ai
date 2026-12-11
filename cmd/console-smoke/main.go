@@ -132,6 +132,8 @@ func main() {
 			err = people(c, stamp)
 		case "finance":
 			err = finance(c, stamp)
+		case "triggers":
+			err = triggers(c, stamp)
 		case "registry":
 			err = registry(c, stamp)
 		case "agents":

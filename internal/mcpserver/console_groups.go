@@ -70,9 +70,16 @@ var consoleGroups = map[string][]string{
 		"transactions_filter_count", "transaction_children_list", "atom_transaction_create", "transfers_filter_count",
 		"counter_get", "counter_by_period_get", "counter_increment", "counter_set",
 		"account_tags_list", "account_tag_add", "account_tags_set", "account_actor_tags_list", "account_actor_tags_count",
+		"form_accounts_list", "form_account_create", "transfer_form_fields_create"},
+	// triggers makes a trigger, binds it to an account pair, one actor's account or a field, reads
+	// what it called and re-sends a call. A trigger calls only the API users that can see it, so the
+	// group shares it (access_rules_*) and reads which Corezoid processes an actor reaches
+	// (actor_corezoid_processes_list); accounts_list and account_get find the pair to watch.
+	"triggers": {"trigger_create", "trigger_update", "trigger_bind", "trigger_unbind",
+		"trigger_calls_list", "trigger_calls_count", "trigger_call_resend",
 		"account_triggers_list", "account_triggers_set", "account_actor_triggers_list", "account_actor_triggers_set",
-		"actor_field_triggers_list", "actor_field_triggers_set", "form_accounts_list", "form_account_create",
-		"transfer_form_fields_create"},
+		"actor_field_triggers_list", "actor_field_triggers_set",
+		"accounts_list", "account_get", "access_rules_get", "access_rules_save", "actor_corezoid_processes_list"},
 	"people": {"access_rules_get", "access_rules_save", "access_requests_list", "access_request_create", "access_request_confirm",
 		"access_request_cancel", "user_get", "workspaces_list", "search_all", "actor_system_get", "chat_open", "actor_attach",
 		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get",
@@ -127,7 +134,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {

@@ -65,7 +65,7 @@
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 168,
+ "methods": 171,
  "note": "Each method comes from source unless a record below names it.",
  "pictureFromURL": {
   "source": "sim-api develop f232b934 (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture; CE-16314), internal/server/testdata/public-openrpc.json",
@@ -83,5 +83,15 @@
    "reaction/list"
   ],
   "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
+ },
+ "triggerCalls": {
+  "source": "sim-api feature/ai-console-triggers 7edde342 (trigger call history, count and re-send made public), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "e1360e2ea7cc49429002070ac064dd2762c2162c57ff134a369413c5e16dbd15",
+  "methods": [
+   "trigger/calls/filter",
+   "trigger/calls/filter/count",
+   "trigger/calls/resend"
+  ],
+  "note": "Only these methods are projected from this document. Pinned from the sim-api feature branch until it lands in develop; re-pin from develop before merge (TestParitySourcePin refuses a feature-branch source)."
  }
 }
