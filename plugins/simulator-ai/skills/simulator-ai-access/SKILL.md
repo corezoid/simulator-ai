@@ -40,7 +40,8 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
      `systemObjType` `actorBagGraph` / `actorBagLayer`; they turn up in actor lists and search) are
      never shared: any change to their rules fails with `notAllowed` ("You can not share that
      system actor"). Do not retry. To open a template's actors to someone, share `templateActors`
-     of that template, or the actors themselves.
+     of that template, or the actors themselves. A graph's own "Actor Bag" layer (in the graph
+     editor's layer strip) is an ordinary layer and is shared as usual.
 4. Report what changed from the result, by name.
 
 Sharing notifies people only with `isNotify`; still confirm with the user before giving
