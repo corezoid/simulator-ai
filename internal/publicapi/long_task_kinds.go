@@ -256,8 +256,8 @@ type clarifyField struct {
 
 // readClarification reads one clarify item: a bare string is its question; an object is read key by
 // key. It is typed (its answer goes into params) only as sim-api takes it for a field: it decodes as
-// one (clarifyField), has an id that is not sources or target and the first item of that id
-// (typed holds the ids taken), and a type the plugin knows. Any other item is asked in words: no type
+// one (clarifyField), has an id that is not sources or target and is the first item of that id with a
+// type (typed holds the ids taken, by any type, as sim-api's fields do), and a type the plugin knows. Any other item is asked in words: no type
 // or options. A required that is not a bool reads as absent; a default of another shape than its type
 // takes is left out.
 func readClarification(raw json.RawMessage, typed map[string]bool) (LongTaskClarification, bool) {
@@ -277,9 +277,14 @@ func readClarification(raw json.RawMessage, typed map[string]bool) (LongTaskClar
 		c.Required = required
 	}
 	var field clarifyField
+	// sim-api takes any item that decodes with a type for a field, a type it does not know too: that
+	// item claims its id, so a later item of the id is no field even when its own type is known.
+	first := false
 	if json.Unmarshal(raw, &field) == nil && field.ID != "" && field.ID != "sources" && field.ID != "target" &&
-		!typed[field.ID] && slices.Contains(clarifyTypes, field.Type) {
-		typed[field.ID] = true
+		field.Type != "" && !typed[field.ID] {
+		typed[field.ID], first = true, true
+	}
+	if first && slices.Contains(clarifyTypes, field.Type) {
 		c.Type = field.Type
 		if c.Type == "select" || c.Type == "multiselect" {
 			if c.Options = slices.DeleteFunc(field.Options, func(o LongTaskClarifyOption) bool { return o.ID == "" }); len(c.Options) == 0 {

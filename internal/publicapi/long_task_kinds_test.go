@@ -139,7 +139,8 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 		`{"id":"sources","question":"S?","type":"text"},{"id":"d","question":"D again?","type":"boolean"},` +
 		`{"id":"g","question":"G?","type":"text","default":""},{"id":"h","question":"H?","type":"boolean","required":"no","default":true},` +
 		`{"id":"history","question":"Include history?","type":"boolean","default":false},` +
-		`{"id":"s","question":"Which?","type":"select","options":[{"id":"","label":"none"},{"id":"one","label":"One"}]}]}`))
+		`{"id":"s","question":"Which?","type":"select","options":[{"id":"","label":"none"},{"id":"one","label":"One"}]},` +
+		`{"id":"a","question":"A again?","type":"text"}]}`))
 	if len(m.I18n) != 1 || m.I18n["uk"].Title != "T" || len(m.I18n["uk"].Clarify) != 2 || m.I18n["uk"].Clarify["a"].Question != "Q" ||
 		!reflect.DeepEqual(m.I18n["uk"].Clarify["c"].Options, map[string]string{"y": "Y"}) ||
 		!reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{{Name: "sources", Required: true}}) {
@@ -156,6 +157,8 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 		{ID: "h", Question: "H?"},
 		{ID: "history", Question: "Include history?", Type: "boolean", Default: false, Required: &yes},
 		{ID: "s", Question: "Which?", Type: "select", Options: []LongTaskClarifyOption{{"one", "One"}}, Required: &yes},
+		// "a" was claimed by the slider item above: sim-api takes an unknown type for a field too.
+		{ID: "a", Question: "A again?"},
 	}
 	if !reflect.DeepEqual(m.Clarify, want) {
 		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
