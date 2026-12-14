@@ -98,8 +98,13 @@ type LongTaskManifestInput struct {
 // clarifyTypes are the field types of a typed clarify question (kind.schema.json
 // clarification.type, sim-api service_ai_longtask params): the answer to one goes into prepare's
 // params under the question's id — text, textarea, url and select a string (select: an option id),
-// multiselect an array of option ids, boolean true or false.
-var clarifyTypes = []string{"text", "textarea", "url", "select", "multiselect", "boolean"}
+// multiselect an array of option ids, boolean true or false. secret (CE-16514) is typed but never a
+// param: the person types it into a password field of the card (sim-api takes it as secrets on launch
+// or confirm, seals it for the task's life and never shows it again) — an agent never asks for it.
+var clarifyTypes = []string{"text", "textarea", "url", "select", "multiselect", "boolean", clarifySecret}
+
+// clarifySecret is the type of a question the person answers on the card only (a token).
+const clarifySecret = "secret"
 
 // LongTaskClarification is one thing to ask the person before prepare: the question, when to ask it
 // and what stands without an answer. Required nil: the profile did not say (an untyped question is
@@ -295,6 +300,10 @@ func readClarification(raw json.RawMessage, typed map[string]bool) (LongTaskClar
 			required := true
 			c.Required = &required
 		}
+	}
+	if c.Type == clarifySecret {
+		// A secret has no default (kind.schema.json refuses one): none is read, none is offered.
+		return c, strings.TrimSpace(c.Question) != ""
 	}
 	c.Default = readClarifyDefault(c.Type, keys["default"])
 	return c, strings.TrimSpace(c.Question) != ""

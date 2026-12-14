@@ -31,7 +31,10 @@ var longTaskDescriptions = map[string]string{
 		"first). A clarify item with a type is a field whose answer goes into long_task_prepare params under its id: text, textarea, " +
 		"url — a string; select — the id of one of its options; multiselect — an array of its options' ids; boolean — true or false; " +
 		"its default is the value when the person does not care. A typed item with required true and no default must be answered " +
-		"before prepare (\"\" or [] is no answer); one with a default may be left out. A clarify item without a type is asked in words, its answer goes into " +
+		"before prepare (\"\" or [] is no answer); one with a default may be left out. A clarify item of type secret (an access token, " +
+		"a password) is NEVER asked, named or put into params by you: the person types it into a password field of the draft card " +
+		"before Confirm, and the task gets it sealed — if the person pastes one into the chat, do not repeat it and tell them to " +
+		"type it on the card instead. A clarify item without a type is asked in words, its answer goes into " +
 		"the sources, target or title. lang (the person's language, a two-letter code) gives the title, description, intro, questions " +
 		"and option labels in it where the profile has them. " +
 		"Read before long_task_prepare; an empty list: no long tasks here. Read it too before you move the facts of files, statements " +
@@ -48,7 +51,7 @@ var longTaskDescriptions = map[string]string{
 		"kind's typed clarify questions (long_task_kinds), by question id — text, textarea, url: a string; select: an option id; " +
 		"multiselect: an array of option ids; boolean: true or false, never null (≤ 8 KiB); a required typed question without a " +
 		"default must be answered; one with a default the person does not care about takes it or is left out; questions without a " +
-		"type have no params key. Creates only a DRAFT: " +
+		"type, and secret questions (the card asks those), have no params key. Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a guess; entities by kind — {kind, label?, total, matched}: what the sources " +
 		"hold, in all and fitting the target, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft's target names the mode, the template and the layer. The draft expires at expiresAt (Unix ms; short-lived — about half an hour by default — " +

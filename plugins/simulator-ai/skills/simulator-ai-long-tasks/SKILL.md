@@ -54,6 +54,12 @@ time.
      never invent an option id: an answer that fits no option is asked again. Do not ask
      every typed question one by one: offer the defaults together and change only what the person
      wants.
+   - **Secret** (`type: secret` — an access token, a password) — **never asked, named or put into
+     `params`**. The person types it into a password field of the draft card before **Confirm**;
+     sim-api seals it for the task's life and no one — you, the task's agent, the dialog — sees it
+     again. Say the card will ask for it («токен введете в картці перед підтвердженням»). If the
+     person pastes a token into the chat anyway, do not repeat or use it: ask them to revoke it and
+     type a fresh one on the card.
    - **Untyped** (no `type`; `sources` and `target` are always untyped) — asked in words; the
      answer goes into the sources, the target or the title as before, never into `params`.
    Always settle:
@@ -133,6 +139,9 @@ Every `long_task_*` tool answers `notConfigured` there.
   person never confirmed is not in the list. `waiting_input`: show the agent's `question` and pass
   the person's answer with `long_task_message`. `completed`: summarise `report`; it wakes again for
   a new source. `failed`: give `error`. The task's own thread is `taskActorId` (`build_link`).
+  A task that opened a pull request lists it in `result.links` (`kind: pull_request`, `url`): give
+  the person the link. The task writes code only through the platform's own git tool, into the
+  repository the person named, with the token they typed on the card.
 - **"Add a file / a site"** («додай ще файл / сайт») to a named task → `long_task_add_source {taskId,
   sources}`. A source with the same content comes back `skipped` with `duplicateOf`: say it is
   already there. A task holds at most 50 sources in all (not per call): past that, say the task is full and

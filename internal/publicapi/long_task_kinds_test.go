@@ -168,3 +168,21 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 		t.Fatalf("empty default lost: %s", out)
 	}
 }
+
+// A secret question (a token) is typed, required by default, and never carries a default: the agent
+// is told it is the card's to ask, never a params key.
+func TestReadLongTaskManifestSecretQuestion(t *testing.T) {
+	m, ok := ReadLongTaskManifest(json.RawMessage(`{"clarify":[` +
+		`{"id":"token","question":"Access token","type":"secret","hint":"git-token","default":"never"},` +
+		`{"id":"other","question":"Other key","type":"secret","required":false}]}`))
+	if !ok || len(m.Clarify) != 2 {
+		t.Fatalf("manifest: %+v", m)
+	}
+	token, other := m.Clarify[0], m.Clarify[1]
+	if token.Type != "secret" || token.Required == nil || !*token.Required || token.Default != nil || token.Options != nil {
+		t.Fatalf("token: %+v", token)
+	}
+	if other.Type != "secret" || other.Required == nil || *other.Required {
+		t.Fatalf("other: %+v", other)
+	}
+}

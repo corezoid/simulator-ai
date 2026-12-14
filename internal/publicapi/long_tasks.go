@@ -166,6 +166,17 @@ type LongTaskResult struct {
 	Actors       []LongTaskResultActor `json:"actors,omitempty"`
 	ActorsTotal  int64                 `json:"actorsTotal,omitempty"`
 	CreatedTotal int64                 `json:"createdTotal,omitempty"`
+	// Links: what the task made outside the platform, at most 10 — kind pull_request, a pull or merge
+	// request its git tool opened in the repository the person named.
+	Links []LongTaskResultLink `json:"links,omitempty"`
+}
+
+// LongTaskResultLink is one thing a task made outside the platform: kind (pull_request), its https
+// address and title.
+type LongTaskResultLink struct {
+	Kind  string `json:"kind"`
+	URL   string `json:"url"`
+	Title string `json:"title,omitempty"`
 }
 
 // LongTaskResultActor is one actor a task created (change created) or changed (updated).
@@ -241,6 +252,9 @@ type LongTaskDraft struct {
 	EstimateUntil int64 `json:"estimateUntil,omitempty"`
 	// Params are the answers the draft took (absent: none).
 	Params LongTaskParams `json:"params,omitempty"`
+	// SecretsGiven are the ids of the kind's secret questions the person answered on the card; their
+	// values are never returned. A required one not here is asked on the draft card before Confirm.
+	SecretsGiven []string `json:"secretsGiven,omitempty"`
 }
 
 // LongTaskUsage is what the task has spent so far.
