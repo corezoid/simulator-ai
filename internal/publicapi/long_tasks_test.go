@@ -84,6 +84,20 @@ func TestPrepareLongTaskSendsParams(t *testing.T) {
 	}
 }
 
+// The 8 KiB bound is measured as sim-api keeps params: compact, without HTML escaping (json.Marshal
+// would count "<" as six bytes).
+func TestLongTaskParamsBound(t *testing.T) {
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 8<<10-11)}); err != nil { // 8192 bytes kept
+		t.Fatal(err)
+	}
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 8<<10-10)}); err == nil {
+		t.Fatal("8193 bytes accepted")
+	}
+	if err := longTaskParams(LongTaskParams{"on": nil}); err == nil || !strings.Contains(err.Error(), "never null") {
+		t.Fatalf("null answer: %v", err)
+	}
+}
+
 func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string { return `{}` })
 	url := []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}
@@ -120,6 +134,7 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"target": "layer"}},
 		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"": "x"}},
 		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": strings.Repeat("x", 8<<10)}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": strings.Repeat("x", 8<<10-10)}}, // {"note":"…"} is 8193 bytes
 	} {
 		if _, err := c.PrepareLongTask(context.Background(), in); err == nil {
 			t.Errorf("%+v accepted", in)

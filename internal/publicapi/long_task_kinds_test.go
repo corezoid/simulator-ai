@@ -107,7 +107,7 @@ const gitImportManifest = `{"schemaVersion":2,"id":"git-import","title":"Import 
 // CE-16514 a non-string default dropped the whole question.
 func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 	m, ok := ReadLongTaskManifest(json.RawMessage(gitImportManifest))
-	no := false
+	no, yes := false, true
 	if !ok || m.Intro != "The assistant reads the public repository." || m.I18n["uk"].Intro != "Асистент прочитає репозиторій." ||
 		m.I18n["uk"].Clarify["scope"].Options["people"] != "Люди" || m.I18n["uk"].Clarify["branch"].Question != "Яку гілку імпортувати?" {
 		t.Fatalf("%+v", m)
@@ -123,7 +123,7 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 		{ID: "branch", Question: "Which branch?", Type: "text", Default: "main", Required: &no},
 		{ID: "scope", Question: "What to bring over?", Type: "multiselect", Options: []LongTaskClarifyOption{{"structure", "Structure"},
 			{"people", "People"}, {"commits", "History"}}, Default: []string{"structure", "people"}, Required: &no},
-		{ID: "history", Question: "Include history?", Type: "boolean", Default: false},
+		{ID: "history", Question: "Include history?", Type: "boolean", Default: false, Required: &yes},
 	}
 	if !reflect.DeepEqual(m.Clarify, want) {
 		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
@@ -140,9 +140,9 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 	}
 	want = []LongTaskClarification{
 		{ID: "a", Question: "A?", Default: "5"},
-		{ID: "b", Question: "B?", Type: "boolean"},
-		{ID: "c", Question: "C?", Type: "multiselect", Options: []LongTaskClarifyOption{{"x", "X"}}},
-		{ID: "d", Question: "D?", Type: "text"},
+		{ID: "b", Question: "B?", Type: "boolean", Required: &yes},
+		{ID: "c", Question: "C?", Type: "multiselect", Options: []LongTaskClarifyOption{{"x", "X"}}, Required: &yes},
+		{ID: "d", Question: "D?", Type: "text", Required: &yes},
 	}
 	if !reflect.DeepEqual(m.Clarify, want) {
 		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)

@@ -73,7 +73,7 @@ func TestLongTaskTools(t *testing.T) {
 	for _, tc := range []struct {
 		tool, args, method, want string
 	}{
-		{"long_task_kinds", `{"lang":"uk"}`, "ai/long_task/kinds", `"type":"boolean","default":true`},
+		{"long_task_kinds", `{"lang":"uk"}`, "ai/long_task/kinds", `"type":"boolean","default":true,"required":true`},
 		{"long_task_prepare", `{"kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}],` +
 			`"params":{"scope":["people"],"deep":true}}`, "ai/long_task/prepare", `"params":{"deep":true,"scope":["people"]}`},
 		{"long_task_get", `{"taskId":"7"}`, "ai/long_task/get", `"status":"running"`},
@@ -159,7 +159,7 @@ func TestLongTaskAnnotationsAndDescriptions(t *testing.T) {
 	}
 	prepare := tools["long_task_prepare"].Tool.Description
 	for _, must := range []string{"DRAFT", "PERSON clicks Confirm", "Підтвердити", "never say the task is started", "ONE prepare per turn",
-		"request's attachments", "notConfigured"} {
+		"request's attachments", "notConfigured", "notAvailable", "never null", "must be answered"} {
 		if !strings.Contains(prepare, must) {
 			t.Errorf("long_task_prepare description lacks %q", must)
 		}

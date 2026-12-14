@@ -173,8 +173,11 @@ How the plugin's side works (details and the result shapes: [console.md](console
   schema v2) is a field: `long_task_kinds` gives its `type`, `options {id, label}` and `default` (a string, a bool or
   option ids; with `lang`, the question and labels in the person's language), and `long_task_prepare` sends the answer
   under its `id` in `params` — text, textarea, url: a string; select: an option id; multiselect: option ids; boolean:
-  true or false; at most 8 KiB. The client checks only that shape (and that `sources` and `target` are not keys);
-  sim-api checks the keys and options against the manifest. The draft and the task carry `params` back.
+  true or false (never null); at most 8 KiB. A typed question reads as `required: true` unless the manifest says
+  `false`; a required one without a default must be answered (sim-api refuses `params.<id>: required`, and `""` or
+  `[]` is no answer). The client checks only the shape (and that `sources` and `target` are not keys); sim-api checks
+  the keys, options and required answers against the manifest, and answers `notAvailable` (retry shortly) while no
+  pod of the kind has served its manifest yet. The draft and the task carry `params` back.
 - **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
   `estimating: true`, a preliminary `rough` estimate from the sources' size and `estimateUntil`; the profile's estimate
   (`entities` `{kind, label?, total, matched}` and `notes`) rewrites the card by itself. The agent neither waits nor
@@ -186,7 +189,7 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api `d30d44ed` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api `ede136e0` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`.
 
 The connected backend must expose the public methods listed above. Missing methods fail

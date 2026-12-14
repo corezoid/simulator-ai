@@ -149,7 +149,7 @@
           "name": "params",
           "schema": {
             "type": "object",
-            "description": "The person's answers to the kind's questions (ai/long_task/kinds manifest.clarify[] items with a type), by question id: text, textarea, url (http/https) and select (an option id) a string, multiselect an array of option ids, boolean true/false; a key no typed question has is refused (sources and target are never params). A kind without a manifest takes any object. At most 8 KiB. The kind's profile gets them as they are"
+            "description": "The person's answers to the kind's questions (ai/long_task/kinds manifest.clarify[] items with a type), by question id: text, textarea, url (http/https) and select (an option id) a string, multiselect an array of option ids, boolean true or false (not null); a key no typed question has is refused (sources and target are never params). A typed question that is required (required absent or true) and has no default must be answered (not absent, \"\" or []). Kept as decoded (a key given twice: its last value). A kind whose manifest none of its pods has served yet refuses non-empty params with notAvailable (retry); without pods to ask (scripted runtime) any object. At most 8 KiB. The kind's profile gets them as they are"
           }
         }
       ],

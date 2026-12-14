@@ -41,12 +41,15 @@ time.
    when to ask; its `default` is what stands without an answer). Its items are of two sorts:
    - **Typed** (`type` set) — a field whose answer goes into `params` under the item's `id`:
      `text`, `textarea`, `url` (http or https) → a string; `select` → the `id` of one of its
-     `options`; `multiselect` → an array of distinct option ids; `boolean` → `true` or `false`.
+     `options`; `multiselect` → an array of distinct option ids; `boolean` → `true` or `false`
+     (never `null`).
      Ask in the conversation, in the person's words: name the options by their `label`, never by
      id, and offer the `default` («гілка main, структура й люди — підходить?»). Fill `params` by
      the right type from the answer — e.g. `{"branch": "dev", "scope": ["structure", "people"]}`.
-     When the person does not care, take the `default` or leave the key out (the kind then applies
-     its own); never invent an option id: an answer that fits no option is asked again. Do not ask
+     A typed item with `required: true` and no `default` **must be answered** before prepare (an
+     empty `""` or `[]` is no answer: sim-api refuses the draft). When the person does not care
+     about an item with a `default`, take it or leave the key out (the kind then applies its own);
+     never invent an option id: an answer that fits no option is asked again. Do not ask
      every typed question one by one: offer the defaults together and change only what the person
      wants.
    - **Untyped** (no `type`; `sources` and `target` are always untyped) — asked in words; the
@@ -76,7 +79,10 @@ time.
    One prepare per turn: the reply holds one card, and a second prepare replaces it. All sources of
    the request go into this one draft; a second subject is a second request after this one.
    `invalidParams` naming the kind, target, template or a `params.<id>` answer: the stand does not
-   take it — read `long_task_kinds` again and ask.
+   take it — read `long_task_kinds` again and ask (`params.<id>: required` — that question is
+   unanswered: ask it). `notAvailable`: the kind's questions cannot be read right now (its agent is
+   starting); prepare again in a moment with the same `params` — never drop the answers to get past
+   it; still refused after a couple of tries, tell the person to try again later.
 5. **Hand over.** Say what will happen (the kind's title, the draft's `target`), the estimate and the
    cap, and ask for the click, e.g. «<назва виду> · 2 джерела · ≈ 40 хв · ≈ $8, стеля $15. Натисніть
    «Підтвердити» в картці, щоб запустити.» When `estimate.rough` is true, call it a rough estimate. What the work covers is

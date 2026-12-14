@@ -1,6 +1,7 @@
 package publicapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,8 +48,10 @@ type LongTaskParams map[string]any
 const maxLongTaskParams = 8 << 10
 
 // longTaskParams checks params before any call, as far as no manifest is needed: each answer a
-// string, a bool or distinct strings, never under sources or target (prepare's own fields), and
-// all of them within 8 KiB of JSON. Which keys a kind takes and an option's id are sim-api's check.
+// string, a bool (never null) or distinct strings, never under sources or target (prepare's own
+// fields), and all of them within 8 KiB of JSON as sim-api keeps them (compact, keys sorted, no HTML
+// escaping). Which keys a kind takes, an option's id and which questions must be answered are the
+// kind's manifest's, sim-api's check (invalidParams params.<id>).
 func longTaskParams(params LongTaskParams) error {
 	for key, v := range params {
 		ok := key != "" && key != "sources" && key != "target"
@@ -68,10 +71,13 @@ func longTaskParams(params LongTaskParams) error {
 		}
 		if !ok {
 			return errors.New("params." + key + ": the answer to a typed question of the kind (its clarify id; not sources or target): " +
-				"a string for text, textarea, url and select (an option id), distinct option ids for multiselect, true or false for boolean")
+				"a string for text, textarea, url and select (an option id), distinct option ids for multiselect, true or false for boolean (never null)")
 		}
 	}
-	if b, err := json.Marshal(params); err != nil || len(b) > maxLongTaskParams {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(params); err != nil || len(bytes.TrimSuffix(b.Bytes(), []byte("\n"))) > maxLongTaskParams {
 		return errors.New("params: at most 8 KiB of JSON")
 	}
 	return nil

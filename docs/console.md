@@ -410,7 +410,8 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
 absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
 `{kind: attachment, attachmentId}` (a file the person attached, by its id), `params` — the answers to the kind's typed
-`clarify` questions by question id: a string, option ids or a bool, ≤ 8 KiB, never `sources` or `target`), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
+`clarify` questions by question id: a string, option ids or a bool (never null), ≤ 8 KiB, never `sources` or `target`; a
+required typed question without a default must be answered; `notAvailable` while the kind's manifest cannot be read: retry), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
 statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
@@ -437,7 +438,7 @@ agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-a
 
 **Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
 clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
-default? (a string, a bool or option ids, by type), required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+default? (a string, a bool or option ids, by type), required? (a typed question: true unless the manifest says false)}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
 template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
 entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
 estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,

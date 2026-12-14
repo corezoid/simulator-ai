@@ -30,7 +30,8 @@ var longTaskDescriptions = map[string]string{
 		"structure; layer — an existing layer the person names; none — no layer), defaultTarget and templates ({ref, title}, the default " +
 		"first). A clarify item with a type is a field whose answer goes into long_task_prepare params under its id: text, textarea, " +
 		"url — a string; select — the id of one of its options; multiselect — an array of its options' ids; boolean — true or false; " +
-		"its default is the value when the person does not care. A clarify item without a type is asked in words, its answer goes into " +
+		"its default is the value when the person does not care. A typed item with required true and no default must be answered " +
+		"before prepare (\"\" or [] is no answer); one with a default may be left out. A clarify item without a type is asked in words, its answer goes into " +
 		"the sources, target or title. lang (the person's language, a two-letter code) gives the title, description, intro, questions " +
 		"and option labels in it where the profile has them. " +
 		"Read before long_task_prepare; an empty list: no long tasks here. Read it too before you move the facts of files, statements " +
@@ -45,8 +46,9 @@ var longTaskDescriptions = map[string]string{
 		"text as a file) | " +
 		"{kind: attachment, attachmentId} (a file the person attached: its id from the request's attachments). params: the answers to the " +
 		"kind's typed clarify questions (long_task_kinds), by question id — text, textarea, url: a string; select: an option id; " +
-		"multiselect: an array of option ids; boolean: true or false (≤ 8 KiB); a question the person does not care about takes its " +
-		"default or is left out; questions without a type have no params key. Creates only a DRAFT: " +
+		"multiselect: an array of option ids; boolean: true or false, never null (≤ 8 KiB); a required typed question without a " +
+		"default must be answered; one with a default the person does not care about takes it or is left out; questions without a " +
+		"type have no params key. Creates only a DRAFT: " +
 		"sim-api estimates it (seconds, usd, rough: a guess; entities by kind — {kind, label?, total, matched}: what the sources " +
 		"hold, in all and fitting the target, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft's target names the mode, the template and the layer. The draft expires at expiresAt (Unix ms; short-lived — about half an hour by default — " +
@@ -57,7 +59,9 @@ var longTaskDescriptions = map[string]string{
 		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
 		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); invalidParams: a kind, " +
-		"target, template or params answer the stand does not take — read long_task_kinds again; notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
+		"target, template or params answer the stand does not take (params.<id>: required — ask the person that question) — read " +
+		"long_task_kinds again; notAvailable: the kind's questions cannot be read right now — prepare again in a moment with the same " +
+		"params (never drop the answers to get past it); notConfigured: long tasks are not set up on this stand (methodNotFound: an older sim-api without them). A task on the same layer gets the sources " +
 		"instead (long_task_add_source), not a second draft.",
 	"long_task_get": "Read one of the person's long tasks: status (queued, preparing, running, waiting_input: the agent asks question, " +
 		"completed: all sources done, failed, canceled, expired), stage, percent, layer, sources, params (the answers to the kind's " +

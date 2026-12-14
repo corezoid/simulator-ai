@@ -5,13 +5,16 @@
 - CE-16514: long tasks take the answers to a kind's typed questions. `long_task_prepare` takes `params` - the answers
   to the kind's `clarify` items that have a `type` (kind.yaml schema v2), by question id: a string for text, textarea,
   url and select (an option id), option ids for multiselect, a bool for boolean, at most 8 KiB; sim-api checks them
-  against the kind's manifest. The draft and the task (`long_task_get` / `long_task_list`) carry `params` back.
-  `long_task_kinds` gives each question's `type`, `options {id, label}` and `default`, the kind's `intro` and the
-  inputs' `accepts` / `prefer`, with `lang` the questions and option labels in the person's language. A question
+  against the kind's manifest: a required typed question (its `required` absent or true) without a default must be
+  answered, a boolean is never null, and `notAvailable` (retry) comes while no pod of the kind has served its manifest.
+  The draft and the task (`long_task_get` / `long_task_list`) carry `params` back.
+  `long_task_kinds` gives each question's `type`, `options {id, label}`, `default` and `required` (a typed question
+  without one reads as required), the kind's `intro` and the inputs' `accepts` / `prefer`, with `lang` the questions
+  and option labels in the person's language. A question
   whose `default` was a bool or a list was dropped whole before (the default was read as a string only); every part
   of the manifest is now read key by key. The long-task skill teaches filling `params` and helping with a draft the
   person launched from the UI's AI menu (`ai/long_task/launch`, internal). The contract projection is re-pinned to
-  sim-api `d30d44ed` (CE-16514 branch).
+  sim-api `ede136e0` (CE-16514 branch).
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it

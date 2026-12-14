@@ -102,8 +102,11 @@ type LongTaskManifestInput struct {
 var LongTaskClarifyTypes = []string{"text", "textarea", "url", "select", "multiselect", "boolean"}
 
 // LongTaskClarification is one thing to ask the person before prepare: the question, when to ask it
-// and what stands without an answer. Required nil: the profile did not say (asked when When holds).
-// Type set: a typed question whose answer goes into prepare's params by ID; Options are a select's
+// and what stands without an answer. Required nil: the profile did not say (an untyped question is
+// asked when When holds). Type set: a typed question whose answer goes into prepare's params by ID —
+// its required absent reads as true, as kind.schema.json, the launch card and sim-api take it: a
+// required typed question without a default must be answered (sim-api refuses prepare without it,
+// and an empty "" or [] is no answer); one with a default may be left out. Options are a select's
 // or multiselect's choices. Default is a string (an untyped question's words, or a text, textarea,
 // url or select field's value), a bool (boolean) or option ids (multiselect): the union the kind's
 // schema allows, read so (any other shape is left out).
@@ -267,6 +270,10 @@ func readClarification(raw json.RawMessage) (LongTaskClarification, bool) {
 		c.Options = nil
 	}
 	c.Default = readClarifyDefault(c.Type, keys["default"])
+	if c.Type != "" && c.Required == nil {
+		required := true
+		c.Required = &required
+	}
 	return c, strings.TrimSpace(c.Question) != ""
 }
 
