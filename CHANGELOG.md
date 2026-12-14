@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- sim-api `access_rule/actor/share` (!687) now refuses the workspace's Actor Bag graph and its layers (`systemObjType`
+  `actorBagGraph` / `actorBagLayer`) with `notAllowed` "You can not share that system actor", as legacy pong does:
+  such a layer holds every actor of its template, so its share cascaded onto all of them. The `access_rules_save`
+  description and the access skill say so and point to `templateActors` or per-actor shares instead.
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
