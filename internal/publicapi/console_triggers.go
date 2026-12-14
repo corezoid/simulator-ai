@@ -113,6 +113,7 @@ func (c *Client) CreateTrigger(ctx context.Context, in TriggerCreateInput) (Trig
 	if e := consoleOnly(c); e != nil {
 		return TriggerCreated{}, e
 	}
+	in.normalize()
 	if err := in.validate(time.Now()); err != nil {
 		return TriggerCreated{}, err
 	}
@@ -197,6 +198,7 @@ func (c *Client) UpdateTrigger(ctx context.Context, in TriggerUpdateInput) (Trig
 	if !validID(in.TriggerID) {
 		return TriggerUpdated{}, errors.New("triggerId required")
 	}
+	in.normalize()
 	if err := in.validate(time.Now()); err != nil {
 		return TriggerUpdated{}, err
 	}

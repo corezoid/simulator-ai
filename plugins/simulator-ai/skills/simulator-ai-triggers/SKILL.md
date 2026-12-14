@@ -88,5 +88,6 @@ actor's account of it, so confirm with the user first; `field` is one field of o
 - Triggers on a template field for every actor of a template: not in this catalog; bind to one
   actor's field instead.
 - Creating an API key, or changing which stack fires a workspace's triggers: not in this catalog.
-- Balance changes made by the AI Console on a workspace whose triggers are still fired by the
-  previous stack do not fire triggers there; changes made in the web UI do.
+- On a workspace whose triggers are still fired by the previous stack, balance and field changes
+  made through sim-api — by the AI Console or the new web UI — do not fire triggers; changes made in
+  the legacy web UI do.

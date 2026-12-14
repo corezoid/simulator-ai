@@ -61,9 +61,30 @@ func triggerWatches(valueType string) string {
 	return "an account"
 }
 
+// normalize is what ui-kit's dialog sends for an account trigger (amount, count): no side means
+// total (legacy's default), and a side named twice is written once, as the dialog's checkboxes.
+// A data trigger is left as it came, so validate refuses any side it was given.
+func (t *TriggerConfig) normalize() {
+	if t.ValueType != "amount" && t.ValueType != "count" {
+		return
+	}
+	if len(t.IncomeTypes) == 0 {
+		t.IncomeTypes = []string{"total"}
+		return
+	}
+	sides := make([]string, 0, len(t.IncomeTypes))
+	for _, side := range t.IncomeTypes {
+		if !slices.Contains(sides, side) {
+			sides = append(sides, side)
+		}
+	}
+	t.IncomeTypes = sides
+}
+
 // validate is ui-kit's validateDraft: what would leave the trigger broken or never firing. An
 // account trigger needs a side and both thresholds, lower not above upper, and a period given whole
-// or not at all; a data trigger needs its condition. An end already passed is refused.
+// or not at all; a data trigger needs its condition. An end already passed is refused. It changes
+// nothing: normalize first, as the dialog does.
 func (t *TriggerConfig) validate(now time.Time) error {
 	var problems []string
 	fail := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
@@ -92,17 +113,13 @@ func (t *TriggerConfig) validate(now time.Time) error {
 		}
 	case "amount", "count":
 		if len(t.IncomeTypes) == 0 {
-			t.IncomeTypes = []string{"total"} // legacy's default side
+			fail("an %s trigger needs incomeTypes: total, debit, credit", t.ValueType)
 		}
-		sides := make([]string, 0, len(t.IncomeTypes))
 		for _, side := range t.IncomeTypes {
 			if triggerIncomeTitles[side] == "" {
 				fail("incomeTypes takes total, debit, credit; not %q", side)
-			} else if !slices.Contains(sides, side) {
-				sides = append(sides, side) // a side named twice is written once, as the dialog's checkboxes
 			}
 		}
-		t.IncomeTypes = sides
 		if t.LowerValue == nil || t.UpperValue == nil || !realNumber(*t.LowerValue) || !realNumber(*t.UpperValue) {
 			fail("an %s trigger needs both lowerValue and upperValue: the normal zone between them (a missing bound never fires)", t.ValueType)
 		} else if *t.LowerValue > *t.UpperValue {

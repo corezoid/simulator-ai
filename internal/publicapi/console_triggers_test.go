@@ -32,13 +32,25 @@ func TestTriggerConfigValidation(t *testing.T) {
 		"end passed":              {Title: "x", ValueType: "data", Operator: "=", ComparisonValue: "done", EndDate: now.Unix() - 1},
 	}
 	for name, cfg := range bad {
+		cfg.normalize()
 		if err := cfg.validate(now); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	good := amountTrigger(100, 100)
+	good.normalize()
 	if err := good.validate(now); err != nil || strings.Join(good.IncomeTypes, ",") != "total" {
 		t.Fatalf("equal bounds and the default side: %v %v", err, good.IncomeTypes)
+	}
+	// validate changes nothing: a side named twice stays twice until normalize, and no side is refused
+	twice := amountTrigger(1, 2)
+	twice.IncomeTypes = []string{"debit", "debit"}
+	if err := twice.validate(now); err != nil || strings.Join(twice.IncomeTypes, ",") != "debit,debit" {
+		t.Fatalf("validate changed the sides: %v %v", err, twice.IncomeTypes)
+	}
+	noSide := amountTrigger(1, 2)
+	if err := noSide.validate(now); err == nil || !strings.Contains(err.Error(), "needs incomeTypes") {
+		t.Fatalf("an account trigger without a side: %v", err)
 	}
 }
 
@@ -274,6 +286,7 @@ func TestTriggerEndDateAndSides(t *testing.T) {
 	}
 	cfg := amountTrigger(1, 2)
 	cfg.IncomeTypes = []string{"debit", "credit", "debit"}
+	cfg.normalize()
 	if err := cfg.validate(now); err != nil || strings.Join(cfg.IncomeTypes, ",") != "debit,credit" {
 		t.Fatalf("%v %v", err, cfg.IncomeTypes)
 	}
