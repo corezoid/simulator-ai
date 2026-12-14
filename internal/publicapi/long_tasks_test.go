@@ -49,6 +49,41 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	}
 }
 
+// params (CE-16514) go to sim-api as the answers by question id, and come back on the draft and the task.
+func TestPrepareLongTaskSendsParams(t *testing.T) {
+	c, calls := rpcBackend(t, func(string) string {
+		return `{"draftId":"d1","kind":"git-import","title":"Repo","target":{"mode":"scratch"},"sources":[{"id":"s1","kind":"url","label":"github.com","status":"ready"}],` +
+			`"estimate":{"seconds":600,"usd":1,"rough":true},"capUsd":5,"expiresAt":1,"params":{"branch":"dev","scope":["structure"],"history":true}}`
+	})
+	in := LongTaskPrepareInput{Kind: "git-import", Title: "Repo", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://github.com/o/r"}},
+		Params: LongTaskParams{"branch": "dev", "scope": []any{"structure"}, "history": true}}
+	got, err := c.PrepareLongTask(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sent := (*calls)[0].Params["params"]; !reflect.DeepEqual(sent, map[string]any{"branch": "dev", "scope": []any{"structure"}, "history": true}) {
+		t.Fatalf("params sent %v", sent)
+	}
+	if !reflect.DeepEqual(got.Params, in.Params) {
+		t.Fatalf("draft params %v", got.Params)
+	}
+	in.Params = LongTaskParams{"scope": []string{"structure", "people"}}
+	if _, err = c.PrepareLongTask(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.Params = nil
+	if _, err = c.PrepareLongTask(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if _, sent := (*calls)[2].Params["params"]; sent {
+		t.Fatal("params sent without answers")
+	}
+	var task LongTask
+	if err = json.Unmarshal([]byte(strings.TrimSuffix(longTaskJSON, "}")+`,"params":{"branch":"main"}}`), &task); err != nil || task.Params["branch"] != "main" {
+		t.Fatalf("task params %+v %v", task.Params, err)
+	}
+}
+
 func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string { return `{}` })
 	url := []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}
@@ -76,6 +111,15 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "x", URL: "https://a.example"}}},
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "attachment"}}},
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "file", Text: "x"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"depth": float64(3)}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []any{"a", "a"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []string{"a", "b", "a"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []any{"a", 1.0}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": nil}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"sources": "https://a.example"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"target": "layer"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"": "x"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": strings.Repeat("x", 8<<10)}},
 	} {
 		if _, err := c.PrepareLongTask(context.Background(), in); err == nil {
 			t.Errorf("%+v accepted", in)
@@ -351,7 +395,7 @@ func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []stri
 			types[s] = true
 		}
 	}
-	if typ == reflect.TypeFor[json.RawMessage]() {
+	if typ == reflect.TypeFor[json.RawMessage]() || typ == reflect.TypeFor[LongTaskParams]() {
 		// An explicit passthrough (a kind's manifest): the contract types it an object (or null).
 		if !types["object"] {
 			return []string{fmt.Sprintf("%s: schema %v, Go json.RawMessage (an object passed through)", path, schema["type"])}

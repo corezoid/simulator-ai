@@ -149,12 +149,13 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | Tool | Public method |
 | --- | --- |
 | `long_task_kinds` (the kinds the stand runs: targets, default target, templates, and the profile's own description, inputs and what to clarify) | `ai/long_task/kinds` |
-| `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `target`, `sources`) |
+| `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `target`, `sources`, `params`) |
 | `long_task_get` · `long_task_list` · `long_task_cancel` (destructive) | `ai/long_task/get` · `ai/long_task/list` · `ai/long_task/cancel` |
 | `long_task_message` (steer the running iteration or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
 
 `ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
-UI's, as is `ai/long_task/decline`; none is a tool.
+UI's, as are `ai/long_task/decline` and `ai/long_task/launch` (a function started from the UI's AI menu drafts its task
+without an agent turn); none is a tool.
 
 How the plugin's side works (details and the result shapes: [console.md](console.md), `long_task_*`):
 
@@ -168,6 +169,12 @@ How the plugin's side works (details and the result shapes: [console.md](console
   description come in `lang` where the manifest's `i18n` has them. A new kind needs no plugin release.
 - **`long_task_prepare` takes a `target`** — `{mode: template, template?}`, `{mode: scratch}`, `{mode: layer, layerId}`,
   `{mode: none}`, one of the kind's `targets`; left out, the kind's `defaultTarget`.
+- **`params` are the answers to the kind's typed questions** (CE-16514). A manifest `clarify` item with a `type` (kind.yaml
+  schema v2) is a field: `long_task_kinds` gives its `type`, `options {id, label}` and `default` (a string, a bool or
+  option ids; with `lang`, the question and labels in the person's language), and `long_task_prepare` sends the answer
+  under its `id` in `params` — text, textarea, url: a string; select: an option id; multiselect: option ids; boolean:
+  true or false; at most 8 KiB. The client checks only that shape (and that `sources` and `target` are not keys);
+  sim-api checks the keys and options against the manifest. The draft and the task carry `params` back.
 - **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
   `estimating: true`, a preliminary `rough` estimate from the sources' size and `estimateUntil`; the profile's estimate
   (`entities` `{kind, label?, total, matched}` and `notes`) rewrites the card by itself. The agent neither waits nor
@@ -179,7 +186,7 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api develop `f232b934` (`long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api `d30d44ed` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`.
 
 The connected backend must expose the public methods listed above. Missing methods fail

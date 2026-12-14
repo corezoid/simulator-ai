@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"slices"
@@ -32,6 +33,48 @@ type LongTaskPrepareInput struct {
 	Title   string                `json:"title"`
 	Target  *LongTaskTargetIn     `json:"target,omitempty"`
 	Sources []LongTaskSourceInput `json:"sources"`
+	Params  LongTaskParams        `json:"params,omitempty"`
+}
+
+// LongTaskParams are the person's answers to the kind's typed clarify questions (its manifest's
+// clarify[] items with a type, ai/long_task/kinds), by question id: a string (text, textarea, url,
+// select: an option id), option ids (multiselect) or a bool (boolean). An explicit passthrough:
+// which keys and values a kind takes is its manifest's, sim-api checks them against it and hands them
+// to the kind's profile as they are; the client checks only their generic shape (longTaskParams).
+type LongTaskParams map[string]any
+
+// maxLongTaskParams is sim-api's bound on a task's params, compact JSON (service_ai_longtask params).
+const maxLongTaskParams = 8 << 10
+
+// longTaskParams checks params before any call, as far as no manifest is needed: each answer a
+// string, a bool or distinct strings, never under sources or target (prepare's own fields), and
+// all of them within 8 KiB of JSON. Which keys a kind takes and an option's id are sim-api's check.
+func longTaskParams(params LongTaskParams) error {
+	for key, v := range params {
+		ok := key != "" && key != "sources" && key != "target"
+		switch v := v.(type) {
+		case string, bool:
+		case []string:
+			ok = ok && len(slices.Compact(slices.Sorted(slices.Values(v)))) == len(v)
+		case []any:
+			seen := map[string]bool{}
+			for _, item := range v {
+				s, isString := item.(string)
+				ok = ok && isString && !seen[s]
+				seen[s] = true
+			}
+		default:
+			ok = false
+		}
+		if !ok {
+			return errors.New("params." + key + ": the answer to a typed question of the kind (its clarify id; not sources or target): " +
+				"a string for text, textarea, url and select (an option id), distinct option ids for multiselect, true or false for boolean")
+		}
+	}
+	if b, err := json.Marshal(params); err != nil || len(b) > maxLongTaskParams {
+		return errors.New("params: at most 8 KiB of JSON")
+	}
+	return nil
 }
 
 // LongTaskTargetIn is what a task writes into, one of its kind's targets (ai/long_task/kinds):
@@ -192,6 +235,8 @@ type LongTaskDraft struct {
 	// EstimateUntil (Unix ms) is how long the card waits for it.
 	Estimating    bool  `json:"estimating,omitempty"`
 	EstimateUntil int64 `json:"estimateUntil,omitempty"`
+	// Params are the answers the draft took (absent: none).
+	Params LongTaskParams `json:"params,omitempty"`
 }
 
 // LongTaskUsage is what the task has spent so far.
@@ -219,6 +264,8 @@ type LongTask struct {
 	CreatedAt   int64            `json:"createdAt"`
 	UpdatedAt   int64            `json:"updatedAt"`
 	CanCancel   bool             `json:"canCancel"`
+	// Params are the answers to the kind's questions the task was prepared or launched with (absent: none).
+	Params LongTaskParams `json:"params,omitempty"`
 }
 
 // LongTaskList is one page of tasks.
@@ -321,6 +368,9 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 		return LongTaskDraft{}, e
 	}
 	if e := longTaskSources(in.Sources); e != nil {
+		return LongTaskDraft{}, e
+	}
+	if e := longTaskParams(in.Params); e != nil {
 		return LongTaskDraft{}, e
 	}
 	type request struct {

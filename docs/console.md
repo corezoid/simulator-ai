@@ -409,7 +409,8 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 `long_task_kinds`, `title` (≤ 200 characters), `target` — one of the kind's targets: `{mode: template, template?}` (a new layer
 from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
 absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
-`{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
+`{kind: attachment, attachmentId}` (a file the person attached, by its id), `params` — the answers to the kind's typed
+`clarify` questions by question id: a string, option ids or a bool, ≤ 8 KiB, never `sources` or `target`), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
 statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
@@ -423,9 +424,10 @@ call an empty kind, a target whose fields do not match its mode (`layerId` only 
 `template`), a source whose field does not match its kind and a status filter that is not
 `["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, target
 (mode, template, layer) or task asked for, a list page longer than `limit`, or a kind list with a kind without id, repeated, or
-whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
-id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
-description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
+whose default is not among its targets. The plugin names no kind: sim-api validates it (and `params` against the kind's
+manifest). `long_task_kinds` tells the agent each kind's
+id, title, targets, `defaultTarget` and templates, and from its manifest the description, intro, inputs and `clarify` — the
+title, description, intro, questions and option labels in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
 generic fields. Where sim-api has long tasks configured, its router adds the group `long_tasks` to **every** AI Console
 turn (a fallback turn's too; no words of a kind select it): its presence is no hint to use it, and the skill offers a long
 task only for a listed kind. Each source of a confirmed task runs as iterations of the kind's long Hermes profile
@@ -433,13 +435,14 @@ task only for a listed kind. Each source of a confirmed task runs as iterations 
 `ontology_apply` / `atom_transaction_create` with each row's `originalDate`; the envelopes between sim-api and that
 agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), not the plugin's.
 
-**Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
-default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+**Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
+clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
+default? (a string, a bool or option ids, by type), required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
 template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
 entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
-estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
+estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
-usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
+usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel, params?}` (a cancel a worker still has to carry out answers the
 old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is
 `skipped` with `duplicateOf`). Skill `simulator-ai-long-tasks`.
 

@@ -63,7 +63,8 @@ func TestReadLongTaskManifest(t *testing.T) {
 	m, ok := ReadLongTaskManifest(list.List[0].Manifest)
 	no := false
 	if !ok || m.ID != "extraction" || m.Description != "Moves facts into the twin." || m.I18n["uk"].Title != "Екстракція даних" ||
-		!reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{{"sources", true, "What they come from."}, {"target", true, "Where the facts go."}}) ||
+		!reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{{Name: "sources", Required: true, Description: "What they come from."},
+			{Name: "target", Required: true, Description: "Where the facts go."}}) ||
 		!reflect.DeepEqual(m.Clarify, []LongTaskClarification{{ID: "target", Question: "Template, scratch or a layer?", When: "not said", Default: "the kind's default"},
 			{ID: "subject", Question: "Whose twin?", Required: &no}}) {
 		t.Fatalf("%+v", m)
@@ -82,5 +83,68 @@ func TestReadLongTaskManifest(t *testing.T) {
 	}
 	if m, _ = ReadLongTaskManifest(json.RawMessage(`{"inputs":["url","text"]}`)); m.Inputs != nil {
 		t.Fatalf("inputs of strings: %+v", m.Inputs)
+	}
+}
+
+// gitImportManifest is long-hermes-profiles git-import/kind.yaml (schemaVersion 2) as the profile's
+// gateway serves it, shortened: typed questions with a string and an array default, words by language.
+const gitImportManifest = `{"schemaVersion":2,"id":"git-import","title":"Import from Git","toolGroups":["core","graph"],` +
+	`"description":"Builds a public repository into the twin.","intro":"The assistant reads the public repository.",` +
+	`"ui":{"icon":"git","order":20,"surfaces":["graph","console"],"stage":"beta"},` +
+	`"i18n":{"uk":{"title":"Імпорт з Git","description":"Переносить репозиторій.","intro":"Асистент прочитає репозиторій.",` +
+	`"clarify":{"sources":{"question":"Який репозиторій?"},"branch":{"question":"Яку гілку імпортувати?"},` +
+	`"scope":{"question":"Що перенести?","options":{"structure":"Структура","people":"Люди","commits":"Історія"}}}}},` +
+	`"inputs":{"sources":{"required":true,"description":"The repository link.","accepts":["url"]},` +
+	`"target":{"required":false,"description":"Where it goes.","prefer":"layer"}},` +
+	`"clarify":[{"id":"sources","question":"Which repository?","when":"no link"},` +
+	`{"id":"target","question":"Open layer or new?","default":"the open layer","required":false},` +
+	`{"id":"branch","question":"Which branch?","type":"text","default":"main","required":false},` +
+	`{"id":"scope","question":"What to bring over?","type":"multiselect","options":[{"id":"structure","label":"Structure"},` +
+	`{"id":"people","label":"People"},{"id":"commits","label":"History"}],"default":["structure","people"],"required":false},` +
+	`{"id":"history","question":"Include history?","type":"boolean","default":false}]}`
+
+// A typed question keeps its type, options and a default of its own shape (a bool, option ids): before
+// CE-16514 a non-string default dropped the whole question.
+func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
+	m, ok := ReadLongTaskManifest(json.RawMessage(gitImportManifest))
+	no := false
+	if !ok || m.Intro != "The assistant reads the public repository." || m.I18n["uk"].Intro != "Асистент прочитає репозиторій." ||
+		m.I18n["uk"].Clarify["scope"].Options["people"] != "Люди" || m.I18n["uk"].Clarify["branch"].Question != "Яку гілку імпортувати?" {
+		t.Fatalf("%+v", m)
+	}
+	if !reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{
+		{Name: "sources", Required: true, Description: "The repository link.", Accepts: []string{"url"}},
+		{Name: "target", Description: "Where it goes.", Prefer: "layer"}}) {
+		t.Fatalf("inputs %+v", m.Inputs)
+	}
+	want := []LongTaskClarification{
+		{ID: "sources", Question: "Which repository?", When: "no link"},
+		{ID: "target", Question: "Open layer or new?", Default: "the open layer", Required: &no},
+		{ID: "branch", Question: "Which branch?", Type: "text", Default: "main", Required: &no},
+		{ID: "scope", Question: "What to bring over?", Type: "multiselect", Options: []LongTaskClarifyOption{{"structure", "Structure"},
+			{"people", "People"}, {"commits", "History"}}, Default: []string{"structure", "people"}, Required: &no},
+		{ID: "history", Question: "Include history?", Type: "boolean", Default: false},
+	}
+	if !reflect.DeepEqual(m.Clarify, want) {
+		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
+	}
+	// Each part of a question of another shape is left out alone, never the question.
+	m, _ = ReadLongTaskManifest(json.RawMessage(`{"i18n":{"uk":{"title":"T","clarify":{"a":{"question":"Q"},"b":7,"c":{"options":{"x":1}}}},"de":3},` +
+		`"inputs":{"sources":{"required":true,"accepts":"url"},"target":7},"clarify":[` +
+		`{"id":"a","question":"A?","type":"slider","default":"5"},{"id":"b","question":"B?","type":"boolean","default":"yes"},` +
+		`{"id":"c","question":"C?","type":"multiselect","options":[{"id":"x","label":"X"},{"label":"no id"},5],"default":"x"},` +
+		`{"id":"d","question":"D?","type":"text","options":[{"id":"x","label":"X"}],"required":null,"when":3}]}`))
+	if len(m.I18n) != 1 || m.I18n["uk"].Title != "T" || len(m.I18n["uk"].Clarify) != 1 || m.I18n["uk"].Clarify["a"].Question != "Q" ||
+		!reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{{Name: "sources", Required: true}}) {
+		t.Fatalf("%+v", m)
+	}
+	want = []LongTaskClarification{
+		{ID: "a", Question: "A?", Default: "5"},
+		{ID: "b", Question: "B?", Type: "boolean"},
+		{ID: "c", Question: "C?", Type: "multiselect", Options: []LongTaskClarifyOption{{"x", "X"}}},
+		{ID: "d", Question: "D?", Type: "text"},
+	}
+	if !reflect.DeepEqual(m.Clarify, want) {
+		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
 	}
 }

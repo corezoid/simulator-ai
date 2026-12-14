@@ -144,6 +144,13 @@
               "dive"
             ]
           }
+        },
+        {
+          "name": "params",
+          "schema": {
+            "type": "object",
+            "description": "The person's answers to the kind's questions (ai/long_task/kinds manifest.clarify[] items with a type), by question id: text, textarea, url (http/https) and select (an option id) a string, multiselect an array of option ids, boolean true/false; a key no typed question has is refused (sources and target are never params). A kind without a manifest takes any object. At most 8 KiB. The kind's profile gets them as they are"
+          }
         }
       ],
       "result": {
@@ -221,6 +228,10 @@
             "kind": {
               "type": "string",
               "description": "Task kind (ai.long.kinds[].id)"
+            },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
             },
             "sources": {
               "type": "array",
@@ -379,6 +390,10 @@
                 }
               },
               "description": "The layer the task works on; null while a new one is being prepared"
+            },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
             },
             "percent": {
               "type": "integer",
@@ -616,6 +631,10 @@
                       }
                     },
                     "description": "The layer the task works on; null while a new one is being prepared"
+                  },
+                  "params": {
+                    "type": "object",
+                    "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
                   },
                   "percent": {
                     "type": "integer",
@@ -1065,6 +1084,10 @@
               },
               "description": "The layer the task works on; null while a new one is being prepared"
             },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
+            },
             "percent": {
               "type": "integer",
               "description": "Progress of the current stage, 0..100, as the agent says"
@@ -1271,7 +1294,7 @@
                   },
                   "title": {
                     "type": "string",
-                    "description": "Kind title, as the person sees it (ai.long.kinds[].title)"
+                    "description": "Kind title: its long Hermes profile's (kind.yaml title); the kind's id while the profile has none or its pod does not answer"
                   }
                 }
               },

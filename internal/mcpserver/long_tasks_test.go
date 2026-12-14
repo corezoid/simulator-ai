@@ -58,9 +58,11 @@ func TestLongTaskTools(t *testing.T) {
 	s, methods := longTaskServer(t, map[string]string{
 		"ai/long_task/kinds": `"result":{"list":[{"id":"extraction","title":"Extraction","targets":["template","scratch"],"defaultTarget":"template",` +
 			`"templates":[{"ref":"tpl","title":"Template"}],"estimate":true,"manifest":{"id":"extraction","description":"Moves facts.",` +
-			`"inputs":{"sources":{"required":true,"description":"Files"}},"clarify":[{"id":"target","question":"Which template?"}]}}]}`,
+			`"inputs":{"sources":{"required":true,"description":"Files","accepts":["url","file"]}},"clarify":[{"id":"target","question":"Which template?"},` +
+			`{"id":"scope","question":"What?","type":"multiselect","options":[{"id":"people","label":"People"}],"default":["people"]},` +
+			`{"id":"deep","question":"Deep?","type":"boolean","default":true}]}}]}`,
 		"ai/long_task/prepare": `"result":{"draftId":"d1","kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":` + sources +
-			`,"estimate":{"seconds":2400,"usd":8.1,"rough":true},"capUsd":15,"expiresAt":1764500000000}`,
+			`,"estimate":{"seconds":2400,"usd":8.1,"rough":true},"capUsd":15,"expiresAt":1764500000000,"params":{"scope":["people"],"deep":true}}`,
 		"ai/long_task/get":        task,
 		"ai/long_task/cancel":     task,
 		"ai/long_task/list":       `"result":{"list":[` + strings.TrimPrefix(task, `"result":`) + `]}`,
@@ -71,8 +73,9 @@ func TestLongTaskTools(t *testing.T) {
 	for _, tc := range []struct {
 		tool, args, method, want string
 	}{
-		{"long_task_kinds", `{"lang":"uk"}`, "ai/long_task/kinds", `"description":"Moves facts."`},
-		{"long_task_prepare", `{"kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}]}`, "ai/long_task/prepare", `"draftId":"d1"`},
+		{"long_task_kinds", `{"lang":"uk"}`, "ai/long_task/kinds", `"type":"boolean","default":true`},
+		{"long_task_prepare", `{"kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":[{"kind":"url","url":"https://www.vodafone.ua/"},{"kind":"text","text":"notes"}],` +
+			`"params":{"scope":["people"],"deep":true}}`, "ai/long_task/prepare", `"params":{"deep":true,"scope":["people"]}`},
 		{"long_task_get", `{"taskId":"7"}`, "ai/long_task/get", `"status":"running"`},
 		{"long_task_list", `{"status":["running"]}`, "ai/long_task/list", `"list":[{`},
 		{"long_task_message", `{"taskId":"7","text":"Also read the price list","attachmentIds":[3]}`, "ai/long_task/message", `"delivered":"inbox"`},
@@ -116,17 +119,19 @@ func TestLongTaskTools(t *testing.T) {
 		}
 	}
 	before := len(*methods)
-	for tool, args := range map[string]string{
-		"long_task_kinds":      `{"lang":"ukr"}`,
-		"long_task_prepare":    `{"kind":"extraction","title":"T","target":{"mode":"scratch","layerId":"L"},"sources":[{"kind":"text","text":"x"}]}`,
-		"long_task_get":        `{}`,
-		"long_task_list":       `{"status":["done"]}`,
-		"long_task_message":    `{"taskId":"7"}`,
-		"long_task_add_source": `{"taskId":"7","sources":[{"kind":"url","url":"ftp://a.example"}]}`,
-		"long_task_cancel":     `{"taskId":"7","accId":"other"}`,
+	for _, tc := range [][2]string{
+		{"long_task_kinds", `{"lang":"ukr"}`},
+		{"long_task_prepare", `{"kind":"extraction","title":"T","target":{"mode":"scratch","layerId":"L"},"sources":[{"kind":"text","text":"x"}]}`},
+		{"long_task_prepare", `{"kind":"extraction","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"depth":3}}`},
+		{"long_task_prepare", `{"kind":"extraction","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"target":"layer"}}`},
+		{"long_task_get", `{}`},
+		{"long_task_list", `{"status":["done"]}`},
+		{"long_task_message", `{"taskId":"7"}`},
+		{"long_task_add_source", `{"taskId":"7","sources":[{"kind":"url","url":"ftp://a.example"}]}`},
+		{"long_task_cancel", `{"taskId":"7","accId":"other"}`},
 	} {
-		if out := callLongTaskTool(t, s, tool, args); !strings.Contains(out, `"isError":true`) && !strings.Contains(out, `"error":`) {
-			t.Errorf("%s accepted %s: %s", tool, args, out)
+		if out := callLongTaskTool(t, s, tc[0], tc[1]); !strings.Contains(out, `"isError":true`) && !strings.Contains(out, `"error":`) {
+			t.Errorf("%s accepted %s: %s", tc[0], tc[1], out)
 		}
 	}
 	if len(*methods) != before {
@@ -192,6 +197,25 @@ func TestDescribeLongTaskKinds(t *testing.T) {
 	}
 	if k := describeLongTaskKinds(list, "de").Kinds[0]; k.Title != "Extraktion" || k.Description != "Moves facts." {
 		t.Fatalf("de: %+v", k)
+	}
+	typed := publicapi.LongTaskKindList{List: []publicapi.LongTaskKind{{ID: "git-import", Title: "Import from Git", Targets: []string{"layer", "scratch"},
+		DefaultTarget: "layer", Manifest: json.RawMessage(`{"id":"git-import","intro":"Reads the repository.",` +
+			`"i18n":{"uk":{"title":"Імпорт з Git","intro":"Прочитає репозиторій.","clarify":{"scope":{"question":"Що перенести?","options":{"people":"Люди"}}}}},` +
+			`"clarify":[{"id":"branch","question":"Which branch?","type":"text","default":"main","required":false},` +
+			`{"id":"scope","question":"What to bring over?","type":"multiselect","options":[{"id":"structure","label":"Structure"},` +
+			`{"id":"people","label":"People"}],"default":["structure","people"]}]}`)}}}
+	if k := describeLongTaskKinds(typed, "").Kinds[0]; k.Intro != "Reads the repository." || k.Clarify[1].Question != "What to bring over?" ||
+		k.Clarify[1].Options[1].Label != "People" || k.Clarify[0].Type != "text" || k.Clarify[0].Default != "main" {
+		t.Fatalf("typed: %+v", k)
+	}
+	uk := describeLongTaskKinds(typed, "uk").Kinds[0]
+	if uk.Intro != "Прочитає репозиторій." || uk.Clarify[0].Question != "Which branch?" || uk.Clarify[1].Question != "Що перенести?" ||
+		uk.Clarify[1].Type != "multiselect" || uk.Clarify[1].Options[0] != (publicapi.LongTaskClarifyOption{ID: "structure", Label: "Structure"}) ||
+		uk.Clarify[1].Options[1] != (publicapi.LongTaskClarifyOption{ID: "people", Label: "Люди"}) {
+		t.Fatalf("typed uk: %+v", uk)
+	}
+	if out, err := json.Marshal(uk); err != nil || !strings.Contains(string(out), `"default":["structure","people"]`) {
+		t.Fatalf("typed default %s %v", out, err)
 	}
 	if out := describeLongTaskKinds(publicapi.LongTaskKindList{}, "uk"); out.Kinds == nil {
 		t.Fatal("no kinds must be an empty list")
