@@ -65,7 +65,7 @@
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 168,
+ "methods": 171,
  "note": "Each method comes from source unless a record below names it.",
  "pictureFromURL": {
   "source": "sim-api develop f232b934 (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture; CE-16314), internal/server/testdata/public-openrpc.json",
@@ -83,5 +83,15 @@
    "reaction/list"
   ],
   "note": "Only reaction/list is re-projected from this document (the view and childrenLimit descriptions); the next whole-projection re-pin from develop supersedes this record."
+ },
+ "triggerCalls": {
+  "source": "sim-api develop 164bc465 (trigger call history, its count with cap and the re-send made public; pong/sim-api!684), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "ee62c367b5348c31acbe0a68a8b9a2f3101154b59532e39bbb504944a8964344",
+  "methods": [
+   "trigger/calls/filter",
+   "trigger/calls/filter/count",
+   "trigger/calls/resend"
+  ],
+  "note": "Only these methods are projected from this document; the next whole-projection re-pin from develop drops this record."
  }
 }

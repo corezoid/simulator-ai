@@ -20,7 +20,8 @@ answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` 
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, people, files, meetings,
+engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
+the sharing tools a trigger's delivery needs), people, files, meetings,
 jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
@@ -74,9 +75,9 @@ periods are split as for `createdAt`, every window carrying `dateBy`. `entity_co
 (last 366 days, 10 each): `{actorIds: [actor]}` and `{query: <token>}` for up to two words of its title that hold a digit.
 `graph_traverse` adds `countsByForm`.
 
-**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction and chart reads as Unix ms and
-answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes back 0). The
-tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
+**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction, trigger-call and chart reads
+as Unix ms and answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes
+back 0). The tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
 `0 < v <= 2147483647` ×1000 before the call, silently; 0, values already in ms and absent params go as sent. A
 posting's `originalDate` is not converted here: sim-api itself reads one up to 2147483647 as seconds
 (`NormalizeOriginalDate`). `transaction_get`'s `createdAt` is matched exactly and is not converted; params documented

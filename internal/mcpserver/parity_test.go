@@ -104,7 +104,7 @@ func catalog(t *testing.T, send func(string) string) map[string]bool {
 // allParityTools is every parity tool list the console registers.
 func allParityTools() []parityTool {
 	var all []parityTool
-	for _, list := range [][]parityTool{actorTools, formTools, graphTools, reactionTools, userTools, attachmentTools, accessRequestTools, accountTools, ledgerTools, accountExtraTools, smartFormTools, corezoidTools, taskTools, meetingTools} {
+	for _, list := range [][]parityTool{actorTools, formTools, graphTools, reactionTools, userTools, attachmentTools, accessRequestTools, accountTools, ledgerTools, accountExtraTools, triggerCallTools, smartFormTools, corezoidTools, taskTools, meetingTools} {
 		all = append(all, list...)
 	}
 	return all
