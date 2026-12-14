@@ -9,8 +9,8 @@
   and a token pasted into the chat is not repeated. A draft carries `secretsGiven` (ids only) and a task's
   `result.links` (`kind: pull_request`, `url`, `title`) the pull requests its run opened through the long Hermes
   gateway's own `git_pull_request` (`ai/long_task/git/pull_request`, a public sim-api method only a task's own run
-  may call: not a tool of this plugin). The contract projection is re-pinned to sim-api `b48dde80`
-  (`feature/CE-16514-flowchart-code`).
+  may call: not a tool of this plugin). The contract projection is re-pinned to sim-api `e66a7f58`
+  (`develop`, CE-16514 squash).
 - CE-16514: long tasks take the answers to a kind's typed questions. `long_task_prepare` takes `params` - the answers
   to the kind's `clarify` items that have a `type` (kind.yaml schema v2), by question id: a string for text, textarea,
   url and select (an option id), option ids for multiselect, a bool for boolean, at most 8 KiB; sim-api checks them
