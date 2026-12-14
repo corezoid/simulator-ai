@@ -67,7 +67,8 @@ func TestPrepareLongTaskSendsParams(t *testing.T) {
 	if !reflect.DeepEqual(got.Params, in.Params) {
 		t.Fatalf("draft params %v", got.Params)
 	}
-	in.Params = LongTaskParams{"scope": []string{"structure", "people"}}
+	// A Go caller's []string answer is taken as the tool's []any is.
+	in.Params = LongTaskParams{"branch": "dev", "scope": []string{"structure", "people"}, "history": true}
 	if _, err = c.PrepareLongTask(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
@@ -84,17 +85,54 @@ func TestPrepareLongTaskSendsParams(t *testing.T) {
 	}
 }
 
-// The 8 KiB bound is measured as sim-api keeps params: compact, without HTML escaping (json.Marshal
-// would count "<" as six bytes).
+// The 8 KiB bound is measured on params as sent: json.Marshal escapes "<" as \u003c (six bytes) and
+// sim-api keeps each answer's bytes as they came, so 1400 of them are 8400 bytes there, not 1400.
 func TestLongTaskParamsBound(t *testing.T) {
-	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 8<<10-11)}); err != nil { // 8192 bytes kept
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("x", 8<<10-11)}); err != nil { // {"note":"…"}: 8192 bytes
 		t.Fatal(err)
 	}
-	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 8<<10-10)}); err == nil {
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("x", 8<<10-10)}); err == nil {
 		t.Fatal("8193 bytes accepted")
+	}
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 1400)}); err == nil {
+		t.Fatal("1400 escaped < (8411 bytes sent) accepted")
 	}
 	if err := longTaskParams(LongTaskParams{"on": nil}); err == nil || !strings.Contains(err.Error(), "never null") {
 		t.Fatalf("null answer: %v", err)
+	}
+}
+
+// A sim-api before CE-16514 drops params it does not know: a draft without the answers sent is
+// refused (its card would run on the kind's defaults), as is one that kept other keys.
+func TestPrepareLongTaskRefusesADraftWithoutTheAnswers(t *testing.T) {
+	for _, answer := range []string{
+		`{"draftId":"d","kind":"git-import","target":{"mode":"scratch"},"sources":[{"id":"s"}]}`,
+		`{"draftId":"d","kind":"git-import","target":{"mode":"scratch"},"sources":[{"id":"s"}],"params":{"branch":"dev"}}`,
+	} {
+		c, _ := rpcBackend(t, func(string) string { return answer })
+		_, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "git-import", Title: "T",
+			Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://github.com/o/r"}}, Params: LongTaskParams{"branch": "dev", "scope": []any{"people"}}})
+		if err == nil || !strings.Contains(err.Error(), "does not take a function's answers") || !strings.Contains(err.Error(), "not to confirm") {
+			t.Errorf("%s: %v", answer, err)
+		}
+	}
+}
+
+// sim-api's refusals of params reach the agent as sent: a required question left unanswered
+// (invalidParams) and a kind whose questions cannot be read yet (notAvailable, retry).
+func TestPrepareLongTaskParamsRefusals(t *testing.T) {
+	for reason, answer := range map[string]string{
+		"invalidParams": `"error":{"code":-32602,"message":"invalid params: params.scope: required — the kind's question «What?» has no default","data":{"reason":"invalidParams"}}`,
+		"notAvailable": `"error":{"code":-32000,"message":"service not available: the questions of the kind 'k' cannot be read now; try again in a moment",` +
+			`"data":{"reason":"notAvailable"}}`,
+	} {
+		c, _ := rpcBackend(t, func(string) string { return answer })
+		_, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "k", Title: "T",
+			Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}, Params: LongTaskParams{"branch": "dev"}})
+		var api *APIError
+		if !errors.As(err, &api) || api.Reason != reason {
+			t.Fatalf("%s lost: %v", reason, err)
+		}
 	}
 }
 

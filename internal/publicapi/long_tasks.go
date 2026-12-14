@@ -1,10 +1,10 @@
 package publicapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -49,9 +49,10 @@ const maxLongTaskParams = 8 << 10
 
 // longTaskParams checks params before any call, as far as no manifest is needed: each answer a
 // string, a bool (never null) or distinct strings, never under sources or target (prepare's own
-// fields), and all of them within 8 KiB of JSON as sim-api keeps them (compact, keys sorted, no HTML
-// escaping). Which keys a kind takes, an option's id and which questions must be answered are the
-// kind's manifest's, sim-api's check (invalidParams params.<id>).
+// fields), and all of them within 8 KiB of JSON as sent. The client sends json.Marshal's form (< > &
+// escaped as \u003c…, six bytes each) and sim-api keeps each answer's bytes as they came, so that form
+// is what sim-api measures. Which keys a kind takes, an option's id and which questions must be
+// answered are the kind's manifest's, sim-api's check (invalidParams params.<id>).
 func longTaskParams(params LongTaskParams) error {
 	for key, v := range params {
 		ok := key != "" && key != "sources" && key != "target"
@@ -74,10 +75,7 @@ func longTaskParams(params LongTaskParams) error {
 				"a string for text, textarea, url and select (an option id), distinct option ids for multiselect, true or false for boolean (never null)")
 		}
 	}
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(params); err != nil || len(bytes.TrimSuffix(b.Bytes(), []byte("\n"))) > maxLongTaskParams {
+	if b, err := json.Marshal(params); err != nil || len(b) > maxLongTaskParams {
 		return errors.New("params: at most 8 KiB of JSON")
 	}
 	return nil
@@ -393,6 +391,9 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	if e := draftTarget(in.Target, out.Target); e != "" {
 		return LongTaskDraft{}, errors.New(longTaskBadDraft + e)
 	}
+	if e := draftParams(in.Params, out.Params); e != "" {
+		return LongTaskDraft{}, errors.New(longTaskBadDraft + e)
+	}
 	return out, nil
 }
 
@@ -413,6 +414,21 @@ func draftTarget(sent *LongTaskTargetIn, got LongTaskTarget) string {
 	}
 	if sent.LayerID != "" && (got.Layer == nil || got.Layer.ID != sent.LayerID) {
 		return "not the layer sent"
+	}
+	return ""
+}
+
+// draftParams says how a draft did not keep the answers sent ("" when it did): a sim-api before
+// CE-16514 ignores params it does not know, so its draft would run on the kind's defaults instead
+// of the person's answers. Only the keys are compared: sim-api keeps the values as checked.
+func draftParams(sent, got LongTaskParams) string {
+	if len(sent) == 0 {
+		return ""
+	}
+	if !slices.Equal(slices.Sorted(maps.Keys(sent)), slices.Sorted(maps.Keys(got))) {
+		return "the draft does not hold the answers sent (params): this Simulator does not take a function's answers yet " +
+			"(a task from that card would run on the kind's defaults); ask the person whether the defaults will do before " +
+			"preparing it again without params"
 	}
 	return ""
 }

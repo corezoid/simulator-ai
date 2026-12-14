@@ -95,11 +95,11 @@ type LongTaskManifestInput struct {
 	Prefer      string   `json:"prefer,omitempty"`
 }
 
-// LongTaskClarifyTypes are the field types of a typed clarify question (kind.schema.json
+// clarifyTypes are the field types of a typed clarify question (kind.schema.json
 // clarification.type, sim-api service_ai_longtask params): the answer to one goes into prepare's
 // params under the question's id — text, textarea, url and select a string (select: an option id),
 // multiselect an array of option ids, boolean true or false.
-var LongTaskClarifyTypes = []string{"text", "textarea", "url", "select", "multiselect", "boolean"}
+var clarifyTypes = []string{"text", "textarea", "url", "select", "multiselect", "boolean"}
 
 // LongTaskClarification is one thing to ask the person before prepare: the question, when to ask it
 // and what stands without an answer. Required nil: the profile did not say (an untyped question is
@@ -142,8 +142,9 @@ func ReadLongTaskManifest(raw json.RawMessage) (LongTaskManifest, bool) {
 	m.Inputs = readManifestInputs(keys["inputs"])
 	var clarify []json.RawMessage
 	_ = json.Unmarshal(keys["clarify"], &clarify)
+	typed := map[string]bool{}
 	for _, item := range clarify {
-		if c, ok := readClarification(item); ok {
+		if c, ok := readClarification(item, typed); ok {
 			m.Clarify = append(m.Clarify, c)
 		}
 	}
@@ -151,7 +152,7 @@ func ReadLongTaskManifest(raw json.RawMessage) (LongTaskManifest, bool) {
 }
 
 // readManifestLocales reads i18n language by language and key by key: a language that is not an
-// object is left out, as is a word or a question's words of another shape.
+// object is left out, as is a word, a question's words or an option's label of another shape.
 func readManifestLocales(raw json.RawMessage) map[string]LongTaskManifestLocale {
 	var langs map[string]json.RawMessage
 	_ = json.Unmarshal(raw, &langs)
@@ -169,8 +170,14 @@ func readManifestLocales(raw json.RawMessage) map[string]LongTaskManifestLocale 
 			words := readObject(q)
 			var w LongTaskClarifyWords
 			_ = json.Unmarshal(words["question"], &w.Question)
-			if json.Unmarshal(words["options"], &w.Options) != nil {
-				w.Options = nil
+			for option, label := range readObject(words["options"]) {
+				var l string
+				if json.Unmarshal(label, &l) == nil && l != "" {
+					if w.Options == nil {
+						w.Options = map[string]string{}
+					}
+					w.Options[option] = l
+				}
 			}
 			if w.Question != "" || len(w.Options) > 0 {
 				if l.Clarify == nil {
@@ -236,10 +243,24 @@ func readManifestInput(raw json.RawMessage) (LongTaskManifestInput, bool) {
 	return in, true
 }
 
+// clarifyField is a clarify item as sim-api decodes it to check params (service_ai_longtask
+// paramField): an item that does not decode so is no field there, its answers refused as unknown keys.
+type clarifyField struct {
+	ID       string                  `json:"id"`
+	Question string                  `json:"question"`
+	Type     string                  `json:"type"`
+	Options  []LongTaskClarifyOption `json:"options"`
+	Required *bool                   `json:"required"`
+	Default  json.RawMessage         `json:"default"`
+}
+
 // readClarification reads one clarify item: a bare string is its question; an object is read key by
-// key. A type the plugin does not know is left out (the question is then asked in words), as are
-// options that are not {id, label} and a default whose shape does not fit the type.
-func readClarification(raw json.RawMessage) (LongTaskClarification, bool) {
+// key. It is typed (its answer goes into params) only as sim-api takes it for a field: it decodes as
+// one (clarifyField), has an id that is not sources or target and the first item of that id
+// (typed holds the ids taken), and a type the plugin knows. Any other item is asked in words: no type
+// or options. A required that is not a bool reads as absent; a default of another shape than its type
+// takes is left out.
+func readClarification(raw json.RawMessage, typed map[string]bool) (LongTaskClarification, bool) {
 	var c LongTaskClarification
 	if json.Unmarshal(raw, &c.Question) == nil {
 		return c, strings.TrimSpace(c.Question) != ""
@@ -255,30 +276,28 @@ func readClarification(raw json.RawMessage) (LongTaskClarification, bool) {
 	if json.Unmarshal(keys["required"], &required) == nil {
 		c.Required = required
 	}
-	if json.Unmarshal(keys["type"], &c.Type) != nil || !slices.Contains(LongTaskClarifyTypes, c.Type) {
-		c.Type = ""
-	}
-	var options []json.RawMessage
-	_ = json.Unmarshal(keys["options"], &options)
-	for _, o := range options {
-		var opt LongTaskClarifyOption
-		if json.Unmarshal(o, &opt) == nil && opt.ID != "" {
-			c.Options = append(c.Options, opt)
+	var field clarifyField
+	if json.Unmarshal(raw, &field) == nil && field.ID != "" && field.ID != "sources" && field.ID != "target" &&
+		!typed[field.ID] && slices.Contains(clarifyTypes, field.Type) {
+		typed[field.ID] = true
+		c.Type = field.Type
+		if c.Type == "select" || c.Type == "multiselect" {
+			if c.Options = slices.DeleteFunc(field.Options, func(o LongTaskClarifyOption) bool { return o.ID == "" }); len(c.Options) == 0 {
+				c.Options = nil
+			}
+		}
+		if c.Required == nil {
+			required := true
+			c.Required = &required
 		}
 	}
-	if c.Type != "select" && c.Type != "multiselect" {
-		c.Options = nil
-	}
 	c.Default = readClarifyDefault(c.Type, keys["default"])
-	if c.Type != "" && c.Required == nil {
-		required := true
-		c.Required = &required
-	}
 	return c, strings.TrimSpace(c.Question) != ""
 }
 
 // readClarifyDefault reads a question's default as its type takes it: option ids for multiselect,
-// a bool for boolean, else a string; nil when absent or of another shape.
+// a bool for boolean, else a string — "" and [] too: sim-api counts any default present as one, so a
+// required question with an empty default need not be answered. nil when absent or of another shape.
 func readClarifyDefault(typ string, raw json.RawMessage) any {
 	if raw == nil {
 		return nil
@@ -295,9 +314,9 @@ func readClarifyDefault(typ string, raw json.RawMessage) any {
 			return *b
 		}
 	default:
-		var s string
-		if json.Unmarshal(raw, &s) == nil && s != "" {
-			return s
+		var s *string
+		if json.Unmarshal(raw, &s) == nil && s != nil {
+			return *s
 		}
 	}
 	return nil

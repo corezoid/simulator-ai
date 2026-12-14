@@ -190,7 +190,11 @@ normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and 
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
 OpenRPC of sim-api `ede136e0` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
--profile long-tasks`.
+-profile long-tasks`. That revision is not on sim-api develop yet: once it is merged (a squash gives it a new SHA),
+re-pin — run `go run ./cmd/api-contract -public` in a clean sim-api checkout of the merged revision, project it with
+`go run ./cmd/gen-graph-contract -profile long-tasks -input <that file> -revision <full SHA> -output
+contracts/long-tasks-openrpc.json`, and put the SHA and the printed projection sha256 into `long-tasks-source.json` and
+`TestLongTaskSourcePin`; an unchanged contract leaves the projection and its digest as they are.
 
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph

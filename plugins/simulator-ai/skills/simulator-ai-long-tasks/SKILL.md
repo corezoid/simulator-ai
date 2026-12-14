@@ -44,8 +44,10 @@ time.
      `options`; `multiselect` → an array of distinct option ids; `boolean` → `true` or `false`
      (never `null`).
      Ask in the conversation, in the person's words: name the options by their `label`, never by
-     id, and offer the `default` («гілка main, структура й люди — підходить?»). Fill `params` by
-     the right type from the answer — e.g. `{"branch": "dev", "scope": ["structure", "people"]}`.
+     id, and offer the `default` where there is one («перенесемо структуру й людей — підходить?»).
+     Fill `params` by the right type from the answer — e.g. `{"scope": ["structure", "people"]}`;
+     a text question the person leaves empty (no `default`, `required: false`) stays out of
+     `params`: never fill in a value of your own.
      A typed item with `required: true` and no `default` **must be answered** before prepare (an
      empty `""` or `[]` is no answer: sim-api refuses the draft). When the person does not care
      about an item with a `default`, take it or leave the key out (the kind then applies its own);
@@ -82,7 +84,10 @@ time.
    take it — read `long_task_kinds` again and ask (`params.<id>: required` — that question is
    unanswered: ask it). `notAvailable`: the kind's questions cannot be read right now (its agent is
    starting); prepare again in a moment with the same `params` — never drop the answers to get past
-   it; still refused after a couple of tries, tell the person to try again later.
+   it; still refused after a couple of tries, tell the person to try again later. A refusal saying
+   the draft does not hold the answers sent means this Simulator does not take a function's answers
+   yet: tell the person not to confirm that card, and prepare again without `params` only if they
+   agree to the kind's defaults.
 5. **Hand over.** Say what will happen (the kind's title, the draft's `target`), the estimate and the
    cap, and ask for the click, e.g. «<назва виду> · 2 джерела · ≈ 40 хв · ≈ $8, стеля $15. Натисніть
    «Підтвердити» в картці, щоб запустити.» When `estimate.rough` is true, call it a rough estimate. What the work covers is

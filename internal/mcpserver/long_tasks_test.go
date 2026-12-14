@@ -123,6 +123,8 @@ func TestLongTaskTools(t *testing.T) {
 		{"long_task_kinds", `{"lang":"ukr"}`},
 		{"long_task_prepare", `{"kind":"extraction","title":"T","target":{"mode":"scratch","layerId":"L"},"sources":[{"kind":"text","text":"x"}]}`},
 		{"long_task_prepare", `{"kind":"extraction","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"depth":3}}`},
+		// The server does not validate arguments against the input schema: a number and target as a key are
+		// refused by the client's own check (longTaskParams) before any call; the schema tells the host the same.
 		{"long_task_prepare", `{"kind":"extraction","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"target":"layer"}}`},
 		{"long_task_get", `{}`},
 		{"long_task_list", `{"status":["done"]}`},
@@ -198,14 +200,16 @@ func TestDescribeLongTaskKinds(t *testing.T) {
 	if k := describeLongTaskKinds(list, "de").Kinds[0]; k.Title != "Extraktion" || k.Description != "Moves facts." {
 		t.Fatalf("de: %+v", k)
 	}
+	// typed mirrors the git-import kind's questions (long-hermes-profiles git-import/kind.yaml): branch
+	// has no default (empty is the link's branch), scope defaults to two of its options.
 	typed := publicapi.LongTaskKindList{List: []publicapi.LongTaskKind{{ID: "git-import", Title: "Import from Git", Targets: []string{"layer", "scratch"},
 		DefaultTarget: "layer", Manifest: json.RawMessage(`{"id":"git-import","intro":"Reads the repository.",` +
 			`"i18n":{"uk":{"title":"Імпорт з Git","intro":"Прочитає репозиторій.","clarify":{"scope":{"question":"Що перенести?","options":{"people":"Люди"}}}}},` +
-			`"clarify":[{"id":"branch","question":"Which branch?","type":"text","default":"main","required":false},` +
+			`"clarify":[{"id":"branch","question":"Which branch?","type":"text","required":false},` +
 			`{"id":"scope","question":"What to bring over?","type":"multiselect","options":[{"id":"structure","label":"Structure"},` +
-			`{"id":"people","label":"People"}],"default":["structure","people"]}]}`)}}}
+			`{"id":"people","label":"People"}],"default":["structure","people"],"required":false}]}`)}}}
 	if k := describeLongTaskKinds(typed, "").Kinds[0]; k.Intro != "Reads the repository." || k.Clarify[1].Question != "What to bring over?" ||
-		k.Clarify[1].Options[1].Label != "People" || k.Clarify[0].Type != "text" || k.Clarify[0].Default != "main" {
+		k.Clarify[1].Options[1].Label != "People" || k.Clarify[0].Type != "text" || k.Clarify[0].Default != nil || *k.Clarify[1].Required {
 		t.Fatalf("typed: %+v", k)
 	}
 	uk := describeLongTaskKinds(typed, "uk").Kinds[0]
@@ -252,6 +256,24 @@ func TestLongTasksOnlyInConsoleFull(t *testing.T) {
 			if strings.HasPrefix(name, "long_task_") {
 				t.Errorf("%s in %s", name, profile)
 			}
+		}
+	}
+}
+
+// sim-api's refusals of params reach the agent in the tool result with their reason and message: a
+// required question left unanswered (invalidParams params.<id>) and a kind whose questions cannot be
+// read yet (notAvailable: prepare again shortly with the same params).
+func TestLongTaskPrepareParamsRefusals(t *testing.T) {
+	for reason, tc := range map[string]struct{ answer, message string }{
+		"invalidParams": {`"error":{"code":-32602,"message":"invalid params: params.scope: required","data":{"reason":"invalidParams"}}`,
+			"params.scope: required"},
+		"notAvailable": {`"error":{"code":-32000,"message":"service not available: try again in a moment","data":{"reason":"notAvailable"}}`,
+			"try again in a moment"},
+	} {
+		s, methods := longTaskServer(t, map[string]string{"ai/long_task/prepare": tc.answer})
+		out := callLongTaskTool(t, s, "long_task_prepare", `{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"branch":"dev"}}`)
+		if len(*methods) != 1 || !strings.Contains(out, `"isError":true`) || !strings.Contains(out, "reason="+reason) || !strings.Contains(out, tc.message) {
+			t.Errorf("%s: %s", reason, out)
 		}
 	}
 }

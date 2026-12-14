@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -87,7 +88,8 @@ func TestReadLongTaskManifest(t *testing.T) {
 }
 
 // gitImportManifest is long-hermes-profiles git-import/kind.yaml (schemaVersion 2) as the profile's
-// gateway serves it, shortened: typed questions with a string and an array default, words by language.
+// gateway serves it: its ids, types, options, defaults and required as the profile has them (branch
+// has no default on purpose: an empty branch is the link's own), the words shortened.
 const gitImportManifest = `{"schemaVersion":2,"id":"git-import","title":"Import from Git","toolGroups":["core","graph"],` +
 	`"description":"Builds a public repository into the twin.","intro":"The assistant reads the public repository.",` +
 	`"ui":{"icon":"git","order":20,"surfaces":["graph","console"],"stage":"beta"},` +
@@ -97,13 +99,12 @@ const gitImportManifest = `{"schemaVersion":2,"id":"git-import","title":"Import 
 	`"inputs":{"sources":{"required":true,"description":"The repository link.","accepts":["url"]},` +
 	`"target":{"required":false,"description":"Where it goes.","prefer":"layer"}},` +
 	`"clarify":[{"id":"sources","question":"Which repository?","when":"no link"},` +
-	`{"id":"target","question":"Open layer or new?","default":"the open layer","required":false},` +
-	`{"id":"branch","question":"Which branch?","type":"text","default":"main","required":false},` +
+	`{"id":"target","question":"Open layer or new?","when":"on a graph","default":"the open layer","required":false},` +
+	`{"id":"branch","question":"Which branch? Empty: the link's.","type":"text","required":false},` +
 	`{"id":"scope","question":"What to bring over?","type":"multiselect","options":[{"id":"structure","label":"Structure"},` +
-	`{"id":"people","label":"People"},{"id":"commits","label":"History"}],"default":["structure","people"],"required":false},` +
-	`{"id":"history","question":"Include history?","type":"boolean","default":false}]}`
+	`{"id":"people","label":"People"},{"id":"commits","label":"History"}],"default":["structure","people"],"required":false}]}`
 
-// A typed question keeps its type, options and a default of its own shape (a bool, option ids): before
+// A typed question keeps its type, options and a default of its own shape (option ids): before
 // CE-16514 a non-string default dropped the whole question.
 func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 	m, ok := ReadLongTaskManifest(json.RawMessage(gitImportManifest))
@@ -119,32 +120,48 @@ func TestReadLongTaskManifestTypedQuestions(t *testing.T) {
 	}
 	want := []LongTaskClarification{
 		{ID: "sources", Question: "Which repository?", When: "no link"},
-		{ID: "target", Question: "Open layer or new?", Default: "the open layer", Required: &no},
-		{ID: "branch", Question: "Which branch?", Type: "text", Default: "main", Required: &no},
+		{ID: "target", Question: "Open layer or new?", When: "on a graph", Default: "the open layer", Required: &no},
+		{ID: "branch", Question: "Which branch? Empty: the link's.", Type: "text", Required: &no},
 		{ID: "scope", Question: "What to bring over?", Type: "multiselect", Options: []LongTaskClarifyOption{{"structure", "Structure"},
 			{"people", "People"}, {"commits", "History"}}, Default: []string{"structure", "people"}, Required: &no},
-		{ID: "history", Question: "Include history?", Type: "boolean", Default: false, Required: &yes},
 	}
 	if !reflect.DeepEqual(m.Clarify, want) {
 		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
 	}
-	// Each part of a question of another shape is left out alone, never the question.
-	m, _ = ReadLongTaskManifest(json.RawMessage(`{"i18n":{"uk":{"title":"T","clarify":{"a":{"question":"Q"},"b":7,"c":{"options":{"x":1}}}},"de":3},` +
+	// A synthetic manifest: each part of a question of another shape is left out alone, never the
+	// question, and an item is typed only where sim-api takes it for a field (service_ai_longtask
+	// fieldsOf): it decodes as one, its id is not sources or target, and it is the first of its id.
+	m, _ = ReadLongTaskManifest(json.RawMessage(`{"i18n":{"uk":{"title":"T","clarify":{"a":{"question":"Q"},"b":7,"c":{"options":{"x":1,"y":"Y"}}}},"de":3},` +
 		`"inputs":{"sources":{"required":true,"accepts":"url"},"target":7},"clarify":[` +
 		`{"id":"a","question":"A?","type":"slider","default":"5"},{"id":"b","question":"B?","type":"boolean","default":"yes"},` +
 		`{"id":"c","question":"C?","type":"multiselect","options":[{"id":"x","label":"X"},{"label":"no id"},5],"default":"x"},` +
-		`{"id":"d","question":"D?","type":"text","options":[{"id":"x","label":"X"}],"required":null,"when":3}]}`))
-	if len(m.I18n) != 1 || m.I18n["uk"].Title != "T" || len(m.I18n["uk"].Clarify) != 1 || m.I18n["uk"].Clarify["a"].Question != "Q" ||
+		`{"id":"d","question":"D?","type":"text","options":[{"id":"x","label":"X"}],"required":null,"when":3},` +
+		`{"id":"sources","question":"S?","type":"text"},{"id":"d","question":"D again?","type":"boolean"},` +
+		`{"id":"g","question":"G?","type":"text","default":""},{"id":"h","question":"H?","type":"boolean","required":"no","default":true},` +
+		`{"id":"history","question":"Include history?","type":"boolean","default":false},` +
+		`{"id":"s","question":"Which?","type":"select","options":[{"id":"","label":"none"},{"id":"one","label":"One"}]}]}`))
+	if len(m.I18n) != 1 || m.I18n["uk"].Title != "T" || len(m.I18n["uk"].Clarify) != 2 || m.I18n["uk"].Clarify["a"].Question != "Q" ||
+		!reflect.DeepEqual(m.I18n["uk"].Clarify["c"].Options, map[string]string{"y": "Y"}) ||
 		!reflect.DeepEqual(m.Inputs, []LongTaskManifestInput{{Name: "sources", Required: true}}) {
 		t.Fatalf("%+v", m)
 	}
 	want = []LongTaskClarification{
 		{ID: "a", Question: "A?", Default: "5"},
 		{ID: "b", Question: "B?", Type: "boolean", Required: &yes},
-		{ID: "c", Question: "C?", Type: "multiselect", Options: []LongTaskClarifyOption{{"x", "X"}}, Required: &yes},
+		{ID: "c", Question: "C?", Default: "x"},
 		{ID: "d", Question: "D?", Type: "text", Required: &yes},
+		{ID: "sources", Question: "S?"},
+		{ID: "d", Question: "D again?"},
+		{ID: "g", Question: "G?", Type: "text", Default: "", Required: &yes},
+		{ID: "h", Question: "H?"},
+		{ID: "history", Question: "Include history?", Type: "boolean", Default: false, Required: &yes},
+		{ID: "s", Question: "Which?", Type: "select", Options: []LongTaskClarifyOption{{"one", "One"}}, Required: &yes},
 	}
 	if !reflect.DeepEqual(m.Clarify, want) {
 		t.Fatalf("clarify\n%+v\nwant\n%+v", m.Clarify, want)
+	}
+	// A present empty default is a default (sim-api: a required question with one need not be answered).
+	if out, _ := json.Marshal(m.Clarify[6]); !strings.Contains(string(out), `"default":""`) {
+		t.Fatalf("empty default lost: %s", out)
 	}
 }
