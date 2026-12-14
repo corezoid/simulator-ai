@@ -109,7 +109,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 
 A trigger calls only the API users that can see it, so `trigger_create` shares it with `apiUserId`, and the group
 carries `access_rules_get` / `access_rules_save` and `actor_corezoid_processes_list`. Making a trigger end is
-`trigger_update` with `endDate` (unix seconds, at most 2147483647) or `trigger_unbind`: the workspace-wide `trigger/end` and `trigger/workspace/*` are
+`trigger_update` with `endDate` (unix ms or seconds, up to 2038-01-19) or `trigger_unbind`: the workspace-wide `trigger/end` and `trigger/workspace/*` are
 system-only in sim-api and not tools. A trigger by template field for every actor of a template (legacy
 `saveDataFieldActorsByForm`) is not available.
 

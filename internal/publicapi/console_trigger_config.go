@@ -36,7 +36,7 @@ type TriggerConfig struct {
 	ComparisonValue string `json:"comparisonValue,omitempty"`
 	// CustomParams ride in every call's payload.
 	CustomParams map[string]string `json:"customParams,omitempty"`
-	// EndDate (unix seconds) is when the trigger stops firing; 0 never.
+	// EndDate (unix seconds; normalize takes ms too) is when the trigger stops firing; 0 never.
 	EndDate int64 `json:"endDate,omitempty"`
 }
 
@@ -49,6 +49,10 @@ var (
 // maxTriggerEnd is the last end date the platform stores: the end sweep's column
 // (freeze_end_date) is a 32-bit integer of unix seconds.
 const maxTriggerEnd = math.MaxInt32
+
+// minMsTriggerEnd is the least end read as ms (2001-09-09): every end still ahead is past it, and a
+// smaller value past maxTriggerEnd is seconds after 2038, refused as such rather than read as 1970.
+const minMsTriggerEnd = 1_000_000_000_000
 
 // triggerTargetKinds are the bindings a value type can take: sim-api refuses any other pairing.
 var triggerTargetKinds = map[string][]string{"amount": {"pair", "account"}, "count": {"pair", "account"}, "data": {"field"}}
@@ -63,8 +67,14 @@ func triggerWatches(valueType string) string {
 
 // normalize is what ui-kit's dialog sends for an account trigger (amount, count): no side means
 // total (legacy's default), and a side named twice is written once, as the dialog's checkboxes.
-// A data trigger is left as it came, so validate refuses any side it was given.
+// A data trigger keeps its sides as they came, so validate refuses any it was given. Every trigger's
+// end given in ms (the unit of the call history and the ledger) is stored in seconds: a value from
+// minMsTriggerEnd up to maxTriggerEnd in ms; anything else past maxTriggerEnd stays for validate to
+// refuse.
 func (t *TriggerConfig) normalize() {
+	if t.EndDate >= minMsTriggerEnd && t.EndDate <= maxTriggerEnd*1000 {
+		t.EndDate /= 1000
+	}
 	if t.ValueType != "amount" && t.ValueType != "count" {
 		return
 	}
@@ -93,9 +103,9 @@ func (t *TriggerConfig) validate(now time.Time) error {
 	}
 	switch {
 	case t.EndDate < 0 || t.EndDate > maxTriggerEnd:
-		fail("endDate is unix seconds, not milliseconds, up to %d (2038-01-19)", maxTriggerEnd)
+		fail("endDate is a unix time in ms (or seconds) up to 2038-01-19: the platform stores no later end")
 	case t.EndDate > 0 && t.EndDate <= now.Unix():
-		fail("endDate must be a moment still ahead (unix seconds); a trigger past its end never fires")
+		fail("endDate must be a moment still ahead (unix ms or seconds); a trigger past its end never fires")
 	}
 	if len(t.CustomParams) > 50 {
 		fail("customParams: at most 50 keys")

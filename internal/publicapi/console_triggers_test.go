@@ -274,14 +274,33 @@ func TestBindingWriteRefusedForAccessIsExplained(t *testing.T) {
 	}
 }
 
-// An end in milliseconds, or past what the platform stores, is refused; two sides named alike are one.
+// An end in ms is stored in seconds, for a data trigger too; one past what the platform stores, in
+// ms or in seconds, is refused; two sides named alike are one.
 func TestTriggerEndDateAndSides(t *testing.T) {
 	now := time.Unix(1_765_000_000, 0)
-	for _, end := range []int64{1_767_225_600_000, 2_147_483_648} {
+	for _, tc := range []struct {
+		valueType string
+		end, want int64
+		refusal   string
+	}{
+		{"amount", 1_767_225_600_000, 1_767_225_600, ""},
+		{"data", 1_767_225_600_000, 1_767_225_600, ""},
+		{"amount", 1_767_225_600, 1_767_225_600, ""},
+		{"amount", 2_147_483_647_000, 2_147_483_647, ""},
+		{"amount", 2_147_483_648_000, 2_147_483_648_000, "up to 2038-01-19"},
+		{"amount", -1, -1, "up to 2038-01-19"},
+		{"amount", 2_147_483_648, 2_147_483_648, "up to 2038-01-19"},
+		{"amount", 999_999_999_999, 999_999_999_999, "up to 2038-01-19"},
+	} {
 		cfg := amountTrigger(1, 2)
-		cfg.EndDate = end
-		if err := cfg.validate(now); err == nil || !strings.Contains(err.Error(), "not milliseconds") {
-			t.Errorf("endDate %d: %v", end, err)
+		if tc.valueType == "data" {
+			cfg = TriggerConfig{Title: "x", ValueType: "data", Operator: "=", ComparisonValue: "done"}
+		}
+		cfg.EndDate = tc.end
+		cfg.normalize()
+		err := cfg.validate(now)
+		if cfg.EndDate != tc.want || (tc.refusal == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.refusal)) {
+			t.Errorf("%s endDate %d: %d %v", tc.valueType, tc.end, cfg.EndDate, err)
 		}
 	}
 	cfg := amountTrigger(1, 2)

@@ -26,8 +26,10 @@ is built. The trigger does nothing else: "notify me" means a call to such a proc
 - `periodName` (`day`, `month`, `quarter`, `year`) with `periodValue` (a whole number) makes it
   watch the turnover of the last N periods instead of the balance; give both or neither.
 - `customParams` (string keys and values) ride in every call's payload — e.g. who to notify.
-- `endDate` (unix **seconds**, ahead — not the milliseconds of the call history) stops the
-  trigger: the platform fires it one last time and freezes it.
+- `endDate` (unix ms, ahead, as every date of this group; seconds work too, up to 2038-01-19)
+  stops the trigger: the platform fires it one last time and freezes it. The trigger stores it in
+  seconds (`actor_get` shows seconds). Set it only with `trigger_create` / `trigger_update`:
+  `actor_update` writes it as given, and an end in ms there never ends the trigger.
 - A trigger calls only when the zone **changes**, and once right after it is bound (its first
   evaluation), even when the value is normal: the process decides what to do with `normalZone`.
 
@@ -72,9 +74,10 @@ actor's account of it, so confirm with the user first; `field` is one field of o
 ## History and re-sending
 
 - `trigger_calls_list {from, to}` (unix ms, both required; a week is 604800000) lists calls newest
-  first; `trigger_calls_count` counts them. Narrow by `actorIdInit` (the trigger), `actors` (the
-  watched actors), `eventType` (zones), `accounts` / `accountId` / `incomeType` for account
-  triggers; `dataField` or `formId` switch to data-trigger calls.
+  first; `trigger_calls_count` counts them (`cap` bounds the count, `capped` says more match).
+  Narrow by `actorIdInit` (the trigger), `actors` (the watched actors), `eventType` (zones),
+  `accounts` / `accountId` / `incomeType` for account triggers; `dataField` or `formId` switch to
+  data-trigger calls.
 - `name`: `trigger` (delivered: the trigger entered that zone), `triggerResent`, `triggerFailed`
   (the receiver refused or did not answer). `full: true` adds the request and response bodies.
 - No rows can mean the trigger has no API user that sees it, not that the value never moved.

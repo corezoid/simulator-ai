@@ -72,7 +72,7 @@ func triggers(c *client, stamp string) error {
 	if !slices.ContainsFunc(kept.List, func(t id) bool { return t.ID == made.ID }) {
 		return fmt.Errorf("the account lost its trigger after the pair's unbind: %v", kept.List)
 	}
-	end := time.Now().Add(30 * 24 * time.Hour).Unix()
+	end := time.Now().Add(30 * 24 * time.Hour).UnixMilli() // the unit the tools teach
 	if err := c.tool("trigger_update", map[string]any{"triggerId": made.ID, "title": "AI smoke low balance " + stamp, "valueType": "amount",
 		"lowerValue": 50, "upperValue": 1e9, "endDate": end}, new(json.RawMessage)); err != nil {
 		return err

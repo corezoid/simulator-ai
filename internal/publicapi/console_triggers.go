@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 )
@@ -143,9 +144,7 @@ func (c *Client) CreateTrigger(ctx context.Context, in TriggerCreateInput) (Trig
 	items := []atomicItem{{Method: "actor/create", Params: map[string]any{"accId": ws, "formId": formID, "title": in.Title, "data": in.data(), "fields": []string{"id", "title"}}}}
 	if in.Target != nil {
 		bind := map[string]any{"triggers": append(slices.Clone(before), "$0.id")}
-		for k, v := range params {
-			bind[k] = v
-		}
+		maps.Copy(bind, params)
 		items = append(items, atomicItem{Method: update, Params: bind, UseRefs: true})
 	}
 	if in.APIUserID > 0 {
@@ -235,7 +234,7 @@ func (c *Client) checkTrigger(ctx context.Context, id, valueType string) error {
 		return fmt.Errorf("actor %s is not a trigger (an actor of the AccountTriggers template); a call's trigger is its actorIdInit", id)
 	}
 	if was := optionValue(actor.Data.ValueType); was != "" && triggerWatches(was) != triggerWatches(valueType) {
-		return fmt.Errorf("trigger %s is a %s trigger, which watches %s, and keeps that kind (its bindings would never fire a %s trigger): create a new one instead", id, was, triggerWatches(was), valueType)
+		return fmt.Errorf("trigger %s (valueType %s) watches %s and keeps that kind (its bindings would never fire a trigger of valueType %s): create a new one instead", id, was, triggerWatches(was), valueType)
 	}
 	return nil
 }
@@ -304,9 +303,7 @@ func (c *Client) changeBinding(ctx context.Context, in TriggerBindInput, bind bo
 		next, removed = append(next, in.TriggerID), ""
 	}
 	write := map[string]any{"triggers": next}
-	for k, v := range params {
-		write[k] = v
-	}
+	maps.Copy(write, params)
 	if _, err := call[map[string]any, json.RawMessage](ctx, c, update, write); err != nil {
 		return TriggerBinding{}, bindingRefused(fmt.Errorf("%s: %w", update, err))
 	}
