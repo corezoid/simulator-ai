@@ -1,6 +1,6 @@
 {
   "source": "sim-api feature/CE-16514-flowchart-code public OpenRPC (go run ./cmd/api-contract -public on a clean archive of the revision), projected by cmd/gen-graph-contract -profile long-tasks",
-  "revision": "2dfc4a08ac7a037cd35c56de7e2ba834f757a508",
+  "revision": "48bc232ff1956526423f869b6ba5686dbea47c6b",
   "projectionSha256": "0ec6838145319dc7292f62f2e8b3f5b1a26f333c5bdfd84222555b66b313e8a1",
   "methods": 7
 }
