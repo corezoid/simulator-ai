@@ -26,8 +26,8 @@ is built. The trigger does nothing else: "notify me" means a call to such a proc
 - `periodName` (`day`, `month`, `quarter`, `year`) with `periodValue` (a whole number) makes it
   watch the turnover of the last N periods instead of the balance; give both or neither.
 - `customParams` (string keys and values) ride in every call's payload — e.g. who to notify.
-- `endDate` (unix **seconds**, ahead — not the milliseconds of the call history) stops the trigger: the platform fires it one last time and
-  freezes it.
+- `endDate` (unix **seconds**, ahead — not the milliseconds of the call history) stops the
+  trigger: the platform fires it one last time and freezes it.
 - A trigger calls only when the zone **changes**, and once right after it is bound (its first
   evaluation), even when the value is normal: the process decides what to do with `normalZone`.
 
@@ -79,9 +79,14 @@ actor's account of it, so confirm with the user first; `field` is one field of o
   (the receiver refused or did not answer). `full: true` adds the request and response bodies.
 - No rows can mean the trigger has no API user that sees it, not that the value never moved.
 - `trigger_call_resend {actorId, callId}` sends a recorded call again to the trigger's webhooks as
-  they are now: `actorId` is the row's `actorIdInit` (the trigger), not its `actorId`. It calls external systems: confirm with the user first. On a workspace whose
-  triggers are still fired by the previous stack it answers `notAvailable` ("trigger firing is not
-  enabled for this workspace"): nothing was sent; say so.
+  they are now: `actorId` is the row's `actorIdInit` (the trigger), not its `actorId`. It calls
+  external systems: confirm with the user first.
+- The re-send needs `view` on the trigger and the workspace permission `transfers:management`; a
+  person without it gets `accessDenied`. An API key holds no workspace permissions, so it is always
+  refused (`accessDenied`, "workspace permissions not allowed"): nothing was sent; say so, a person
+  with that permission can re-send it. The history and its count work with an API key.
+- On a workspace whose triggers are still fired by the previous stack the re-send answers
+  `notAvailable` ("trigger firing is not enabled for this workspace"): nothing was sent; say so.
 
 ## Not available
 

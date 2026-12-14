@@ -105,7 +105,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `trigger_bind` · `trigger_unbind` (destructive) — one trigger, the others kept: read, write, read back, `lost` | `account/triggers/list` / `update` (pair) · `account_actor/triggers/list` / `update` (an actor's account) · `actor/field/triggers/list` / `update` (a field) |
 | `account_triggers_list` / `_set` · `account_actor_triggers_list` / `_set` [saveAccountActors] | `account/triggers/*` · `account_actor/triggers/*` (every `_set` replaces the set) |
 | `actor_field_triggers_list` / `_set` [getDataFieldActorsByActor, saveDataFieldActorsByActor] | `actor/field/triggers/list` / `update` |
-| `trigger_calls_list` (compact unless `full`) · `trigger_calls_count` · `trigger_call_resend` (destructive: calls external webhooks) | `trigger/calls/filter` · `…/filter/count` · `…/resend` |
+| `trigger_calls_list` (compact unless `full`) · `trigger_calls_count` · `trigger_call_resend` (destructive: calls external webhooks; an API key is refused) | `trigger/calls/filter` · `…/filter/count` · `…/resend` |
 
 A trigger calls only the API users that can see it, so `trigger_create` shares it with `apiUserId`, and the group
 carries `access_rules_get` / `access_rules_save` and `actor_corezoid_processes_list`. Making a trigger end is
