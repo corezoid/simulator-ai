@@ -8,7 +8,7 @@ import (
 )
 
 // A whole-layer read takes pages of 200 (flowchart placements carry a shape and an SVG, so a page of
-// 1000 could near the 4 MiB response cap) and at most 20000 placements.
+// 1000 could near the 4 MiB response cap) and at most 100 pages.
 const (
 	layerPage     = 200
 	maxLayerPages = 100
@@ -66,8 +66,10 @@ func (c *Client) AllEdgePlacements(ctx context.Context, layerID string) ([]Layer
 	return out, nil
 }
 
-// allLayerPages reads every page of a layer's node or edge placements. A page shorter than the limit
-// is not the last (sim-api drops deleted actors after paging), so it reads until an empty page.
+// allLayerPages reads every page of a layer's node or edge placements by keyset cursor: each page
+// continues after the last placement read, so writes meanwhile do not shift the pages (offset pages
+// skipped or repeated rows). It reads until hasMore is false, never stopping on a short page (sim-api
+// drops placements of deleted actors and edges after the page is cut).
 func allLayerPages[T any](ctx context.Context, c *Client, method, kind string, q layerPageRequest) ([]T, error) {
 	if !c.ParityAllowed(method) {
 		return nil, fmt.Errorf("%s is not available in this profile", method)
@@ -76,20 +78,21 @@ func allLayerPages[T any](ctx context.Context, c *Client, method, kind string, q
 		return nil, errors.New("layerId required")
 	}
 	out := []T{}
-	q.Limit = layerPage
-	for page := 0; page <= maxLayerPages; page++ {
-		rows, err := call[layerPageRequest, listWire[T]](ctx, c, method, q)
+	q.Limit, q.Offset, q.Cursor = layerPage, 0, ""
+	for range maxLayerPages {
+		page, err := call[layerPageRequest, layerPageWire[T]](ctx, c, method, q)
 		if err != nil {
 			return nil, err
 		}
-		if len(rows.List) == 0 {
+		out = append(out, page.List...)
+		next, more, err := page.next(method, q.Cursor)
+		if err != nil {
+			return nil, err
+		}
+		if !more {
 			return out, nil
 		}
-		if page == maxLayerPages {
-			break
-		}
-		out = append(out, rows.List...)
-		q.Offset += q.Limit
+		q.Cursor = next
 	}
 	return nil, fmt.Errorf("layer has more than %d %s placements", maxLayerPages*layerPage, kind)
 }
@@ -97,6 +100,30 @@ func allLayerPages[T any](ctx context.Context, c *Client, method, kind string, q
 // listWire is a public method's {list: [...]} page.
 type listWire[T any] struct {
 	List []T `json:"list"`
+}
+
+// layerPageWire is one cursor page of graph/layer/actors/list or graph/layer/edges/list.
+type layerPageWire[T any] struct {
+	List       []T    `json:"list"`
+	HasMore    *bool  `json:"hasMore"`
+	NextCursor string `json:"nextCursor"`
+}
+
+// next is the cursor of the page after this one (sent was this page's) and whether there is one.
+// An answer without hasMore, with hasMore and no cursor, or with the cursor it was read by cannot be
+// paged on: it is an error, never a silent end or the same page again.
+func (p layerPageWire[T]) next(method, sent string) (string, bool, error) {
+	switch {
+	case p.HasMore == nil:
+		return "", false, fmt.Errorf("%s answered no hasMore: the backend does not page layers by cursor", method)
+	case !*p.HasMore:
+		return "", false, nil
+	case p.NextCursor == "":
+		return "", false, fmt.Errorf("%s answered hasMore without nextCursor", method)
+	case p.NextCursor == sent:
+		return "", false, fmt.Errorf("%s answered the cursor it was read by", method)
+	}
+	return p.NextCursor, true, nil
 }
 
 // HierarchyEdgeType is the workspace's hierarchy edge type id: the relation graph walks follow when

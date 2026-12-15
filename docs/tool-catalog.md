@@ -270,6 +270,13 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `transfer_get` | `console-full` |  |
 | `transfers_filter` | `console-full` |  |
 | `transfers_filter_count` | `console-full` |  |
+| `trigger_bind` |  | `console-full` |
+| `trigger_call_resend` |  | `console-full` |
+| `trigger_calls_count` | `console-full` |  |
+| `trigger_calls_list` | `console-full` |  |
+| `trigger_create` |  | `console-full` |
+| `trigger_unbind` |  | `console-full` |
+| `trigger_update` |  | `console-full` |
 | `user_get` | `console-full` |  |
 | `users_search` | `console`, `console-full` |  |
 | `whoami` | `read`, `graph-read`, `graph-create`, `smart-forms`, `reactions-read`, `console`, `console-full` |  |

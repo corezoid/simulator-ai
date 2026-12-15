@@ -154,10 +154,22 @@ func TestOntologyApplyOnLayer(t *testing.T) {
 	if len(nodes) != 3 || len(edges) != 1 { // the project is not on the layer: only c1 -> delivery is drawn
 		t.Fatalf("%d nodes and %d edges on the layer", len(nodes), len(edges))
 	}
+	anchored := func() {
+		t.Helper()
+		on := map[int64]string{}
+		for _, n := range nodes {
+			on[n.LaID] = n.Actor
+		}
+		if e := edges[0]; on[e.Src] == "" || on[e.Dst] == "" || e.Src == e.Dst {
+			t.Fatalf("the edge is not drawn between two node placements of the layer: %+v", e)
+		}
+	}
+	anchored()
 	again := applyOK(t, call, scenarioPatch("kb-test-5", project, false, `,"layer":{"id":"layer-kb"}`))
 	if _, nodes, edges = f.Snapshot("layer-kb"); !again.Done || len(nodes) != 3 || len(edges) != 1 {
 		t.Fatalf("repeat placed again: %d nodes and %d edges", len(nodes), len(edges))
 	}
+	anchored()
 }
 
 // The tool takes originalDate (Unix ms) on a transaction and a transfer and posts it on the legs;

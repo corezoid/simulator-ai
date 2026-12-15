@@ -144,6 +144,13 @@
               "dive"
             ]
           }
+        },
+        {
+          "name": "params",
+          "schema": {
+            "type": "object",
+            "description": "The person's answers to the kind's questions (ai/long_task/kinds manifest.clarify[] items with a type), by question id: text, textarea, url (http/https) and select (an option id) a string, multiselect an array of option ids, boolean true or false (not null); a key no typed question has is refused (sources and target are never params). A typed question that is required (required absent or true) and has no default must be answered (not absent, \"\" or []). Kept as decoded (a key given twice: its last value). A kind whose manifest none of its pods has served yet refuses non-empty params with notAvailable (retry); without pods to ask (scripted runtime) any object. At most 8 KiB. The kind's profile gets them as they are"
+          }
         }
       ],
       "result": {
@@ -221,6 +228,17 @@
             "kind": {
               "type": "string",
               "description": "Task kind (ai.long.kinds[].id)"
+            },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
+            },
+            "secretsGiven": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Ids of the kind's secret questions (manifest clarify[] type secret) the draft holds an answer to — never their values; a required one missing must be given on ai/long_task/confirm (secrets). Absent — none"
             },
             "sources": {
               "type": "array",
@@ -380,6 +398,10 @@
               },
               "description": "The layer the task works on; null while a new one is being prepared"
             },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
+            },
             "percent": {
               "type": "integer",
               "description": "Progress of the current stage, 0..100, as the agent says"
@@ -445,6 +467,27 @@
                     }
                   },
                   "description": "The layer the task works on"
+                },
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "pull_request — a pull request (GitHub) or merge request (GitLab) the task opened"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Its title, as the task named it"
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Its https address"
+                      }
+                    }
+                  },
+                  "description": "What the task made outside the platform, oldest first, at most 10: the pull requests the git tool opened. Absent — none"
                 }
               },
               "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
@@ -617,6 +660,10 @@
                     },
                     "description": "The layer the task works on; null while a new one is being prepared"
                   },
+                  "params": {
+                    "type": "object",
+                    "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
+                  },
                   "percent": {
                     "type": "integer",
                     "description": "Progress of the current stage, 0..100, as the agent says"
@@ -682,6 +729,27 @@
                           }
                         },
                         "description": "The layer the task works on"
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "description": "pull_request — a pull request (GitHub) or merge request (GitLab) the task opened"
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "Its title, as the task named it"
+                            },
+                            "url": {
+                              "type": "string",
+                              "description": "Its https address"
+                            }
+                          }
+                        },
+                        "description": "What the task made outside the platform, oldest first, at most 10: the pull requests the git tool opened. Absent — none"
                       }
                     },
                     "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
@@ -1065,6 +1133,10 @@
               },
               "description": "The layer the task works on; null while a new one is being prepared"
             },
+            "params": {
+              "type": "object",
+              "description": "The person's answers to the kind's questions (its manifest's typed clarify[] items, by id), as prepare or launch took them; handed to the kind's profiles as they are. Absent — none"
+            },
             "percent": {
               "type": "integer",
               "description": "Progress of the current stage, 0..100, as the agent says"
@@ -1130,6 +1202,27 @@
                     }
                   },
                   "description": "The layer the task works on"
+                },
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "pull_request — a pull request (GitHub) or merge request (GitLab) the task opened"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Its title, as the task named it"
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "Its https address"
+                      }
+                    }
+                  },
+                  "description": "What the task made outside the platform, oldest first, at most 10: the pull requests the git tool opened. Absent — none"
                 }
               },
               "description": "What the task produced so far — its layer and the actors it created or changed; absent while there is neither"
@@ -1271,7 +1364,7 @@
                   },
                   "title": {
                     "type": "string",
-                    "description": "Kind title, as the person sees it (ai.long.kinds[].title)"
+                    "description": "Kind title: its long Hermes profile's (kind.yaml title); the kind's id while the profile has none or its pod does not answer"
                   }
                 }
               },
