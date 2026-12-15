@@ -86,7 +86,7 @@ func TestDelegatedPublicReadsDenyWithoutFallback(t *testing.T) {
 	if calls != 2 {
 		t.Fatal("unexpected retry")
 	}
-	if _, err := c.ListLayerActors(context.Background(), "layer-a", 1, 0); err == nil {
+	if _, err := c.ListLayerActors(context.Background(), "layer-a", 1, 0, ""); err == nil {
 		t.Fatal("layer read accepted")
 	}
 	if _, err := call[ActorRequest, Actor](context.Background(), c, "actor/update", ActorRequest{}); err == nil {

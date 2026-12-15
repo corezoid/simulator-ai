@@ -11,8 +11,10 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
 
 ## The model
 
-- A **layer** is a canvas: an actor of the Layers system template. A **graph** is a container
-  actor of the Graphs template, linked to its layers by hierarchy edges.
+- A **graph** is actors (nodes) and the edges between them, placed on a layer; nodes without
+  edges are a list, not a graph. A **layer** is a canvas: an actor of the Layers system template.
+  A **Graphs actor** (Graphs template) is only the folder of its layers, linked to them by
+  hierarchy edges.
 - A **node** is an actor **placed** on a layer: the placement has its own `laId`, a `position`
   (the block centre in graph units: x right, y down, 50-unit cells) and `layerSettings`. One
   actor can be placed on many layers, or twice on one.
@@ -29,11 +31,17 @@ and layer read below. The desktop `graph-read` / `graph-create` profiles have th
   edge `laId`s are separate numbering.
 - A **field edge** (`formField: true`) comes from an actor field that names another actor
   (`simulator-ai-actors`, "An actor field is a link"): the platform makes the `hierarchy` edge
-  when the actor is created or updated and removes it when the field drops the actor. Do not draw
-  an edge for a pair one actor already names in a field (`edge_create` in the field's direction
-  returns the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
+  when the actor is created or updated and removes it when the field drops the actor. Do not create
+  a second edge for a pair one actor already names in a field: name the pair in the field's
+  direction as usual (`edge_create` and `graph_build` edges return the field's edge to place, unless a `hierarchy` edge already ran the other way: then it
   draws a second one, so place that one instead); to remove or re-point such an edge,
   change the field with `actor_update` (the edge deletes refuse it).
+- **Edges are part of the default result.** When you put actors on a layer, create and place
+  the edges for the relationships the user states or the content makes plain (steps of a
+  process, a parent and its parts), unless the user asks otherwise or the nodes are charts,
+  labels or pictures. An actor field already makes its edge but does not place it: name that pair
+  in the field's direction as usual and place the edge it returns, never a second one (field edge
+  above). Ask when a relationship is unclear. An edge is a workspace object, not part of the layer.
 - A **hole** is a placeholder: an actor with `hole: true` (its data fields are the conditions
   that close it) or an edge with `hole: true`. `layer_get` marks `hole` and `closedHole`.
   Closing one is its own operation (section Holes), never a new actor drawn over it.
@@ -66,7 +74,10 @@ read further only for what they say is left out (`full: true`).
   setting. `full: true` adds each node's `position` and each edge's `source`/`target` (limit 200):
   ask for it only when you need exact coordinates.
 - `console-full`: `layer_stats_get` (counts of nodes, edges, holes; not a snapshot),
-  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings),
+  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings, newest
+  first: pass `nextCursor` as `cursor` until `hasMore` is false; a cursor belongs to its own list
+  and layer, a short page is not the end, and `offset` is deprecated: it shifts while the layer
+  is written),
   `layer_placements_all` (a summary of every node: count, templates, box, and the first 150),
   `layer_skeleton_get` (positions of a large layer, at most 150 nodes and the edges between them, with the box: read a
   region with `x1,y1,x2,y2`), `layer_actors_search {actorId, query}`. These answer compact too
@@ -79,8 +90,8 @@ read further only for what they say is left out (`full: true`).
   `layerActors` and `actorsOwner` are paged — follow `hasMore`, since a page can be short or empty
   (hidden neighbours are dropped) while more follow; `workspace`, `creator` and `owner` are not
   paged and repeat on every page, so ask for them in a separate call.
-- A short page does not prove the end: follow `hasMore`/`offset` under a finite budget and say
-  when the read is incomplete.
+- A short page does not prove the end: follow `hasMore` (with `nextCursor` where the answer
+  gives one, else the next `offset`) under a finite budget and say when the read is incomplete.
 
 ## Layer analysis: how a layer splits, which placements pass
 
@@ -194,7 +205,9 @@ the block (`smart_form_components {types: ["GraphEditor"]}` for its props) and r
 ## Draw a flowchart or any graph: `graph_build`
 
 One call creates the actors, places them and creates and draws the edges. You name nodes by
-your own `key`; no actor ids, `laId`s or coordinates.
+your own `key`; no actor ids, `laId`s or coordinates. Pass `edges` for the relationships
+between the nodes ("Edges are part of the default result" above); a call of two or more
+nodes without them answers a `hint`.
 
 1. **Kinds** (flowchart only): `flowchart_blocks_list {query?}` → `blockId`s (`startStop`,
    `process`, `decision`, ...; the workspace's catalog is the truth). Ask about real ambiguity
@@ -227,17 +240,18 @@ your own `key`; no actor ids, `laId`s or coordinates.
 8. **Undo:** `graph_build_delete {layerId, operationId, dryRun: true}`, confirm, then without
    `dryRun`.
 
-To file a layer under a graph: `edge_create {source: <graphId>, target: <layerId>}`.
+To file a layer under a Graphs actor: `edge_create {source: <graphId>, target: <layerId>}`.
 
 By hand (a few nodes added to an existing chart): `flowchart_layout {nodes, edges, origin}` →
 `actors_create` (formId, color, data verbatim) → `layer_placements_create` nodes (position,
-layerSettings verbatim) → `edges_create` → `layer_placements_create` edges by `laId`. Each call
-is its own transaction: on a failure continue from what exists.
+layerSettings verbatim) → `edges_create` → `layer_placements_create` edges by the `laId`s the
+node placement answered. Each call is its own transaction: on a failure continue from what exists.
 
 ## Other graphs
 
 Ordinary actors (an org chart, a mind map, a domain model): `graph_build` with their `formId`
-(`simulator-ai-actors` for `data`). Placing by hand, keep rows and columns 4 cells apart.
+(`simulator-ai-actors` for `data`) and their `edges`. Placing by hand, keep rows and columns 4
+cells apart, then create and place the edges as above.
 
 `layer_placements_manage {actorId: <layerId>, items}` (`console-full`, 1–500 items, deletes
 first) also places special nodes through `layerSettings`: a text label (`isTextNode`,

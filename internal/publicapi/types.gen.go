@@ -33,6 +33,8 @@ type LayerRequest struct {
 	Limit int64 `json:"limit,omitempty"`
 	// Source: graph/layer/actors/list param offset.
 	Offset int64 `json:"offset,omitempty"`
+	// Source: graph/layer/actors/list param cursor.
+	Cursor string `json:"cursor,omitempty"`
 	// Source: graph/layer/actors/list param fields.
 	Fields []string `json:"fields,omitempty"`
 	// Source: graph/layer/actors/list param with.
@@ -94,7 +96,11 @@ type LayerNode struct {
 	Actor    *Actor    `json:"actor,omitempty"`
 }
 
-// LayerResult is one public graph/layer/actors/list page; no inferred total.
+// LayerResult is one public graph/layer/actors/list page; no inferred total. Pass NextCursor as
+// cursor until HasMore is false: a page can be short while more follow. A page without hasMore
+// cannot be paged on (HasMore nil): the caller refuses it.
 type LayerResult struct {
-	List []LayerNode `json:"list"`
+	List       []LayerNode `json:"list"`
+	HasMore    *bool       `json:"hasMore"`
+	NextCursor string      `json:"nextCursor,omitempty"`
 }

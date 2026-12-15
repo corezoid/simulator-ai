@@ -84,14 +84,14 @@ func TestLayerDigest(t *testing.T) {
 		case "graph/layer/stats/get":
 			return `{"nodes":5,"edges":4}`
 		case "graph/layer/actors/list":
-			if string(p["offset"]) != "0" && p["offset"] != nil {
-				return `{"list":[]}`
+			if p["cursor"] != nil {
+				t.Errorf("a second page read after hasMore false: %s", p["cursor"])
 			}
 			rows := []string{}
 			for i, id := range []string{"co", "dev", "sales", "acme", "nl"} {
 				rows = append(rows, fmt.Sprintf(`{"id":%q,"laId":%d,"actor":{"title":%q}}`, id, i+1, id))
 			}
-			return `{"list":[` + strings.Join(rows, ",") + `]}`
+			return `{"list":[` + strings.Join(rows, ",") + `],"hasMore":false}`
 		case "actor/context/get":
 			var id string
 			_ = json.Unmarshal(p["actorId"], &id)
@@ -125,7 +125,7 @@ func TestLayerDigest(t *testing.T) {
 			t.Fatalf("%s in %s", bad, r)
 		}
 	}
-	if len(*calls) != 5+len(cards) { // layer, stats, two placement pages, one card each, the cut money type again
+	if len(*calls) != 4+len(cards) { // layer, stats, the placement page (hasMore false), one card each, the cut money type again
 		t.Fatalf("%d calls", len(*calls))
 	}
 	if r = send("layer_digest", `{"layerId":"L","full":true}`); !strings.Contains(r, `"account":"Rating"`) || !strings.Contains(r, strings.Repeat("x", 120)) {
