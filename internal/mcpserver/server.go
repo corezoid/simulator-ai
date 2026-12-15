@@ -41,7 +41,8 @@ func New(c *publicapi.Client) *server.MCPServer {
 }
 
 func build(c *publicapi.Client) *server.MCPServer {
-	s := server.NewMCPServer("simulator-ai", Version, server.WithToolCapabilities(false), server.WithInputSchemaValidation(), server.WithRecovery())
+	s := server.NewMCPServer("simulator-ai", Version, server.WithToolCapabilities(false), server.WithInputSchemaValidation(), server.WithRecovery(),
+		server.WithInstructions(instructionsFor(c)))
 	if c.ReactionActorBound() {
 		addReactionReads(s, c)
 		return s
