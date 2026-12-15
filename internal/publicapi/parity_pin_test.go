@@ -74,6 +74,20 @@ func TestParitySourcePin(t *testing.T) {
 			t.Errorf("%s is pinned twice", method)
 		}
 	}
+	// The Smart Form resources, release archive and install methods have their own pin too
+	// (contracts/resources-source.json); their parity tools read contracts.ResourcesInputSchema.
+	for _, method := range contracts.ResourcesMethods() {
+		layout[method] = true
+		if pinned[method] {
+			t.Errorf("%s is pinned twice", method)
+		}
+		if _, ok := ParityMethods[method]; !ok {
+			t.Errorf("%s is pinned but not callable", method)
+		}
+		if _, err := contracts.ResourcesInputSchema(method); err != nil {
+			t.Error(err)
+		}
+	}
 	for method := range ParityMethods {
 		if layout[method] {
 			continue

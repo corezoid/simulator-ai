@@ -94,3 +94,21 @@ func TestLayerFilterProfileReproducesTheProjection(t *testing.T) {
 		t.Fatalf("profile %v, reviewed %v", layerFilterNames, want)
 	}
 }
+
+// The resources profile projects exactly the methods contracts.ResourcesInputSchema reviews.
+func TestResourcesProfileReproducesTheProjection(t *testing.T) {
+	committed, err := os.ReadFile("../../contracts/resources-openrpc.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := projectNames(committed, resourcesNames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(append(got, '\n')) != string(committed) {
+		t.Fatal("the resources profile does not reproduce contracts/resources-openrpc.json")
+	}
+	if want := contracts.ResourcesMethods(); !slices.Equal(slices.Sorted(slices.Values(resourcesNames)), want) {
+		t.Fatalf("profile %v, reviewed %v", resourcesNames, want)
+	}
+}

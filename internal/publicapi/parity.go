@@ -43,6 +43,12 @@ var ParityMethods = map[string]ParityMethod{
 	"release/list": {"smartform", false}, "release/diff": {"smartform", false}, "release/rollback": {"smartform", true},
 	"file_version/list": {"smartform", false}, "file_version/get": {"smartform", false}, "file/rollback": {"smartform", true},
 	"trash/list": {"smartform", false}, "trash/restore": {"smartform", true}, "page/render": {"smartform", true}, "page/submit": {"smartform", true},
+	// A Smart Form's resources file, its release archives and installs from an archive: pinned by
+	// contracts.Resources (resources-source.json), not by the parity projection.
+	"application/resources/check": {"smartform", false}, "application/resources/resolve": {"smartform", false},
+	"application/resources/recreate": {"smartform", true}, "release/archive/get": {"smartform", false},
+	"release/archive/retry": {"smartform", true}, "application/install/preview": {"smartform", false},
+	"application/install": {"smartform", true}, "application/upgrade": {"smartform", true},
 	"corezoid/project/list": {"corezoid", false}, "corezoid/project/get": {"corezoid", false}, "corezoid/project/create": {"corezoid", true},
 	"corezoid/project/bind": {"corezoid", true}, "corezoid/stage/list": {"corezoid", false}, "corezoid/process/list": {"corezoid", false},
 	"graph/layer/edge_settings/save": {"graph", true},

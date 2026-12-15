@@ -1447,6 +1447,28 @@
               "min=1"
             ]
           }
+        },
+        {
+          "name": "title",
+          "schema": {
+            "type": "string",
+            "description": "Release title (the version label, e.g. 1.3.0); default Deploy from <source env>",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "description",
+          "schema": {
+            "type": "string",
+            "description": "What changed",
+            "maxLength": 10000,
+            "x-validation-rules": [
+              "max=10000"
+            ]
+          }
         }
       ],
       "result": {
@@ -1457,6 +1479,32 @@
             "actorId": {
               "type": "string",
               "description": "The Smart Form actor the release belongs to"
+            },
+            "archive": {
+              "type": "object",
+              "properties": {
+                "archiveReleaseId": {
+                  "type": "integer",
+                  "description": "Rollback only: the release whose archive this one uses (the release it restored)"
+                },
+                "error": {
+                  "type": "string",
+                  "description": "failed only: why, e.g. enqueueFailed, taskFailed or the worker's errCode and message"
+                },
+                "size": {
+                  "type": "integer",
+                  "description": "Archive size in bytes; ready only"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "none (no archive: CDU v1, a remote deploy, or a release older than archives), building, ready, failed or pruned (dropped with the snapshot by retention)"
+                },
+                "taskId": {
+                  "type": "integer",
+                  "description": "The export task building or that built the archive (task/get, asyncTask realtime frames)"
+                }
+              },
+              "description": "The release's .graph archive (CDU v2 Smart Forms): built after release/create; a rollback uses its parent's; read the download link with release/archive/get"
             },
             "archivedAt": {
               "type": "integer",
@@ -1567,6 +1615,32 @@
             "actorId": {
               "type": "string",
               "description": "The Smart Form actor the release belongs to"
+            },
+            "archive": {
+              "type": "object",
+              "properties": {
+                "archiveReleaseId": {
+                  "type": "integer",
+                  "description": "Rollback only: the release whose archive this one uses (the release it restored)"
+                },
+                "error": {
+                  "type": "string",
+                  "description": "failed only: why, e.g. enqueueFailed, taskFailed or the worker's errCode and message"
+                },
+                "size": {
+                  "type": "integer",
+                  "description": "Archive size in bytes; ready only"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "none (no archive: CDU v1, a remote deploy, or a release older than archives), building, ready, failed or pruned (dropped with the snapshot by retention)"
+                },
+                "taskId": {
+                  "type": "integer",
+                  "description": "The export task building or that built the archive (task/get, asyncTask realtime frames)"
+                }
+              },
+              "description": "The release's .graph archive (CDU v2 Smart Forms): built after release/create; a rollback uses its parent's; read the download link with release/archive/get"
             },
             "archivedAt": {
               "type": "integer",

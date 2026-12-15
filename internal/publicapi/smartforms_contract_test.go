@@ -38,9 +38,9 @@ func TestSmartFormDTOsAgainstPinnedPublicSchemas(t *testing.T) {
 		"app_file/create":           {CreateFilesInput{}, Files{}},
 		"app_file/update":           {UpdateFilesInput{}, Files{}},
 		"app_file/operation/get":    {FileOperationInput{}, Files{}},
-		"release/create":            {CreateReleaseInput{}, Release{}},
+		"release/create":            {CreateReleaseInput{}, ReleaseWithArchive{}},
 		"release/operation/get":     {AppOperationInput{}, Release{}},
-		"release/get":               {ReleaseInput{}, Release{}},
+		"release/get":               {ReleaseInput{}, ReleaseWithArchive{}},
 		"route/key/get":             {AppInput{}, RouteKey{}},
 	}
 	for _, m := range doc.Methods {
@@ -126,7 +126,7 @@ func TestCreationReceiptDoesNotRequireEnrichedEnvironmentRoots(t *testing.T) {
 	}
 }
 func TestMalformedSmartResultsAreRejected(t *testing.T) {
-	for _, v := range []any{CreatedApplication{}, Environments{}, Files{}, Folders{}, Snapshot{}, Release{}, RouteKey{ActiveReleaseID: 1}} {
+	for _, v := range []any{CreatedApplication{}, Environments{}, Files{}, Folders{}, Snapshot{}, Release{}, ReleaseWithArchive{}, RouteKey{ActiveReleaseID: 1}} {
 		if validateSmartResult(v) == nil {
 			t.Fatalf("accepted empty %T", v)
 		}

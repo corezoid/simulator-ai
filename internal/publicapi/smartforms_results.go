@@ -72,6 +72,8 @@ func validateSmartResult(value any) error {
 		default:
 			return invalid
 		}
+	case ReleaseWithArchive:
+		return validateSmartResult(r.Release)
 	case RouteKey:
 		if r.ActiveReleaseID < 0 || (r.ActiveReleaseID > 0 && r.AppKey == "") {
 			return invalid
