@@ -202,7 +202,7 @@ func (c *Client) ListLayerActors(ctx context.Context, id string, limit, offset i
 	if e != nil {
 		return page, e
 	}
-	if page.List == nil || int64(len(page.List)) > limit || page.HasMore != (page.NextCursor != "") {
+	if page.List == nil || int64(len(page.List)) > limit || page.HasMore == nil || *page.HasMore != (page.NextCursor != "") {
 		return LayerResult{}, errors.New("invalid layer page")
 	}
 	for i := range page.List {

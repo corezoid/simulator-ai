@@ -156,8 +156,8 @@ func generate(data []byte) ([]byte, error) {
 	if page["hasMore"].Type != "boolean" || page["nextCursor"].Type != "string" {
 		return nil, fmt.Errorf("layer page has no hasMore/nextCursor")
 	}
-	out.WriteString("// LayerResult is one public graph/layer/actors/list page; no inferred total. Pass NextCursor as\n// cursor until HasMore is false: a page can be short while more follow.\n")
-	out.WriteString("type LayerResult struct { List []LayerNode `json:\"list\"`; HasMore bool `json:\"hasMore\"`; NextCursor string `json:\"nextCursor,omitempty\"` }\n")
+	out.WriteString("// LayerResult is one public graph/layer/actors/list page; no inferred total. Pass NextCursor as\n// cursor until HasMore is false: a page can be short while more follow. A page without hasMore\n// cannot be paged on (HasMore nil): the caller refuses it.\n")
+	out.WriteString("type LayerResult struct { List []LayerNode `json:\"list\"`; HasMore *bool `json:\"hasMore\"`; NextCursor string `json:\"nextCursor,omitempty\"` }\n")
 	return format.Source([]byte(out.String()))
 }
 func emit(out *strings.Builder, name string, s Schema, fields []string, source string) error {

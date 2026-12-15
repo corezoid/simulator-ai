@@ -7,11 +7,15 @@
   or repeated rows while a layer was written (a 1563-edge Middleware layer read as 1211). Every whole-layer read
   (`layer_placements_all`, `layer_digest`, simulation snapshots, graph build, placing with room, charts) now passes
   `nextCursor` until `hasMore` is false and never stops on a short page; an answer without `hasMore`, or with it and
-  no cursor, is an error rather than a silent end. `layer_placements_list` / `layer_edges_list` take `cursor` and no
-  longer offer `offset`; the read profile's `layer_actors_list` takes `cursor` (offset stays, never with it) and
-  answers `hasMore` / `nextCursor`; `layer_get` reports sim-api's `hasMore` instead of guessing it from a full page.
-  The read contract (`contracts/public-openrpc.json`) and the two parity methods are re-pinned to sim-api
-  `26597d3a`; the skills teach the cursor.
+  no cursor, or the cursor it was read by, is an error rather than a silent end. `layer_placements_list` /
+  `layer_edges_list` take `cursor`; the read profile's `layer_actors_list` takes `cursor` and answers `hasMore` /
+  `nextCursor`; `layer_get` reports sim-api's `hasMore` instead of guessing it from a full page, and like
+  `layer_actors_list` refuses a page without it. The read contract (`contracts/public-openrpc.json`) and the two
+  parity methods are re-pinned to sim-api `26597d3a`; the skills teach the cursor.
+  - **Deprecated:** `offset` of `layer_placements_list`, `layer_edges_list` and `layer_actors_list` (it shifts while
+    the layer is written; sim-api refuses it beside a cursor). It stays for four weekly cycles.
+  - **Requires sim-api `26597d3a`** (on `develop` now) in the same release train or earlier: against an older backend
+    the layer reads answer no `hasMore` and are refused.
 - CE-16514: secret questions and the git tool of long tasks. `long_task_kinds` reads a clarify item of type `secret`
   (an access token) as typed, required unless it says otherwise and never with a default; the tool descriptions and
   the long-task skill tell the agent never to ask for one, name it or put it into `params` — the person types it into

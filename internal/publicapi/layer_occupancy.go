@@ -210,7 +210,7 @@ func (c *Client) scanLayerNodes(ctx context.Context, layerID string, fields []st
 		for _, n := range page.List {
 			visit(n)
 		}
-		next, more, err := page.next("graph/layer/actors/list")
+		next, more, err := page.next("graph/layer/actors/list", cursor)
 		if err != nil || !more {
 			return false, err
 		}

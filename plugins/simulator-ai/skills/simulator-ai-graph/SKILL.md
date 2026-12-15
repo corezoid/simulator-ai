@@ -68,7 +68,8 @@ read further only for what they say is left out (`full: true`).
 - `console-full`: `layer_stats_get` (counts of nodes, edges, holes; not a snapshot),
   `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings, newest
   first: pass `nextCursor` as `cursor` until `hasMore` is false; a cursor belongs to its own list
-  and layer, and a short page is not the end),
+  and layer, a short page is not the end, and `offset` is deprecated: it shifts while the layer
+  is written),
   `layer_placements_all` (a summary of every node: count, templates, box, and the first 150),
   `layer_skeleton_get` (positions of a large layer, at most 150 nodes and the edges between them, with the box: read a
   region with `x1,y1,x2,y2`), `layer_actors_search {actorId, query}`. These answer compact too

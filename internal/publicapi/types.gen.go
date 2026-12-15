@@ -97,9 +97,10 @@ type LayerNode struct {
 }
 
 // LayerResult is one public graph/layer/actors/list page; no inferred total. Pass NextCursor as
-// cursor until HasMore is false: a page can be short while more follow.
+// cursor until HasMore is false: a page can be short while more follow. A page without hasMore
+// cannot be paged on (HasMore nil): the caller refuses it.
 type LayerResult struct {
 	List       []LayerNode `json:"list"`
-	HasMore    bool        `json:"hasMore"`
+	HasMore    *bool       `json:"hasMore"`
 	NextCursor string      `json:"nextCursor,omitempty"`
 }

@@ -83,3 +83,20 @@ func TestSummarizePlacementsFoldsTheTail(t *testing.T) {
 		t.Fatalf("%+v", s.Forms)
 	}
 }
+
+// A layer page without hasMore (a backend older than cursor paging) cannot say whether more follow:
+// layer_get refuses it instead of answering hasMore false.
+func TestLayerGetRefusesAPageWithoutHasMore(t *testing.T) {
+	c, _ := rpcBackend(t, func(method string) string {
+		switch method {
+		case "actor/get":
+			return `{"id":"L","data":{}}`
+		case "graph/layer/edges/list":
+			return `{"list":[],"hasMore":false}`
+		}
+		return `{"list":[{"laId":7,"id":"a","position":{"x":0,"y":0}}],"hasMore":null}`
+	})
+	if v, err := c.GetLayer(context.Background(), LayerGetInput{LayerID: "L"}); err == nil || !strings.Contains(err.Error(), "no hasMore") {
+		t.Fatal(err, jsonOf(t, v))
+	}
+}

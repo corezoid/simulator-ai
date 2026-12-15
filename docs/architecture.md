@@ -20,10 +20,13 @@ Origin, profile and any host credential come only from process config. HTTP is a
 literal loopback development; redirects are never followed. A key is sent as Authorization ApiKey,
 never as a tool argument. 30-second request timeout, caller cancellation, 4 MiB response
 limit, one stdio tool worker and bounded queue (32) keep local resource use bounded.
-Layer page maximum is 50, default 50. Offset pagination is not a consistent snapshot under
-concurrent edits, and no total/hasMore is invented. The backend filters deleted actors after
-pagination; even an empty page does not certify completion. This paginated tool alone cannot
-certify full enumeration; explicit graph enumeration tools have their own bounds in the [tool reference](tool-reference.md). ID mismatches and malformed JSON-RPC
+Layer page maximum is 50, default 50. Pages follow sim-api's keyset cursor: `nextCursor` is
+passed as `cursor` until sim-api's `hasMore` is false (a page without `hasMore`, or whose
+`hasMore` and `nextCursor` disagree, is refused; no total is invented). The backend drops deleted
+actors after cutting a page, so a short or empty page with `hasMore` true is not the end. Cursor
+pages do not shift under concurrent edits, but a placement added meanwhile is not in later pages,
+so a finished read is not a snapshot. Legacy `offset` shifts under edits and is refused beside a
+cursor; explicit graph enumeration tools have their own bounds in the [tool reference](tool-reference.md). ID mismatches and malformed JSON-RPC
 responses fail rather than returning partial metadata as success.
 
 Errors expose stable code/allowlisted reason/status, not raw backend messages, bodies,

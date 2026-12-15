@@ -85,7 +85,7 @@ func allLayerPages[T any](ctx context.Context, c *Client, method, kind string, q
 			return nil, err
 		}
 		out = append(out, page.List...)
-		next, more, err := page.next(method)
+		next, more, err := page.next(method, q.Cursor)
 		if err != nil {
 			return nil, err
 		}
@@ -109,9 +109,10 @@ type layerPageWire[T any] struct {
 	NextCursor string `json:"nextCursor"`
 }
 
-// next is the cursor of the page after this one and whether there is one. An answer without
-// hasMore, or with hasMore and no cursor, cannot be paged on: it is an error, never a silent end.
-func (p layerPageWire[T]) next(method string) (string, bool, error) {
+// next is the cursor of the page after this one (sent was this page's) and whether there is one.
+// An answer without hasMore, with hasMore and no cursor, or with the cursor it was read by cannot be
+// paged on: it is an error, never a silent end or the same page again.
+func (p layerPageWire[T]) next(method, sent string) (string, bool, error) {
 	switch {
 	case p.HasMore == nil:
 		return "", false, fmt.Errorf("%s answered no hasMore: the backend does not page layers by cursor", method)
@@ -119,6 +120,8 @@ func (p layerPageWire[T]) next(method string) (string, bool, error) {
 		return "", false, nil
 	case p.NextCursor == "":
 		return "", false, fmt.Errorf("%s answered hasMore without nextCursor", method)
+	case p.NextCursor == sent:
+		return "", false, fmt.Errorf("%s answered the cursor it was read by", method)
 	}
 	return p.NextCursor, true, nil
 }

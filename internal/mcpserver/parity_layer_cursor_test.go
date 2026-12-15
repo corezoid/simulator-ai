@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// The layer lists page by cursor only: cursor goes to sim-api as sent, offset is not offered, and
-// hasMore reaches the model with the compact rows.
+// The layer lists page by cursor: cursor goes to sim-api as sent, offset stays (deprecated, without a
+// description) for the release policy's four cycles, and hasMore reaches the model.
 func TestLayerListsPageByCursor(t *testing.T) {
 	send, calls := parityServer(t, "console-full")
 	var list struct {
@@ -31,7 +31,8 @@ func TestLayerListsPageByCursor(t *testing.T) {
 		}
 		found++
 		in := tool.InputSchema.Properties
-		if in["cursor"] == nil || in["offset"] != nil || !strings.Contains(tool.Description, "nextCursor as cursor until hasMore is false") {
+		if in["cursor"] == nil || in["offset"] == nil || strings.Contains(string(in["offset"]), "description") ||
+			!strings.Contains(tool.Description, "nextCursor as cursor until hasMore is false") {
 			t.Errorf("%s: %s %v", tool.Name, tool.Description, in)
 		}
 	}
@@ -44,8 +45,19 @@ func TestLayerListsPageByCursor(t *testing.T) {
 		if len(*calls) != 1 || string((*calls)[0].Params["cursor"]) != `"c2"` || !strings.Contains(reply, `"hasMore":false`) {
 			t.Errorf("%s: %v %s", tool, *calls, reply)
 		}
-		if reply = callTool(send, tool, `{"actorId":"L","offset":200}`); !strings.Contains(reply, `"isError":true`) {
-			t.Errorf("%s took offset: %s", tool, reply)
+		*calls = nil
+		if reply = callTool(send, tool, `{"actorId":"L","offset":200}`); len(*calls) != 1 || string((*calls)[0].Params["offset"]) != "200" {
+			t.Errorf("%s dropped the deprecated offset: %s", tool, reply)
+		}
+	}
+}
+
+// The compact rows keep the page's cursor keys: the model pages on by them.
+func TestCompactLayerRowsKeepTheCursor(t *testing.T) {
+	page := `{"list":[{"laId":1,"id":"a","createdAt":5,"edge":{"source":"a","target":"b","id":"e"}}],"hasMore":true,"nextCursor":"c2"}`
+	for name, compact := range map[string]compactor{"placements": placementRows, "edges": edgeRows} {
+		if got := string(compact(json.RawMessage(page))); !strings.Contains(got, `"hasMore":true`) || !strings.Contains(got, `"nextCursor":"c2"`) {
+			t.Errorf("%s: %s", name, got)
 		}
 	}
 }

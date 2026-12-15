@@ -212,7 +212,7 @@ type layerNodeWire struct {
 }
 type layerNodesWire struct {
 	List    []layerNodeWire `json:"list"`
-	HasMore bool            `json:"hasMore"`
+	HasMore *bool           `json:"hasMore"`
 }
 
 // layerEdgeWire follows graph/layer/edges/list rows, with the hole marks layer_get passes on.
@@ -234,7 +234,7 @@ type layerEdgeWire struct {
 }
 type layerEdgesWire struct {
 	List    []layerEdgeWire `json:"list"`
-	HasMore bool            `json:"hasMore"`
+	HasMore *bool           `json:"hasMore"`
 }
 
 type systemFormRequest struct {
@@ -402,8 +402,11 @@ func (c *Client) GetLayer(ctx context.Context, in LayerGetInput) (LayerView, err
 	if e != nil {
 		return LayerView{}, e
 	}
+	if nodes.HasMore == nil || edges.HasMore == nil {
+		return LayerView{}, errors.New("a layer page answered no hasMore: the backend does not page layers by cursor")
+	}
 	v := LayerView{Nodes: make([]LayerViewNode, 0, len(nodes.List)), Edges: make([]LayerViewEdge, 0, len(edges.List)),
-		HasMore: nodes.HasMore || edges.HasMore, Anisotropy: aniso}
+		HasMore: *nodes.HasMore || *edges.HasMore, Anisotropy: aniso}
 	for _, n := range nodes.List {
 		if n.LaID < 1 || strings.TrimSpace(n.ID) == "" {
 			return LayerView{}, errors.New("invalid node placement identity")

@@ -65,8 +65,9 @@ func TestLayerPageNext(t *testing.T) {
 		{layerPageWire[layerNodeWire]{HasMore: &yes, NextCursor: "c2"}, "c2", true, ""},
 		{layerPageWire[layerNodeWire]{}, "", false, "no hasMore"},
 		{layerPageWire[layerNodeWire]{HasMore: &yes}, "", false, "without nextCursor"},
+		{layerPageWire[layerNodeWire]{HasMore: &yes, NextCursor: "c1"}, "", false, "the cursor it was read by"},
 	} {
-		next, more, err := tc.page.next("graph/layer/edges/list")
+		next, more, err := tc.page.next("graph/layer/edges/list", "c1")
 		if next != tc.next || more != tc.more || (err == nil) != (tc.err == "") || err != nil && !strings.Contains(err.Error(), tc.err) {
 			t.Errorf("%+v: %q %v %v", tc.page, next, more, err)
 		}

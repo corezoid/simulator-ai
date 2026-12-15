@@ -18,8 +18,6 @@ type rpcCall struct {
 // notFound is a result func's answer for sim-api's notFound error.
 const notFound = `"error":{"code":-32004,"message":"not found: account","data":{"reason":"notFound"}}`
 
-// rpcBackend answers every JSON-RPC call with result (an "error": member answers with that error)
-// and records the calls.
 // wholeLayerPage answers a canned layer page as the whole list: hasMore false, unless it says.
 func wholeLayerPage(t *testing.T, r string) string {
 	var page map[string]json.RawMessage
@@ -34,6 +32,8 @@ func wholeLayerPage(t *testing.T, r string) string {
 	return string(b)
 }
 
+// rpcBackend answers every JSON-RPC call with result (an "error": member answers with that error)
+// and records the calls.
 func rpcBackend(t *testing.T, result func(method string) string) (*Client, *[]rpcCall) {
 	t.Helper()
 	var calls []rpcCall

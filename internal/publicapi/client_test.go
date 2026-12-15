@@ -72,7 +72,7 @@ func TestTypedReadsAndProjection(t *testing.T) {
 			if q.Params.Limit != 2 || q.Params.Offset != 4 || len(q.Params.Fields) != 6 {
 				t.Error("wrong page")
 			}
-			result = `{"list":[{"laId":1,"id":"actor-a","actor":{"id":"actor-a","title":"A"}},{"laId":2,"id":"actor-private","accessDenied":true,"actor":{"description":"must-strip"}}]}`
+			result = `{"list":[{"laId":1,"id":"actor-a","actor":{"id":"actor-a","title":"A"}},{"laId":2,"id":"actor-private","accessDenied":true,"actor":{"description":"must-strip"}}],"hasMore":false}`
 		default:
 			t.Errorf("unexpected method %s", q.Method)
 			result = `{}`
@@ -246,14 +246,14 @@ func TestEmptyLayerPageDoesNotEndLaterReads(t *testing.T) {
 		if e := json.NewDecoder(r.Body).Decode(&q); e != nil {
 			t.Error(e)
 		}
-		result := `{"list":[]}`
+		result := `{"list":[],"hasMore":true,"nextCursor":"after-2"}`
 		if q.Params.Offset == 2 {
-			result = `{"list":[{"laId":3,"id":"live-actor","actor":{"id":"live-actor"}}]}`
+			result = `{"list":[{"laId":3,"id":"live-actor","actor":{"id":"live-actor"}}],"hasMore":false}`
 		}
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, result)
 	})
 	first, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, "")
-	if e != nil || len(first.List) != 0 {
+	if e != nil || len(first.List) != 0 || first.HasMore == nil || !*first.HasMore {
 		t.Fatalf("first page: %+v %v", first, e)
 	}
 	later, e := c.ListLayerActors(context.Background(), "layer-a", 2, 2, "")
@@ -277,11 +277,11 @@ func TestLayerPageCursorReadsOn(t *testing.T) {
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, result)
 	})
 	first, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, "")
-	if e != nil || len(first.List) != 0 || !first.HasMore || first.NextCursor != "next-1" {
+	if e != nil || len(first.List) != 0 || first.HasMore == nil || !*first.HasMore || first.NextCursor != "next-1" {
 		t.Fatalf("first page: %+v %v", first, e)
 	}
 	later, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, first.NextCursor)
-	if e != nil || len(later.List) != 1 || later.HasMore || later.NextCursor != "" {
+	if e != nil || len(later.List) != 1 || later.HasMore == nil || *later.HasMore || later.NextCursor != "" {
 		t.Fatalf("later page: %+v %v", later, e)
 	}
 	if _, e := c.ListLayerActors(context.Background(), "layer-a", 2, 2, "next-1"); e == nil {
@@ -300,6 +300,7 @@ func TestInvalidPlacementResults(t *testing.T) {
 		`{"list":[{"laId":1,"id":"a","actor":{}}]}`,
 		`{"list":[{"laId":1,"id":"a","actor":{"id":"b"}}]}`,
 		`{"list":[],"hasMore":true}`, `{"list":[],"hasMore":false,"nextCursor":"c"}`,
+		`{"list":[]}`, // an older backend: no hasMore, so nothing says whether more follow
 	} {
 		t.Run(body, func(t *testing.T) {
 			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
