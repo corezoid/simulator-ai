@@ -201,7 +201,8 @@ func runScriptedProfile(t *testing.T, profile string) {
 			t.Fatalf("invalid args accepted: %s", bad["result"])
 		}
 	}
-	for i, args := range []string{`{"layerId":"layer-a","limit":null}`, `{"layerId":"layer-a","offset":null}`, `{"layerId":"layer-a","limit":1.5}`, `{"LayerID":"layer-a"}`} {
+	for i, args := range []string{`{"layerId":"layer-a","limit":null}`, `{"layerId":"layer-a","offset":null}`, `{"layerId":"layer-a","limit":1.5}`, `{"LayerID":"layer-a"}`,
+		`{"layerId":"layer-a","cursor":"c2","offset":2}`, `{"layerId":"layer-a","cursor":""}`} {
 		bad := exchange(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"layer_actors_list","arguments":%s}}`, 30+i, args))
 		if bad["error"] == nil && !strings.Contains(string(bad["result"]), `"isError":true`) {
 			t.Fatalf("invalid layer args accepted: %s", bad["result"])

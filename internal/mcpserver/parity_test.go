@@ -50,15 +50,9 @@ func parityServer(t *testing.T, profile string) (func(string) string, *[]parityC
 		case "edge_type/get":
 			result = `{"id":3,"name":"hierarchy"}`
 		case "graph/layer/actors/list":
-			result = `{"list":[]}`
-			if string(q.Params["offset"]) == "0" {
-				result = `{"list":[{"laId":1,"id":"a1","position":{"x":0,"y":0},"actor":{"id":"a1","title":"Hub"}},{"laId":2,"id":"a2","position":{"x":2000,"y":0},"actor":{"id":"a2","title":"Far"}}]}`
-			}
+			result = `{"list":[{"laId":1,"id":"a1","position":{"x":0,"y":0},"actor":{"id":"a1","title":"Hub"}},{"laId":2,"id":"a2","position":{"x":2000,"y":0},"actor":{"id":"a2","title":"Far"}}],"hasMore":false}`
 		case "graph/layer/edges/list":
-			result = `{"list":[]}`
-			if string(q.Params["offset"]) == "0" {
-				result = `{"list":[{"laId":9,"id":"e1","laIdSource":1,"laIdTarget":2,"edge":{"id":"e1","edgeTypeId":3,"source":"a1","target":"a2"}}]}`
-			}
+			result = `{"list":[{"laId":9,"id":"e1","laIdSource":1,"laIdTarget":2,"edge":{"id":"e1","edgeTypeId":3,"source":"a1","target":"a2"}}],"hasMore":false}`
 		}
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, result)
 	}))
@@ -104,7 +98,7 @@ func catalog(t *testing.T, send func(string) string) map[string]bool {
 // allParityTools is every parity tool list the console registers.
 func allParityTools() []parityTool {
 	var all []parityTool
-	for _, list := range [][]parityTool{actorTools, formTools, graphTools, reactionTools, userTools, attachmentTools, accessRequestTools, accountTools, ledgerTools, accountExtraTools, smartFormTools, corezoidTools, taskTools, meetingTools} {
+	for _, list := range [][]parityTool{actorTools, formTools, graphTools, reactionTools, userTools, attachmentTools, accessRequestTools, accountTools, ledgerTools, accountExtraTools, triggerCallTools, smartFormTools, corezoidTools, taskTools, meetingTools} {
 		all = append(all, list...)
 	}
 	return all
@@ -261,7 +255,7 @@ func TestParityEngines(t *testing.T) {
 	var reply string
 	*calls = nil
 	reply = send(`"method":"tools/call","params":{"name":"layer_placements_all","arguments":{"layerId":"L"}}`)
-	if !strings.Contains(reply, `\"count\":2`) && !strings.Contains(reply, `"count":2`) || len(*calls) != 2 {
+	if !strings.Contains(reply, `\"count\":2`) && !strings.Contains(reply, `"count":2`) || len(*calls) != 1 {
 		t.Fatal("layer_placements_all:", reply, len(*calls))
 	}
 

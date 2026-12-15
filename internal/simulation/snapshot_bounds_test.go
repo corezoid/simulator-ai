@@ -40,12 +40,12 @@ func TestSnapshotReadsAccountsOfBoundedActors(t *testing.T) {
 	maxAccountActors = 3
 	c, calls := fakeAPI(t, func(method string, params map[string]any) any {
 		var list []any
-		if method == "graph/layer/actors/list" && params["offset"] == 0.0 {
+		if method == "graph/layer/actors/list" && params["cursor"] == nil {
 			for i := 0; i < 10; i++ {
 				list = append(list, map[string]any{"id": fmt.Sprintf("n%d", i), "actor": map[string]any{"title": fmt.Sprint("N", i), "formTitle": "t"}})
 			}
 		}
-		return map[string]any{"list": list}
+		return map[string]any{"list": list, "hasMore": false}
 	})
 	g, err := Snapshot(context.Background(), c, "layer", 0)
 	if err != nil {
@@ -80,11 +80,13 @@ func TestNameFormTypesReadsEachFormOnceUpToTheCap(t *testing.T) {
 }
 
 func TestSnapshotStopsAfterTheLayerPageLimit(t *testing.T) {
+	page := 0
 	c, calls := fakeAPI(t, func(method string, params map[string]any) any {
-		return map[string]any{"list": []any{map[string]any{"id": fmt.Sprint("n", params["offset"]), "actor": map[string]any{"title": "N"}}}}
+		page++
+		return map[string]any{"list": []any{map[string]any{"id": fmt.Sprint("n", page), "actor": map[string]any{"title": "N"}}}, "hasMore": true, "nextCursor": fmt.Sprint("c", page)}
 	})
 	_, err := Snapshot(context.Background(), c, "layer", 0)
-	if err == nil || !strings.Contains(err.Error(), "more than 20000 node placements") || calls["graph/layer/actors/list"] != 101 {
-		t.Errorf("err %v after %d pages; want the page limit after 101", err, calls["graph/layer/actors/list"])
+	if err == nil || !strings.Contains(err.Error(), "more than 20000 node placements") || calls["graph/layer/actors/list"] != 100 {
+		t.Errorf("err %v after %d pages; want the page limit after 100", err, calls["graph/layer/actors/list"])
 	}
 }

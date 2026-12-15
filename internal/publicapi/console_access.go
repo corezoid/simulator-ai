@@ -31,7 +31,7 @@ type AccessRulesSaveInput struct {
 	Remove          []int64      `json:"remove,omitempty"`
 	Mode            string       `json:"mode,omitempty"` // merge (default) or replace
 	IsNotify        bool         `json:"isNotify,omitempty"`
-	IsRecursive     *bool        `json:"isRecursive,omitempty"` // absent: sim-api's default (an actor share cascades)
+	IsRecursive     *bool        `json:"isRecursive,omitempty"` // absent: sim-api's default (a graph or layer share cascades)
 	FilterIncorrect bool         `json:"filterIncorrect,omitempty"`
 }
 

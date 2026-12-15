@@ -2,7 +2,9 @@ package publicapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -32,6 +34,51 @@ type LongTaskPrepareInput struct {
 	Title   string                `json:"title"`
 	Target  *LongTaskTargetIn     `json:"target,omitempty"`
 	Sources []LongTaskSourceInput `json:"sources"`
+	Params  LongTaskParams        `json:"params,omitempty"`
+}
+
+// LongTaskParams are the person's answers to the kind's typed clarify questions (its manifest's
+// clarify[] items with a type, ai/long_task/kinds), by question id: a string (text, textarea, url,
+// select: an option id), option ids (multiselect) or a bool (boolean). An explicit passthrough:
+// which keys and values a kind takes is its manifest's, sim-api checks them against it and hands them
+// to the kind's profile as they are; the client checks only their generic shape (longTaskParams).
+type LongTaskParams map[string]any
+
+// maxLongTaskParams is sim-api's bound on a task's params, compact JSON (service_ai_longtask params).
+const maxLongTaskParams = 8 << 10
+
+// longTaskParams checks params before any call, as far as no manifest is needed: each answer a
+// string, a bool (never null) or distinct strings, never under sources or target (prepare's own
+// fields), and all of them within 8 KiB of JSON as sent. The client sends json.Marshal's form (< > &
+// escaped as \u003c…, six bytes each) and sim-api keeps each answer's bytes as they came, so that form
+// is what sim-api measures. Which keys a kind takes, an option's id and which questions must be
+// answered are the kind's manifest's, sim-api's check (invalidParams params.<id>).
+func longTaskParams(params LongTaskParams) error {
+	for key, v := range params {
+		ok := key != "" && key != "sources" && key != "target"
+		switch v := v.(type) {
+		case string, bool:
+		case []string:
+			ok = ok && len(slices.Compact(slices.Sorted(slices.Values(v)))) == len(v)
+		case []any:
+			seen := map[string]bool{}
+			for _, item := range v {
+				s, isString := item.(string)
+				ok = ok && isString && !seen[s]
+				seen[s] = true
+			}
+		default:
+			ok = false
+		}
+		if !ok {
+			return errors.New("params." + key + ": the answer to a typed question of the kind (its clarify id; not sources or target): " +
+				"a string for text, textarea, url and select (an option id), distinct option ids for multiselect, true or false for boolean (never null)")
+		}
+	}
+	if b, err := json.Marshal(params); err != nil || len(b) > maxLongTaskParams {
+		return errors.New("params: at most 8 KiB of JSON")
+	}
+	return nil
 }
 
 // LongTaskTargetIn is what a task writes into, one of its kind's targets (ai/long_task/kinds):
@@ -119,6 +166,17 @@ type LongTaskResult struct {
 	Actors       []LongTaskResultActor `json:"actors,omitempty"`
 	ActorsTotal  int64                 `json:"actorsTotal,omitempty"`
 	CreatedTotal int64                 `json:"createdTotal,omitempty"`
+	// Links: what the task made outside the platform, at most 10 — kind pull_request, a pull or merge
+	// request its git tool opened in the repository the person named.
+	Links []LongTaskResultLink `json:"links,omitempty"`
+}
+
+// LongTaskResultLink is one thing a task made outside the platform: kind (pull_request), its https
+// address and title.
+type LongTaskResultLink struct {
+	Kind  string `json:"kind"`
+	URL   string `json:"url"`
+	Title string `json:"title,omitempty"`
 }
 
 // LongTaskResultActor is one actor a task created (change created) or changed (updated).
@@ -192,6 +250,11 @@ type LongTaskDraft struct {
 	// EstimateUntil (Unix ms) is how long the card waits for it.
 	Estimating    bool  `json:"estimating,omitempty"`
 	EstimateUntil int64 `json:"estimateUntil,omitempty"`
+	// Params are the answers the draft took (absent: none).
+	Params LongTaskParams `json:"params,omitempty"`
+	// SecretsGiven are the ids of the kind's secret questions the person answered on the card; their
+	// values are never returned. A required one not here is asked on the draft card before Confirm.
+	SecretsGiven []string `json:"secretsGiven,omitempty"`
 }
 
 // LongTaskUsage is what the task has spent so far.
@@ -219,6 +282,8 @@ type LongTask struct {
 	CreatedAt   int64            `json:"createdAt"`
 	UpdatedAt   int64            `json:"updatedAt"`
 	CanCancel   bool             `json:"canCancel"`
+	// Params are the answers to the kind's questions the task was prepared or launched with (absent: none).
+	Params LongTaskParams `json:"params,omitempty"`
 }
 
 // LongTaskList is one page of tasks.
@@ -323,6 +388,9 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 	if e := longTaskSources(in.Sources); e != nil {
 		return LongTaskDraft{}, e
 	}
+	if e := longTaskParams(in.Params); e != nil {
+		return LongTaskDraft{}, e
+	}
 	type request struct {
 		AccID string `json:"accId"`
 		LongTaskPrepareInput
@@ -335,6 +403,9 @@ func (c *Client) PrepareLongTask(ctx context.Context, in LongTaskPrepareInput) (
 		return LongTaskDraft{}, errors.New(longTaskBadDraft + "no draft for the kind sent")
 	}
 	if e := draftTarget(in.Target, out.Target); e != "" {
+		return LongTaskDraft{}, errors.New(longTaskBadDraft + e)
+	}
+	if e := draftParams(in.Params, out.Params); e != "" {
 		return LongTaskDraft{}, errors.New(longTaskBadDraft + e)
 	}
 	return out, nil
@@ -357,6 +428,21 @@ func draftTarget(sent *LongTaskTargetIn, got LongTaskTarget) string {
 	}
 	if sent.LayerID != "" && (got.Layer == nil || got.Layer.ID != sent.LayerID) {
 		return "not the layer sent"
+	}
+	return ""
+}
+
+// draftParams says how a draft did not keep the answers sent ("" when it did): a sim-api before
+// CE-16514 ignores params it does not know, so its draft would run on the kind's defaults instead
+// of the person's answers. Only the keys are compared: sim-api keeps the values as checked.
+func draftParams(sent, got LongTaskParams) string {
+	if len(sent) == 0 {
+		return ""
+	}
+	if !slices.Equal(slices.Sorted(maps.Keys(sent)), slices.Sorted(maps.Keys(got))) {
+		return "the draft does not hold the answers sent (params): this Simulator does not take a function's answers yet " +
+			"(a task from that card would run on the kind's defaults); ask the person whether the defaults will do before " +
+			"preparing it again without params"
 	}
 	return ""
 }

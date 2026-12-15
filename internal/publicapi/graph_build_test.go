@@ -445,7 +445,9 @@ func TestLayerRoomReadsEveryPage(t *testing.T) {
 	if err != nil || len(room.Occupants) != 450 || room.Partial {
 		t.Fatal(len(room.Occupants), room.Partial, err)
 	}
-	if n := f.Count("graph/layer/actors/list"); len(f.Calls())-before != 5 || n < 4 { // anisotropy, three pages, the empty one
+	// anisotropy and three cursor pages: the first holds 70 placements behind 130 dropped ones, and
+	// hasMore false ends the third, with no empty page read after it.
+	if n := f.Count("graph/layer/actors/list"); len(f.Calls())-before != 4 || n < 3 {
 		t.Fatal(f.Calls()[before:])
 	}
 }
