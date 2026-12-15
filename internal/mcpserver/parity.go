@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/corezoid/simulator-ai/contracts"
@@ -25,6 +26,8 @@ type parityTool struct {
 	BriefUnlessNarrowed bool
 	// Params, when set, keeps only these params of the method (the legacy tool's own set).
 	Params []string
+	// Require makes these method params required (the one mode of the method the tool covers).
+	Require []string
 	// RandomColor sends a random editor palette colour when no color is given.
 	RandomColor bool
 	// Destructive hints that the call cannot be undone or replaces what it touches.
@@ -65,9 +68,12 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 		if !c.ParityAllowed(t.Method) || s.GetTool(t.Name) != nil {
 			continue
 		}
-		schema, err := contracts.ParityInputSchema(t.Method)
+		schema, err := pinnedInputSchema(t.Method)
 		if err == nil && (len(t.Defaults) > 0 || len(t.Params) > 0) {
 			schema, err = narrow(schema, t.Defaults, t.Params)
+		}
+		if err == nil && len(t.Require) > 0 {
+			schema, err = requireParams(schema, t.Require)
 		}
 		if err == nil && len(t.Local) > 0 {
 			schema, err = withLocal(schema, t.Local)
@@ -89,6 +95,15 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 			mcp.WithReadOnlyHintAnnotation(!m.Write), mcp.WithDestructiveHintAnnotation(destructive), mcp.WithIdempotentHintAnnotation(!m.Write || t.Idempotent))
 		s.AddTool(tool, parityHandler(c, t))
 	}
+}
+
+// pinnedInputSchema is a parity tool's input schema: the method's params in the parity projection,
+// or, for the Smart Form resources, archive and install methods, in their own (contracts.Resources).
+func pinnedInputSchema(method string) (json.RawMessage, error) {
+	if contracts.IsResourcesMethod(method) {
+		return contracts.ResourcesInputSchema(method)
+	}
+	return contracts.ParityInputSchema(method)
 }
 
 func parityHandler(c *publicapi.Client, t parityTool) server.ToolHandlerFunc {
@@ -236,6 +251,32 @@ func describeParams(schema json.RawMessage, notes map[string]string) (json.RawMe
 		properties[k]["description"] = note
 	}
 	doc["properties"], _ = json.Marshal(properties)
+	return json.Marshal(doc)
+}
+
+// requireParams adds params to the schema's required list; a param the schema lacks is a bug.
+func requireParams(schema json.RawMessage, params []string) (json.RawMessage, error) {
+	var doc map[string]json.RawMessage
+	var required []string
+	var properties map[string]json.RawMessage
+	if err := json.Unmarshal(schema, &doc); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(doc["required"], &required); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(doc["properties"], &properties); err != nil {
+		return nil, err
+	}
+	for _, p := range params {
+		if _, ok := properties[p]; !ok {
+			return nil, fmt.Errorf("required param %s is not in the schema", p)
+		}
+		if !slices.Contains(required, p) {
+			required = append(required, p)
+		}
+	}
+	doc["required"], _ = json.Marshal(required)
 	return json.Marshal(doc)
 }
 

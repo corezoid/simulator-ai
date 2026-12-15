@@ -115,7 +115,7 @@ func TestConsoleCatalog(t *testing.T) {
 		}
 	}
 	// The exact console catalog: its own tools plus every actor, form, graph, access, reaction, user,
-	// attachment, finance, registry, chart, simulation, Corezoid, graph export/import, guest link and transcript tool.
+	// attachment, finance, registry, chart, simulation, Corezoid, graph export/import, Smart Form archive, guest link and transcript tool.
 	want := "access_request_cancel,access_request_confirm,access_request_create,access_requests_list,access_rules_get,access_rules_save,account_actor_tags_count," +
 		"account_actor_tags_list,account_actor_triggers_list,account_actor_triggers_set,account_amount_set,account_by_id_get,account_by_ref_create," +
 		"account_by_ref_get,account_create,account_delete,account_formula_get,account_formula_preview,account_formula_set,account_get,account_name_create," +
@@ -138,15 +138,16 @@ func TestConsoleCatalog(t *testing.T) {
 		"public_link_get,public_link_revoke,reaction_create,reaction_delete,reaction_update,reactions_count,reactions_list,reactions_mark_read," +
 		"saved_view_create,saved_view_run,saved_views_find,search_all,simulation_check,simulation_run,simulation_snapshot_get,skill_get,skills_find," +
 		"smart_form_components,smart_form_create,smart_form_data_form_create,smart_form_file_rollback,smart_form_file_version_get," +
-		"smart_form_file_versions_list,smart_form_files_create,smart_form_files_get,smart_form_files_update,smart_form_folders_create,smart_form_page_patch," +
-		"smart_form_page_render,smart_form_page_submit,smart_form_reference_grep,smart_form_reference_read,smart_form_release,smart_form_release_diff," +
-		"smart_form_release_get,smart_form_release_rollback,smart_form_releases_list,smart_form_trash_list,smart_form_trash_restore,task_get," +
+		"smart_form_file_versions_list,smart_form_files_create,smart_form_files_get,smart_form_files_update,smart_form_folders_create,smart_form_install,smart_form_install_preview,smart_form_page_patch," +
+		"smart_form_page_render,smart_form_page_submit,smart_form_reference_grep,smart_form_reference_read,smart_form_release,smart_form_release_archive_get," +
+		"smart_form_release_archive_retry,smart_form_release_diff,smart_form_release_get,smart_form_release_rollback,smart_form_releases_list," +
+		"smart_form_resources_check,smart_form_resources_recreate,smart_form_resources_resolve,smart_form_trash_list,smart_form_trash_restore,smart_form_upgrade,task_get," +
 		"transaction_by_actor_ref_create,transaction_by_ref_get,transaction_children_list,transaction_create,transaction_get,transactions_filter," +
 		"transactions_filter_count,transactions_list,transfer_by_ref_get,transfer_create,transfer_form_fields_create,transfer_get,transfers_filter," +
 		"transfers_filter_count,trigger_bind,trigger_call_resend,trigger_calls_count,trigger_calls_list,trigger_create,trigger_unbind,trigger_update," +
 		"user_get,users_search,workspaces_list"
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != want || len(names) != 236 {
+	if got := strings.Join(names, ","); got != want || len(names) != 244 {
 		t.Fatalf("console catalog has %d tools:\n%s", len(names), got)
 	}
 	for _, name := range []string{"actor_get", "smart_form_components", "flowchart_blocks_list", "flowchart_layout", "layer_get", "smart_form_files_get", "smart_form_release_get", "access_rules_get", "attachment_read", "reactions_list", "users_search", "skills_find", "skill_get", "agents_find", "agent_get", "build_link", "bbcode_tags_get", "simulation_check", "simulation_run", "simulation_snapshot_get", "smart_form_reference_grep", "smart_form_reference_read", "chart_data_get"} {

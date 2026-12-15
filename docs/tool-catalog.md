@@ -243,18 +243,26 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `smart_form_files_get` | `console`, `console-full` |  |
 | `smart_form_files_update` |  | `console`, `console-full` |
 | `smart_form_folders_create` |  | `console`, `console-full` |
+| `smart_form_install` |  | `console-full` |
+| `smart_form_install_preview` | `console-full` |  |
 | `smart_form_page_patch` |  | `console`, `console-full` |
 | `smart_form_page_render` |  | `console`, `console-full` |
 | `smart_form_page_submit` |  | `console-full` |
 | `smart_form_reference_grep` | `console`, `console-full` |  |
 | `smart_form_reference_read` | `console`, `console-full` |  |
 | `smart_form_release` |  | `console`, `console-full` |
+| `smart_form_release_archive_get` | `console-full` |  |
+| `smart_form_release_archive_retry` |  | `console-full` |
 | `smart_form_release_diff` | `console-full` |  |
 | `smart_form_release_get` | `console`, `console-full` |  |
 | `smart_form_release_rollback` |  | `console-full` |
 | `smart_form_releases_list` | `console-full` |  |
+| `smart_form_resources_check` | `console-full` |  |
+| `smart_form_resources_recreate` |  | `console-full` |
+| `smart_form_resources_resolve` | `console-full` |  |
 | `smart_form_trash_list` | `console-full` |  |
 | `smart_form_trash_restore` |  | `console-full` |
+| `smart_form_upgrade` |  | `console-full` |
 | `task_get` | `console-full` |  |
 | `transaction_by_actor_ref_create` |  | `console-full` |
 | `transaction_by_ref_get` | `console-full` |  |

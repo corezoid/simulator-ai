@@ -94,7 +94,13 @@ var consoleGroups = map[string][]string{
 	"files": {"attachment_upload", "attachment_attach", "attachment_detach", "attachment_update", "attachments_list",
 		"attachments_by_actor_list", "actor_picture_upload", "actor_picture_set_from_url"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},
-	"jobs":     {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get"},
+	// jobs also holds what a Smart Form brings in or takes out as an archive: its resources file
+	// (check, resolve, recreate by import), its release archives, and an install or upgrade from one.
+	// smart_forms keeps within its schema budget (TestSmartFormSchemaBudgets) without them.
+	"jobs": {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get",
+		"smart_form_resources_check", "smart_form_resources_resolve", "smart_form_resources_recreate",
+		"smart_form_release_archive_get", "smart_form_release_archive_retry", "smart_form_install_preview", "smart_form_install",
+		"smart_form_upgrade"},
 	// A chart plots accounts: their nameId and currencyId come from the finance reads; chart_data_get
 	// reads what a chart shows over a period.
 	"charts": {"chart_create", "chart_update", "chart_data_get", "accounts_list", "account_names_list", "currencies_list",

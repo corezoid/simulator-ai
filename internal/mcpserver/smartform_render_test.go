@@ -117,11 +117,15 @@ func TestSmartFormSchemaBudgets(t *testing.T) {
 		{"smart_form_files_get", size("console-full", "smart_form_files_get"), 2100},
 		{"smart_form_files_update", size("console-full", "smart_form_files_update"), 2600},
 		{"smart_form_page_render", size("console-full", "smart_form_page_render"), 1200},
-		{"group smart_forms", size("console-full", consoleGroups["smart_forms"]...), 31 << 10},
+		// +768 B: smart_form_release takes title and description, both release tools answer the
+		// archive, corezoid_project_get says embeddable (Smart Form resources). Its new tools are in jobs.
+		{"group smart_forms", size("console-full", consoleGroups["smart_forms"]...), 31<<10 + 768},
 		// +256 B: layer_get and attachment_upload carry the long_tasks group tag (CE-16314, +26 B).
 		// +256 B: account_create files the pair under tags, the folders of accounts (CE-16501, +169 B).
 		// +256 B: accounts_list and access_rules_get/save carry the triggers group tag (CE-16397, +33 B).
-		{"console catalog", size("console"), 108<<10 + 768},
+		// +768 B: smart_form_release title/description and the release archive, corezoid_project_get
+		// embeddable (Smart Form resources, +544 B).
+		{"console catalog", size("console"), 108<<10 + 1536},
 	} {
 		t.Logf("%s: %d bytes", tc.what, tc.got)
 		if tc.got > tc.budget {
