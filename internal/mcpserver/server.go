@@ -26,6 +26,7 @@ type LayerArgs struct {
 	LayerID string `json:"layerId"`
 	Limit   *int64 `json:"limit,omitempty"`
 	Offset  int64  `json:"offset,omitempty"`
+	Cursor  string `json:"cursor,omitempty"`
 }
 
 // New builds the profile's catalog; a process that may sign in as a person (see Client.Account)
@@ -114,7 +115,7 @@ func build(c *publicapi.Client) *server.MCPServer {
 	if c.DelegatedReadEnabled() {
 		return s
 	}
-	s.AddTool(tool[publicapi.LayerResult]("layer_actors_list", "Read ONE page of node placements and permitted actor metadata. No edges or total. Layer View and per-actor ACL apply. Offset pagination is not a stable snapshot under concurrent edits. Default/maximum limit 50; short or empty pages do not prove completion: deleted actors are filtered after pagination. This tool cannot certify complete enumeration.", `{"type":"object","properties":{"layerId":{"type":"string","minLength":1,"maxLength":255},"limit":{"type":"integer","minimum":1,"maximum":50},"offset":{"type":"integer","minimum":0}},"required":["layerId"],"additionalProperties":false}`), func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	s.AddTool(tool[publicapi.LayerResult]("layer_actors_list", "Read ONE page of node placements and permitted actor metadata, newest first. No edges or total. Layer View and per-actor ACL apply. Default/maximum limit 50. To read on, pass nextCursor as cursor until hasMore is false: a short or empty page does not prove completion (deleted actors are dropped after the page is cut). A cursor page does not shift under concurrent edits; a placement added meanwhile is not in later pages. offset is legacy (it shifts under edits) and cannot be sent with cursor.", `{"type":"object","properties":{"layerId":{"type":"string","minLength":1,"maxLength":255},"limit":{"type":"integer","minimum":1,"maximum":50},"cursor":{"type":"string","minLength":1,"maxLength":256},"offset":{"type":"integer","minimum":0}},"required":["layerId"],"additionalProperties":false}`), func(ctx context.Context, r mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		a, e := decode[LayerArgs](r)
 		if e != nil {
 			return failure(e), nil
@@ -123,7 +124,7 @@ func build(c *publicapi.Client) *server.MCPServer {
 		if a.Limit != nil {
 			limit = *a.Limit
 		}
-		v, e := c.ListLayerActors(ctx, a.LayerID, limit, a.Offset)
+		v, e := c.ListLayerActors(ctx, a.LayerID, limit, a.Offset, a.Cursor)
 		return result(v, e), nil
 	})
 	if c.SmartFormsEnabled() {

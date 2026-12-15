@@ -3026,9 +3026,18 @@
      "name": "offset",
      "required": false,
      "schema": {
-      "description": "Number of items to skip",
+      "description": "Number of placements to skip (legacy offset paging; it shifts while the layer is being written, prefer cursor). Not combinable with cursor",
       "minimum": 0,
       "type": "integer"
+     }
+    },
+    {
+     "name": "cursor",
+     "required": false,
+     "schema": {
+      "description": "Keyset cursor: nextCursor of the previous page of this list on this layer. Omit for the first page. Pages stay stable while placements are added or removed",
+      "maxLength": 256,
+      "type": "string"
      }
     },
     {
@@ -3092,9 +3101,18 @@
      "name": "offset",
      "required": false,
      "schema": {
-      "description": "Number of items to skip",
+      "description": "Number of placements to skip (legacy offset paging; it shifts while the layer is being written, prefer cursor). Not combinable with cursor",
       "minimum": 0,
       "type": "integer"
+     }
+    },
+    {
+     "name": "cursor",
+     "required": false,
+     "schema": {
+      "description": "Keyset cursor: nextCursor of the previous page of this list on this layer. Omit for the first page. Pages stay stable while placements are added or removed",
+      "maxLength": 256,
+      "type": "string"
      }
     }
    ],

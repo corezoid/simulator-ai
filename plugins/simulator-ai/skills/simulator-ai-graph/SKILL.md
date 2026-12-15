@@ -66,7 +66,9 @@ read further only for what they say is left out (`full: true`).
   setting. `full: true` adds each node's `position` and each edge's `source`/`target` (limit 200):
   ask for it only when you need exact coordinates.
 - `console-full`: `layer_stats_get` (counts of nodes, edges, holes; not a snapshot),
-  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings),
+  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings, newest
+  first: pass `nextCursor` as `cursor` until `hasMore` is false; a cursor belongs to its own list
+  and layer, and a short page is not the end),
   `layer_placements_all` (a summary of every node: count, templates, box, and the first 150),
   `layer_skeleton_get` (positions of a large layer, at most 150 nodes and the edges between them, with the box: read a
   region with `x1,y1,x2,y2`), `layer_actors_search {actorId, query}`. These answer compact too
@@ -79,8 +81,8 @@ read further only for what they say is left out (`full: true`).
   `layerActors` and `actorsOwner` are paged — follow `hasMore`, since a page can be short or empty
   (hidden neighbours are dropped) while more follow; `workspace`, `creator` and `owner` are not
   paged and repeat on every page, so ask for them in a separate call.
-- A short page does not prove the end: follow `hasMore`/`offset` under a finite budget and say
-  when the read is incomplete.
+- A short page does not prove the end: follow `hasMore` (with `nextCursor` where the answer
+  gives one, else the next `offset`) under a finite budget and say when the read is incomplete.
 
 ## Layer analysis: how a layer splits, which placements pass
 

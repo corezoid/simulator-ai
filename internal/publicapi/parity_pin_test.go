@@ -50,6 +50,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"triggerCalls"`
+		LayerCursor struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"layerCursor"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -131,6 +135,22 @@ func TestParitySourcePin(t *testing.T) {
 	for _, method := range source.TriggerCalls.Methods {
 		if !pinned[method] || ParityMethods[method].Domain != "finance" {
 			t.Errorf("trigger call method %s is not pinned as a finance method", method)
+		}
+	}
+	// The two layer lists are re-projected, deliberately and only they, for their keyset cursor.
+	if source.LayerCursor.Source == "" || strings.Join(source.LayerCursor.Methods, ",") != "graph/layer/actors/list,graph/layer/edges/list" {
+		t.Fatalf("layer-cursor record: %+v", source.LayerCursor)
+	}
+	for _, method := range source.LayerCursor.Methods {
+		var in struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		}
+		schema, err := contracts.ParityInputSchema(method)
+		if err == nil {
+			err = json.Unmarshal(schema, &in)
+		}
+		if err != nil || in.Properties["cursor"] == nil || in.Properties["offset"] == nil {
+			t.Errorf("%s input has no cursor (%v)", method, err)
 		}
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.

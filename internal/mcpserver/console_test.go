@@ -26,8 +26,8 @@ var consoleReplies = map[string]string{
 	"graph/layer/actors/manage":           `{"nodes":[{"laId":11,"actorId":"a1","position":{"x":0,"y":0}}],"edges":[]}`,
 	"graph/layer/actors/positions/update": `{}`,
 	"actor/get":                           `{"id":"L","data":{"anisotropy":false}}`,
-	"graph/layer/actors/list":             `{"list":[{"laId":11,"id":"a1","position":{"x":1000,"y":1000},"layerSettings":{"blockId":"process"},"actor":{"id":"a1","title":"Demo","formId":5}}]}`,
-	"graph/layer/edges/list":              `{"list":[{"laId":21,"id":"e1","laIdSource":11,"laIdTarget":12,"edge":{"id":"e1","edgeTypeId":3,"source":"a1","target":"a2","name":"yes"}}]}`,
+	"graph/layer/actors/list":             `{"list":[{"laId":11,"id":"a1","position":{"x":1000,"y":1000},"layerSettings":{"blockId":"process"},"actor":{"id":"a1","title":"Demo","formId":5}}],"hasMore":false}`,
+	"graph/layer/edges/list":              `{"list":[{"laId":21,"id":"e1","laIdSource":11,"laIdTarget":12,"edge":{"id":"e1","edgeTypeId":3,"source":"a1","target":"a2","name":"yes"}}],"hasMore":false}`,
 	"application/create":                  `{"application":{"id":"app1","ref":"leave_form"},"envs":[{"id":1,"actorId":"app1","title":"develop"},{"id":2,"actorId":"app1","title":"production","readonly":true}]}`,
 	"application/env/list":                `{"canModify":true,"envs":[{"id":1,"actorId":"app1","title":"develop","rootFolderId":100},{"id":2,"actorId":"app1","title":"production","readonly":true}]}`,
 	"application/struct":                  `{"tree":{"id":100,"objType":"folder","title":"root","children":[{"id":101,"objType":"folder","title":"pages","children":[{"id":102,"objType":"folder","title":"index","children":[{"id":103,"objType":"file","title":"config","type":"application/json","sourceHash":"h"}]}]}]}}`,
@@ -58,10 +58,9 @@ func consoleServer(t *testing.T, overrides map[string]string) (func(body string)
 			t.Errorf("%s sent without the host credential or workspace", q.Method)
 		}
 		*calls = append(*calls, consoleCall{q.Method, q.Params})
-		// A layer's node placements are read until an empty page: the canned page is the only one.
-		if offset, _ := q.Params["offset"].(float64); q.Method == "graph/layer/actors/list" && offset > 0 {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":{"list":[]}}`, q.ID)
-			return
+		// A layer's node placements are read until hasMore is false: the canned page is the only one.
+		if _, next := q.Params["cursor"]; q.Method == "graph/layer/actors/list" && next {
+			t.Errorf("a layer page read after hasMore false")
 		}
 		if member, ok := overrides[q.Method]; ok {
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,%s}`, q.ID, member)
@@ -173,16 +172,16 @@ func TestConsoleRequests(t *testing.T) {
 		{"flowchart_blocks_list", `{"blockIds":["process"]}`, "form/flowchart-block/search", `"blockIds":["process"]`, `"layerSettings":{"width":200,"height":100,"blockId":"process"`},
 		{"layer_create", `{"title":"Flow"}`, "form/system/get,actor/create", `"data":{},"fields"`, `"id":"a1"`},
 		{"edge_create", `{"source":"a1","target":"a2","name":"yes"}`, "edge_type/get,edge/create", `"edgeTypeId":3,"forceDirection":true,"name":"yes","source":"a1","target":"a2"`, `"id":"e1"`},
-		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","position":{"x":0,"y":0}}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/list,graph/layer/actors/manage", `"actorId":"L","items":[{"action":"create","data":{"id":"a1","position":{"x":0,"y":0},"type":"node"}}]`, `"laId":11`},
-		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","color":"#539fdf","position":{"x":10,"y":10},"layerSettings":{"width":200,"height":100,"blockId":"process","shape":{"type":"path","d":"M0 0H1"},"textFrame":{"x":0,"y":0,"w":200,"h":100}}}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/list,graph/layer/actors/manage",
+		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","position":{"x":0,"y":0}}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/manage", `"actorId":"L","items":[{"action":"create","data":{"id":"a1","position":{"x":0,"y":0},"type":"node"}}]`, `"laId":11`},
+		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","color":"#539fdf","position":{"x":10,"y":10},"layerSettings":{"width":200,"height":100,"blockId":"process","shape":{"type":"path","d":"M0 0H1"},"textFrame":{"x":0,"y":0,"w":200,"h":100}}}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/manage",
 			`"data":{"areaPicture":{"height":100,"img":"data:image/svg+xml;base64,`, `"laId":11`},
-		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","position":{"x":10,"y":10},"layerSettings":{"width":200,"height":100,"blockId":"process","shape":{"type":"path","d":"M0 0H1"},"textFrame":{"x":0,"y":0,"w":200,"h":100}}}]}`, "batch,actor/get,graph/layer/actors/list,graph/layer/actors/list,graph/layer/actors/manage",
+		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","position":{"x":10,"y":10},"layerSettings":{"width":200,"height":100,"blockId":"process","shape":{"type":"path","d":"M0 0H1"},"textFrame":{"x":0,"y":0,"w":200,"h":100}}}]}`, "batch,actor/get,graph/layer/actors/list,graph/layer/actors/manage",
 			`"position":{"x":25,"y":25},"type":"node"`, `"laId":11`},
 		{"flowchart_layout", `{"nodes":[{"key":"a","blockId":"process"},{"key":"b","blockId":"process"}],"edges":[{"source":"a","target":"b"},{"source":"b","target":"a"}]}`, "form/flowchart-block/search", `"blockIds":["process"]`,
 			`"key":"b","blockId":"process","formId":5,"color":"#`},
 		{"flowchart_layout", `{"nodes":[{"key":"a","blockId":"process"},{"key":"b","blockId":"process"}],"edges":[{"source":"a","target":"b"},{"source":"b","target":"a"}]}`, "form/flowchart-block/search", `"limit":100`,
 			`"position":{"x":25,"y":325},"cell":"B, 8","layerSettings":{"width":200,"height":100,"blockId":"process"`},
-		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","cell":"C, 7"}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/list,graph/layer/actors/manage", `"data":{"id":"a1","position":{"x":100,"y":300},"type":"node"}`, `"cell":"`},
+		{"layer_placements_create", `{"layerId":"L","nodes":[{"actorId":"a1","cell":"C, 7"}]}`, "actor/get,graph/layer/actors/list,graph/layer/actors/manage", `"data":{"id":"a1","position":{"x":100,"y":300},"type":"node"}`, `"cell":"`},
 		{"layer_positions_update", `{"layerId":"L","items":[{"laId":11,"cell":"-B, -1"}]}`, "graph/layer/actors/positions/update", `"items":[{"laActorId":11,"position":{"x":-100,"y":-50}}]`, `"updated":1`},
 		{"layer_positions_update", `{"layerId":"L","items":[{"laId":11,"x":150,"y":0}]}`, "graph/layer/actors/positions/update", `"items":[{"laActorId":11,"position":{"x":150,"y":0}}]`, `"updated":1`},
 		{"layer_get", `{"layerId":"L","full":true}`, "actor/get,graph/layer/edges/list,graph/layer/actors/list", `"fields":["id","title","formId"],"limit":200`, `"nodes":[{"laId":11,"actorId":"a1","title":"Demo","formId":5,"position":{"x":1000,"y":1000},"cell":"U, 21","blockId":"process"}],"edges":[{"laId":21,"edgeId":"e1","laIdSource":11,"laIdTarget":12,"source":"a1","target":"a2","name":"yes"}]`},
@@ -407,8 +406,8 @@ func TestConsoleColorsAndHoles(t *testing.T) {
 
 func TestLayerGetShowsHoles(t *testing.T) {
 	send, _ := consoleServer(t, map[string]string{
-		"graph/layer/actors/list": `"result":{"list":[{"laId":1,"id":"h1","hole":true,"position":{"x":0,"y":0},"actor":{"id":"h1","title":"Expected"}},{"laId":2,"id":"a2","position":{"x":0,"y":200},"closedHole":{"holeActorId":"h0","closingProgress":{"matched":1,"total":2}},"actor":{"id":"a2","title":"Closer"}}]}`,
-		"graph/layer/edges/list":  `"result":{"list":[{"laId":9,"id":"e1","laIdSource":2,"laIdTarget":1,"edge":{"id":"e1","edgeTypeId":3,"source":"a2","target":"h1","hole":true},"closedHole":{"holeEdgeId":"e0"}}]}`,
+		"graph/layer/actors/list": `"result":{"list":[{"laId":1,"id":"h1","hole":true,"position":{"x":0,"y":0},"actor":{"id":"h1","title":"Expected"}},{"laId":2,"id":"a2","position":{"x":0,"y":200},"closedHole":{"holeActorId":"h0","closingProgress":{"matched":1,"total":2}},"actor":{"id":"a2","title":"Closer"}}],"hasMore":false}`,
+		"graph/layer/edges/list":  `"result":{"list":[{"laId":9,"id":"e1","laIdSource":2,"laIdTarget":1,"edge":{"id":"e1","edgeTypeId":3,"source":"a2","target":"h1","hole":true},"closedHole":{"holeEdgeId":"e0"}}],"hasMore":false}`,
 	})
 	reply := strings.ReplaceAll(send(`"method":"tools/call","params":{"name":"layer_get","arguments":{"layerId":"L"}}`), `\"`, `"`)
 	for _, want := range []string{`"actorId":"h1","title":"Expected","cell":"A, 1","hole":true`, `"closedHole":{"holeActorId":"h0","closingProgress":{"matched":1,"total":2}}`, `"laIdTarget":1,"hole":true,"closedHole":"e0"`} {

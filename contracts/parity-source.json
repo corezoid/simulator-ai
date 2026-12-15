@@ -48,6 +48,15 @@
   ],
   "note": "Only these methods are projected from the knowledge-base document; the other 156 keep the develop 87dd69ce pin until the next whole-projection re-pin. Re-pinned from cf12b49c to ced32dfa: their projected params and summaries are identical (ontology/get gained only the result field accountsHasMore, which the projection does not carry)."
  },
+ "layerCursor": {
+  "source": "sim-api develop 26597d3a39e10e0d8d875baf567a576deb9fb421 (layer list keyset cursor; CE-16544), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "de9b5f9db900feaf9f51cf364d8144dbcdc5fcd7d3e7ad69864ad565af449f5c",
+  "methods": [
+   "graph/layer/actors/list",
+   "graph/layer/edges/list"
+  ],
+  "note": "cursor (nextCursor of the previous page; hasMore ends the list) and the offset description; only these two are re-projected, in the base projection's form (sorted keys, no x-validation-rules). The next whole-projection re-pin from develop drops this record."
+ },
  "ledgerDates": {
   "documentSha256": "4457d7facb6e1e9b347b4881bd757ca1664caa4b056ab4ba590ad58946420ca6",
   "methods": [

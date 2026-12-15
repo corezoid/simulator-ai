@@ -39,8 +39,8 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `edge_update` · `edge_endpoints_update` · `edge_delete` [updateEdge, deleteEdge] | `edge/update` · `edge/endpoints/update` · `edge/delete` |
 | `edges_by_nodes_delete` [deleteEdgesByNodes] | `batch` of `edge/by-node/delete` |
 | `edge_types_list` [getEdgeTypes] | `edge_type/list` (isSystem) |
-| `layer_placements_list` · `layer_edges_list` [getLayerActorsPaginated] | `graph/layer/actors/list` · `graph/layer/edges/list` |
-| `layer_placements_all` [getAllLayerPlacements] | `graph/layer/actors/list`, every page |
+| `layer_placements_list` · `layer_edges_list` [getLayerActorsPaginated] | `graph/layer/actors/list` · `graph/layer/edges/list` (by `cursor`; `offset` not offered) |
+| `layer_placements_all` [getAllLayerPlacements] | `graph/layer/actors/list`, every cursor page until `hasMore` is false |
 | `layer_skeleton_get` [getLayerActors] | `graph/layer/skeleton/get` |
 | `layer_placements_manage` [manageLayerActors] (`layer_placements_create` for flowchart blocks) | `graph/layer/actors/manage`; a create-edge item without both `laIdSource` and `laIdTarget` is refused unsent |
 | `layer_positions_update` [updateLayerPositions] · `layer_actors_move` [moveActors] · `layer_clean` [cleanGraphLayer] | `…/positions/update` · `…/actors/move` · `graph/layer/clean` |

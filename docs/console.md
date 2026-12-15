@@ -14,7 +14,11 @@ Parameter descriptions are shortened for context size. List rows and graph nodes
 Graph reads return compact results unless the call sends `full: true`: `layer_get` as in the table below;
 `layer_placements_list` and `layer_actors_search` drop each row's `areaPicture` (a block's base64 SVG),
 `cellPosition`, `createdAt`, `layerSettings.shape`/`textFrame` and the actor's copy of the row id, and round
-positions; `layer_edges_list` keeps of each edge its type, ends, label and hole; `layer_skeleton_get` answers at
+positions; `layer_edges_list` keeps of each edge its type, ends, label and hole. Both lists page by `cursor` only
+(the page's `nextCursor`, until `hasMore` is false; sim-api keys it after the last placement read, so writes while
+reading do not shift the pages, and a page can be short while more follow); their legacy `offset` is not offered.
+The whole-layer reads (`layer_placements_all`, `layer_digest`, simulation snapshots, placing with room) page the
+same way. `layer_skeleton_get` answers at
 most 150 nodes and the edges between them with `total`, the `box` every node centre lies in and `truncated`; `layer_placements_all`
 answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` (150) rows by `cell`. Tool groups: Console entries in `tools/list` carry `_meta: {"simulator-ai/groups": [...]}`.
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.

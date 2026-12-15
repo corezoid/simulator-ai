@@ -25,6 +25,7 @@ type received struct {
 		With    []string `json:"with"`
 		Limit   int64    `json:"limit"`
 		Offset  int64    `json:"offset"`
+		Cursor  string   `json:"cursor"`
 	} `json:"params"`
 }
 
@@ -92,7 +93,7 @@ func TestTypedReadsAndProjection(t *testing.T) {
 	if f.ParentID != nil {
 		t.Fatal("null parent changed")
 	}
-	p, e := c.ListLayerActors(context.Background(), "layer-a", 2, 4)
+	p, e := c.ListLayerActors(context.Background(), "layer-a", 2, 4, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -185,11 +186,11 @@ func TestInvalidInputsAndNoArbitraryRPC(t *testing.T) {
 		t.Fatal("zero form")
 	}
 	for _, limit := range []int64{0, 51} {
-		if _, e := c.ListLayerActors(context.Background(), "a", limit, 0); e == nil {
+		if _, e := c.ListLayerActors(context.Background(), "a", limit, 0, ""); e == nil {
 			t.Fatal("invalid limit")
 		}
 	}
-	if _, e := c.ListLayerActors(context.Background(), "a", 1, -1); e == nil {
+	if _, e := c.ListLayerActors(context.Background(), "a", 1, -1, ""); e == nil {
 		t.Fatal("negative offset")
 	}
 	if _, e := read[ActorRequest, Actor](context.Background(), c, "actor/update", ActorRequest{}); e == nil {
@@ -251,13 +252,43 @@ func TestEmptyLayerPageDoesNotEndLaterReads(t *testing.T) {
 		}
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, result)
 	})
-	first, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0)
+	first, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, "")
 	if e != nil || len(first.List) != 0 {
 		t.Fatalf("first page: %+v %v", first, e)
 	}
-	later, e := c.ListLayerActors(context.Background(), "layer-a", 2, 2)
+	later, e := c.ListLayerActors(context.Background(), "layer-a", 2, 2, "")
 	if e != nil || len(later.List) != 1 || (later.List[0].ID == nil || *later.List[0].ID != "live-actor") {
 		t.Fatalf("later page: %+v %v", later, e)
+	}
+}
+
+// A short page with hasMore is not the end: its nextCursor reads the next one, which sim-api keys
+// after the last placement read (offset pages shifted under writes).
+func TestLayerPageCursorReadsOn(t *testing.T) {
+	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var q received
+		if e := json.NewDecoder(r.Body).Decode(&q); e != nil {
+			t.Error(e)
+		}
+		result := `{"list":[],"hasMore":true,"nextCursor":"next-1"}`
+		if q.Params.Cursor == "next-1" && q.Params.Offset == 0 {
+			result = `{"list":[{"laId":3,"id":"live-actor","actor":{"id":"live-actor"}}],"hasMore":false}`
+		}
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, result)
+	})
+	first, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, "")
+	if e != nil || len(first.List) != 0 || !first.HasMore || first.NextCursor != "next-1" {
+		t.Fatalf("first page: %+v %v", first, e)
+	}
+	later, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, first.NextCursor)
+	if e != nil || len(later.List) != 1 || later.HasMore || later.NextCursor != "" {
+		t.Fatalf("later page: %+v %v", later, e)
+	}
+	if _, e := c.ListLayerActors(context.Background(), "layer-a", 2, 2, "next-1"); e == nil {
+		t.Fatal("cursor sent with offset")
+	}
+	if _, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, strings.Repeat("c", 257)); e == nil {
+		t.Fatal("cursor over 256 characters sent")
 	}
 }
 
@@ -268,12 +299,13 @@ func TestInvalidPlacementResults(t *testing.T) {
 		`{"list":[{"laId":1,"id":""}]}`,
 		`{"list":[{"laId":1,"id":"a","actor":{}}]}`,
 		`{"list":[{"laId":1,"id":"a","actor":{"id":"b"}}]}`,
+		`{"list":[],"hasMore":true}`, `{"list":[],"hasMore":false,"nextCursor":"c"}`,
 	} {
 		t.Run(body, func(t *testing.T) {
 			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":"1","result":%s}`, body)
 			})
-			if _, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0); e == nil {
+			if _, e := c.ListLayerActors(context.Background(), "layer-a", 2, 0, ""); e == nil {
 				t.Fatal("malformed placement accepted")
 			}
 		})
