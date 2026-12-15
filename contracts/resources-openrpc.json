@@ -147,7 +147,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "description": "What the resolved entity is: form (a template), graph (an actor of the Graphs template), smartForm (an actor of the Scripts template, CDU v2) or actor (any other); absent when unresolved"
+                    "description": "What the resolved entity is: form (a template); for an actor its formId against this workspace's system forms: graph (Graphs), smartForm (Scripts, CDU v2) or actor (any other); absent when unresolved"
                   },
                   "recreatableFrom": {
                     "type": "array",
@@ -839,7 +839,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "description": "form, graph, smartForm or actor (what the archive says the entity is; actor also when a member's actor is not in the archive)"
+                    "description": "form, graph, smartForm or actor: an actor's formId against the archive's Graphs and Scripts system forms (actor also when a member's actor is not in the archive)"
                   },
                   "memberKey": {
                     "type": "string",

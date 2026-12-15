@@ -5,7 +5,7 @@ package mcpserver
 // method each, pinned by contracts.Resources.
 var smartFormResourceTools = []parityTool{
 	{Name: "smart_form_resources_check", Method: "application/resources/check", Description: "Check a CDU v2 Smart Form's resources file (actorId is the appId) against the workspace and its pages. " +
-		"members [{key, role, ref, res, status, kind?, resolvedId?, recreatableFrom?, usedBy, counts}]: kind form, graph, smartForm or actor (what a single actor is follows its template, not the role); status ok, staleId (gone by id, found by ref: write resolvedId back into the file), " +
+		"members [{key, role, ref, res, status, kind?, resolvedId?, recreatableFrom?, usedBy, counts}]: kind form, graph, smartForm or actor (a single actor's formId against the workspace's Graphs and Scripts system forms, not the role); status ok, staleId (gone by id, found by ref: write resolvedId back into the file), " +
 		"missing (smart_form_resources_recreate from a release in recreatableFrom), noAccess or wrongKind. unlisted: what pages use by literal id that is no member; " +
 		"expressions: $resources strings that will not resolve (partialExpression, invalidExpression, unknownKey, unresolved); numericIds: literal ids a key could replace; " +
 		"each list at most 200 (truncated). env develop (default) or production; source checks a draft without storing it. Run it before a release. Needs Modify."},

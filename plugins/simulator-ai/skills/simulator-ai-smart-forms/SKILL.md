@@ -390,8 +390,9 @@ In short, `{"accounts"?: "structure"|"balances"|"transactions", "members": [{key
 include?, actorRefs?, onInstall?}]}`: `key` matches `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen),
 `role` is `accountTemplate` (an account template, `res: {"type": "form", "value": <id>}`) or
 `actors`: a template's actors (`res` a form, as above) or one actor (`res: {"type": "actor",
-"value": "<uuid>"}`) — a graph, another CDU v2 Smart Form or any other actor. What a single actor
-is follows its template, not the role: `smart_form_resources_check` reports it as `kind` (`graph`,
+"value": "<uuid>"}`) — a graph, another CDU v2 Smart Form or any other actor (that one actor
+travels, no linked actors). What a single actor is follows its `formId` (the Graphs or Scripts
+system form), not the role: `smart_form_resources_check` reports it as `kind` (`graph`,
 `smartForm`, `actor`). `ref` is the ref the entity carries, `onInstall` `reuse` (default) or `copy`.
 
 - Create it with `smart_form_files_create` in the root folder (`folderId`: the id of the `/`
