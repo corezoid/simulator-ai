@@ -14,13 +14,19 @@ Parameter descriptions are shortened for context size. List rows and graph nodes
 Graph reads return compact results unless the call sends `full: true`: `layer_get` as in the table below;
 `layer_placements_list` and `layer_actors_search` drop each row's `areaPicture` (a block's base64 SVG),
 `cellPosition`, `createdAt`, `layerSettings.shape`/`textFrame` and the actor's copy of the row id, and round
-positions; `layer_edges_list` keeps of each edge its type, ends, label and hole; `layer_skeleton_get` answers at
+positions; `layer_edges_list` keeps of each edge its type, ends, label and hole. Both lists page by `cursor` (the
+page's `nextCursor`, until `hasMore` is false; sim-api keys it after the last placement read, so writes while reading
+do not shift the pages, and a page can be short while more follow). Their `offset` is deprecated (no description in
+the schema, refused by sim-api beside a cursor) and goes after the release policy's four weekly cycles.
+The whole-layer reads (`layer_placements_all`, `layer_digest`, simulation snapshots, placing with room) page the
+same way. `layer_skeleton_get` answers at
 most 150 nodes and the edges between them with `total`, the `box` every node centre lies in and `truncated`; `layer_placements_all`
 answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` (150) rows by `cell`. Tool groups: Console entries in `tools/list` carry `_meta: {"simulator-ai/groups": [...]}`.
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, people, files, meetings,
+engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
+the sharing tools a trigger's delivery needs), people, files, meetings,
 jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
@@ -74,9 +80,9 @@ periods are split as for `createdAt`, every window carrying `dateBy`. `entity_co
 (last 366 days, 10 each): `{actorIds: [actor]}` and `{query: <token>}` for up to two words of its title that hold a digit.
 `graph_traverse` adds `countsByForm`.
 
-**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction and chart reads as Unix ms and
-answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes back 0). The
-tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
+**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction, trigger-call and chart reads
+as Unix ms and answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes
+back 0). The tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
 `0 < v <= 2147483647` ×1000 before the call, silently; 0, values already in ms and absent params go as sent. A
 posting's `originalDate` is not converted here: sim-api itself reads one up to 2147483647 as seconds
 (`NormalizeOriginalDate`). `transaction_get`'s `createdAt` is matched exactly and is not converted; params documented
@@ -237,7 +243,8 @@ then `batch`es of `actor/delete`.
 **Input:** nodes and edges are short tuples (`[key, title]`, `[from, to, name?]`) or objects; call-level `formId`,
 `kind` and `edgeType` are defaults. **Result:** `done`, `layerId`, `nodes`/`edges` `{total, done, existing}`, `area`,
 `ids` only for the keys asked for; `chunks` (runs of batches by outcome), `error` and `resume`
-only when something is left to build. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
+only when something is left to build. A finished call of two or more nodes and no `edges` adds a `hint`
+(not an error): the edges-only `graph_build` that would link them. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
 `gb:<operationId>:<key>` (unique within its template) and stays out of the recent list; a repeated call builds only
 the keys that are not on the layer. Layouts: ranks top to bottom with every node's children in a block under it (rank order by
 barycentre; more than six childless children fold into a near-square block; a row wider than `rowCells` is narrowed,
@@ -409,7 +416,9 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 `long_task_kinds`, `title` (≤ 200 characters), `target` — one of the kind's targets: `{mode: template, template?}` (a new layer
 from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
 absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
-`{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
+`{kind: attachment, attachmentId}` (a file the person attached, by its id), `params` — the answers to the kind's typed
+`clarify` questions by question id: a string, option ids or a bool (never null), ≤ 8 KiB, never `sources` or `target`; a
+required typed question without a default must be answered; `notAvailable` while the kind's manifest cannot be read: retry), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
 statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
@@ -423,9 +432,10 @@ call an empty kind, a target whose fields do not match its mode (`layerId` only 
 `template`), a source whose field does not match its kind and a status filter that is not
 `["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, target
 (mode, template, layer) or task asked for, a list page longer than `limit`, or a kind list with a kind without id, repeated, or
-whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
-id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
-description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
+whose default is not among its targets. The plugin names no kind: sim-api validates it (and `params` against the kind's
+manifest). `long_task_kinds` tells the agent each kind's
+id, title, targets, `defaultTarget` and templates, and from its manifest the description, intro, inputs and `clarify` — the
+title, description, intro, questions and option labels in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
 generic fields. Where sim-api has long tasks configured, its router adds the group `long_tasks` to **every** AI Console
 turn (a fallback turn's too; no words of a kind select it): its presence is no hint to use it, and the skill offers a long
 task only for a listed kind. Each source of a confirmed task runs as iterations of the kind's long Hermes profile
@@ -433,13 +443,14 @@ task only for a listed kind. Each source of a confirmed task runs as iterations 
 `ontology_apply` / `atom_transaction_create` with each row's `originalDate`; the envelopes between sim-api and that
 agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), not the plugin's.
 
-**Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
-default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+**Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
+clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
+default? (a string, a bool or option ids, by type), required? (a typed question: true unless the manifest says false)}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
 template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
 entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
-estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
+estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
-usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
+usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel, params?}` (a cancel a worker still has to carry out answers the
 old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is
 `skipped` with `duplicateOf`). Skill `simulator-ai-long-tasks`.
 

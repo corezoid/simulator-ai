@@ -22,7 +22,9 @@ the room: the call's room is named by the actor's id.
 2. Create it: `actor_create {formId: <Events>, title, data: {scheduleMeeting: true,
    startDate: <unix s>, endDate: <unix s>, moderator: <userId>?}}`.
 3. Invite: `access_rules_save {objType: "actor", objId: <meeting id>, rules: [{userId,
-   privs: {view: true}}]}`. This notifies people: confirm the list with the user first. The
+   privs: {view: true}}], isNotify: true}`. Confirm the list with the user first, with how many
+   people get the e-mail (a group mails each member). An invite is meant to reach people, and
+   invitees are told only with `isNotify: true`: send it unless the user says not to. The
    creator is the owner already.
 
 Change the time, agenda or moderator later with `actor_update {actorId, data: {...}}`.

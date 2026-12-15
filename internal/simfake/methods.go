@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 )
 
@@ -370,14 +371,49 @@ type page struct {
 	ActorID string `json:"actorId"`
 	Limit   int    `json:"limit"`
 	Offset  int    `json:"offset"`
+	Cursor  string `json:"cursor"`
 }
 
-func window(total int, p page) (int, int, *rpcError) {
+// cut is one page of a layer list as sim-api cuts it: keys are the rows' laIds newest first; a
+// cursor (bound to its list and layer, refused beside an offset) continues after the last key read,
+// offset is the legacy skip. hasMore says rows follow; next is the cursor of the following page.
+func (p page) cut(list string, keys []int64) (from, to int, next string, err *rpcError) {
 	if p.Limit < 1 || p.Limit > 1000 {
-		return 0, 0, fail("invalidParams", "limit: 1-1000")
+		return 0, 0, "", fail("invalidParams", "limit: 1-1000")
 	}
-	return min(p.Offset, total), min(p.Offset+p.Limit, total), nil
+	from = min(p.Offset, len(keys))
+	if p.Cursor != "" {
+		var after int64
+		var l, layer string
+		if p.Offset > 0 {
+			return 0, 0, "", fail("invalidParams", "cursor cannot be combined with offset")
+		}
+		if n, _ := fmt.Sscanf(p.Cursor, "%1s:%d:%s", &l, &after, &layer); n != 3 || l != list || layer != p.ActorID {
+			return 0, 0, "", fail("invalidParams", "malformed cursor")
+		}
+		from = len(keys)
+		if i := slices.IndexFunc(keys, func(k int64) bool { return k < after }); i >= 0 {
+			from = i
+		}
+	}
+	to = min(from+p.Limit, len(keys))
+	if to < len(keys) {
+		next = fmt.Sprintf("%s:%d:%s", list, keys[to-1], p.ActorID)
+	}
+	return from, to, next, nil
 }
+
+// pageAnswer is a layer list page: hasMore always, nextCursor only before the last page.
+func pageAnswer(list []any, next string) map[string]any {
+	out := map[string]any{"list": list, "hasMore": next != ""}
+	if next != "" {
+		out["nextCursor"] = next
+	}
+	return out
+}
+
+// ghostKey keys the i-th ghost above every laId: ghosts are the newest rows and lead the first pages.
+func ghostKey(i int) int64 { return math.MaxInt64 - int64(i) }
 
 func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 	var p page
@@ -389,7 +425,14 @@ func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 		}
 	}
 	slices.Reverse(rows) // sim-api pages newest first (created_at DESC)
-	from, to, err := window(len(rows)+s.Ghosts, p)
+	keys := make([]int64, 0, s.Ghosts+len(rows))
+	for i := range s.Ghosts {
+		keys = append(keys, ghostKey(i))
+	}
+	for _, n := range rows {
+		keys = append(keys, n.LaID)
+	}
+	from, to, next, err := p.cut("a", keys)
 	if err != nil {
 		return nil, err
 	}
@@ -411,7 +454,7 @@ func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 		}
 		list = append(list, row)
 	}
-	return map[string]any{"list": list}, nil
+	return pageAnswer(list, next), nil
 }
 
 func (s *Server) edgesList(params json.RawMessage) (any, *rpcError) {
@@ -424,7 +467,11 @@ func (s *Server) edgesList(params json.RawMessage) (any, *rpcError) {
 		}
 	}
 	slices.Reverse(rows) // newest first, as sim-api
-	from, to, err := window(len(rows), p)
+	keys := make([]int64, len(rows))
+	for i, e := range rows {
+		keys[i] = e.LaID
+	}
+	from, to, next, err := p.cut("e", keys)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +483,7 @@ func (s *Server) edgesList(params json.RawMessage) (any, *rpcError) {
 		}
 		list = append(list, row)
 	}
-	return map[string]any{"list": list}, nil
+	return pageAnswer(list, next), nil
 }
 
 // positions moves placements together; a target cell another placement keeps is refused.

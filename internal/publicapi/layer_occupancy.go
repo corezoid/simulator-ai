@@ -177,41 +177,44 @@ func (c *Client) layerAnisotropy(ctx context.Context, layerID string) (bool, err
 	return string(bytes.TrimSpace(layer.Data.Anisotropy)) != "false", nil
 }
 
-// layerNodesPage reads one page of a layer's node placements with the fields occupancy needs.
-func (c *Client) layerNodesPage(ctx context.Context, layerID string, limit, offset int64, fields []string) ([]layerNodeFull, error) {
-	page, err := call[layerPageRequest, struct {
-		List []layerNodeFull `json:"list"`
-	}](ctx, c, "graph/layer/actors/list", layerPageRequest{AccID: c.workspace(), ActorID: layerID, Limit: limit, Offset: offset, Fields: fields})
+// layerNodesPage reads one cursor page of a layer's node placements with the fields occupancy needs
+// ("" is the first page).
+func (c *Client) layerNodesPage(ctx context.Context, layerID, cursor string, fields []string) (layerPageWire[layerNodeFull], error) {
+	page, err := call[layerPageRequest, layerPageWire[layerNodeFull]](ctx, c, "graph/layer/actors/list",
+		layerPageRequest{AccID: c.workspace(), ActorID: layerID, Limit: layerPage, Cursor: cursor, Fields: fields})
 	if err != nil {
-		return nil, err
+		return page, err
 	}
 	for _, n := range page.List {
 		if n.LaID < 1 || strings.TrimSpace(n.ID) == "" {
-			return nil, errors.New("invalid node placement identity")
+			return page, errors.New("invalid node placement identity")
 		}
 	}
-	return page.List, nil
+	return page, nil
 }
 
 // roomFields are the actor fields occupancy reads with each placement.
 var roomFields = []string{"id", "formId", "pictureObject"}
 
-// scanLayerNodes visits every node placement of a layer, in pages of layerPage (a flowchart placement
-// carries its areaPicture, so a larger page could near the 4 MiB response cap). A page shorter than
-// the limit is not the last (sim-api drops deleted actors after paging): it reads until an empty one,
-// at most maxRoomPages pages; past that it answers partial.
+// scanLayerNodes visits every node placement of a layer, in cursor pages of layerPage (a flowchart
+// placement carries its areaPicture, so a larger page could near the 4 MiB response cap). It reads
+// until hasMore is false, never stopping on a short page (sim-api drops deleted actors after the
+// page is cut), at most maxRoomPages pages; past that it answers partial.
 func (c *Client) scanLayerNodes(ctx context.Context, layerID string, fields []string, visit func(layerNodeFull)) (bool, error) {
-	for page := int64(0); page < maxRoomPages; page++ {
-		nodes, err := c.layerNodesPage(ctx, layerID, layerPage, page*layerPage, fields)
+	cursor := ""
+	for range maxRoomPages {
+		page, err := c.layerNodesPage(ctx, layerID, cursor, fields)
 		if err != nil {
 			return false, fmt.Errorf("graph/layer/actors/list: %w", err)
 		}
-		if len(nodes) == 0 {
-			return false, nil
-		}
-		for _, n := range nodes {
+		for _, n := range page.List {
 			visit(n)
 		}
+		next, more, err := page.next("graph/layer/actors/list", cursor)
+		if err != nil || !more {
+			return false, err
+		}
+		cursor = next
 	}
 	return true, nil
 }

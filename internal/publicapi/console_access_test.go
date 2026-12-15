@@ -18,6 +18,20 @@ type rpcCall struct {
 // notFound is a result func's answer for sim-api's notFound error.
 const notFound = `"error":{"code":-32004,"message":"not found: account","data":{"reason":"notFound"}}`
 
+// wholeLayerPage answers a canned layer page as the whole list: hasMore false, unless it says.
+func wholeLayerPage(t *testing.T, r string) string {
+	var page map[string]json.RawMessage
+	if strings.HasPrefix(r, `"error":`) || json.Unmarshal([]byte(r), &page) != nil || page["hasMore"] != nil {
+		return r
+	}
+	page["hasMore"] = json.RawMessage("false")
+	b, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 // rpcBackend answers every JSON-RPC call with result (an "error": member answers with that error)
 // and records the calls.
 func rpcBackend(t *testing.T, result func(method string) string) (*Client, *[]rpcCall) {
@@ -30,15 +44,14 @@ func rpcBackend(t *testing.T, result func(method string) string) (*Client, *[]rp
 		}
 		_ = json.NewDecoder(r.Body).Decode(&q)
 		calls = append(calls, q.rpcCall)
-		// A layer's node placements are read until an empty page: the canned page is the only one.
-		if offset, _ := q.Params["offset"].(float64); q.Method == "graph/layer/actors/list" && offset > 0 {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":{"list":[]}}`, q.ID)
-			return
+		answer := result(q.Method)
+		if q.Method == "graph/layer/actors/list" || q.Method == "graph/layer/edges/list" {
+			answer = wholeLayerPage(t, answer)
 		}
-		if r := result(q.Method); strings.HasPrefix(r, `"error":`) {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,%s}`, q.ID, r)
+		if strings.HasPrefix(answer, `"error":`) {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,%s}`, q.ID, answer)
 		} else {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, r)
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%q,"result":%s}`, q.ID, answer)
 		}
 	}))
 	t.Cleanup(api.Close)

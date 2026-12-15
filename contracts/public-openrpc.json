@@ -1719,7 +1719,7 @@
     {
       "name": "graph/layer/actors/list",
       "summary": "Lists actor placements of a layer with pagination",
-      "description": "Lists the actors placed on a layer, most recently placed first, one page at a time. Each row is a\n**placement**: its `laId`, where it sits (`position` in graph units and the same point as a\n`cellPosition`), how it is drawn (`layerSettings`, `polygon`, `areaPicture`) and, in `actor`, the\nactor itself with the shape of `actor/get`.\n\nThe caller needs `view` access to the layer actor (`actorId`). A placement whose actor the caller\ncannot view is still listed, as a stub of `laId`, `id`, `position` and `accessDenied: true`, so the\nlayer's layout stays whole. One actor can be placed on a layer more than once; each placement is\nits own row. `limit` is at most 1000 (default 50); page with `offset`. `fields` and `with`\nshape `actor` as in `actor/get` — `with: [\"formTitle\"]` adds the account template's title.\n\n`hole: true` marks a placeholder for an actor that is not known yet; `closedHole` marks a placement\nthat closed one (see the [graph tag](#tag/graph)). The edges between placements are listed by\n`graph/layer/edges/list`; the counts are in `graph/layer/stats/get`. To fetch only some\nplacements by `laId`, use `graph/layer/elements/list`; to read a large layer's layout fast, use\n`graph/layer/skeleton/get`.",
+      "description": "Lists the actors placed on a layer, most recently placed first, one page at a time. Each row is a\n**placement**: its `laId`, where it sits (`position` in graph units and the same point as a\n`cellPosition`), how it is drawn (`layerSettings`, `polygon`, `areaPicture`) and, in `actor`, the\nactor itself with the shape of `actor/get`.\n\nThe caller needs `view` access to the layer actor (`actorId`). A placement whose actor the caller\ncannot view is still listed, as a stub of `laId`, `id`, `position` and `accessDenied: true`, so the\nlayer's layout stays whole. One actor can be placed on a layer more than once; each placement is\nits own row. `fields` and `with` shape `actor` as in `actor/get` — `with: [\"formTitle\"]` adds\nthe account template's title.\n\n**Paging.** `limit` is at most 1000 (default 50). Page with `cursor`: pass the `nextCursor` of\nthe previous page and read until `hasMore` is `false`. A cursor page continues after the last\nplacement you got, so placements added or removed while you read do not shift the pages; a\nplacement added meanwhile is newer than your first page and is not in the rest (read again from\nthe start to see it). A page can hold **fewer than `limit` rows while `hasMore` is `true`** —\nplacements of deleted actors are skipped — so a short page does not mean the end. `offset` still\nworks but shifts while the layer is being written (rows repeat or go missing); it cannot be sent\ntogether with `cursor` (`-32602`). A cursor belongs to this list of this layer: a malformed one,\nor one from `graph/layer/edges/list` or another layer, is `-32602` too.\n\n`hole: true` marks a placeholder for an actor that is not known yet; `closedHole` marks a placement\nthat closed one (see the [graph tag](#tag/graph)). The edges between placements are listed by\n`graph/layer/edges/list`; the counts are in `graph/layer/stats/get`. To fetch only some\nplacements by `laId`, use `graph/layer/elements/list`; to read a large layer's layout fast, use\n`graph/layer/skeleton/get`.",
       "params": [
         {
           "name": "accId",
@@ -1765,10 +1765,21 @@
           "name": "offset",
           "schema": {
             "type": "integer",
-            "description": "Number of items to skip",
+            "description": "Number of placements to skip (legacy offset paging; it shifts while the layer is being written, prefer cursor). Not combinable with cursor",
             "minimum": 0,
             "x-validation-rules": [
               "min=0"
+            ]
+          }
+        },
+        {
+          "name": "cursor",
+          "schema": {
+            "type": "string",
+            "description": "Keyset cursor: nextCursor of the previous page of this list on this layer. Omit for the first page. Pages stay stable while placements are added or removed",
+            "maxLength": 256,
+            "x-validation-rules": [
+              "max=256"
             ]
           }
         },
@@ -1798,6 +1809,10 @@
         "schema": {
           "type": "object",
           "properties": {
+            "hasMore": {
+              "type": "boolean",
+              "description": "Whether more placements follow this page. Read pages until it is false, not until a page is shorter than limit"
+            },
             "list": {
               "type": "array",
               "items": {
@@ -3361,7 +3376,11 @@
                   }
                 }
               },
-              "description": "Actor placements, most recently placed first"
+              "description": "Actor placements, most recently placed first. May hold fewer than limit items while hasMore is true: placements of deleted actors are skipped"
+            },
+            "nextCursor": {
+              "type": "string",
+              "description": "Cursor of the next page; absent on the last page"
             }
           }
         }
@@ -3393,6 +3412,7 @@
           "result": {
             "name": "result",
             "value": {
+              "hasMore": true,
               "list": [
                 {
                   "accessDenied": true,
@@ -3433,12 +3453,14 @@
                     "y": 0
                   }
                 }
-              ]
+              ],
+              "nextCursor": "eyJjIjoxNzYzNjUwMTIwLCJsIjo0ODgxMiwiayI6ImEiLCJ5IjoiYjFlNmMzYTgtN2QyNC00ZjliLThlMDUtM2E5ZDJjNmYxYjc0In0"
             }
           }
         },
         {
           "name": "The next page, actors cut down to their title and account template",
+          "description": "The last page: `hasMore` is `false` and there is no `nextCursor`.",
           "params": [
             {
               "name": "accId",
@@ -3453,8 +3475,8 @@
               "value": 2
             },
             {
-              "name": "offset",
-              "value": 2
+              "name": "cursor",
+              "value": "eyJjIjoxNzYzNjUwMTIwLCJsIjo0ODgxMiwiayI6ImEiLCJ5IjoiYjFlNmMzYTgtN2QyNC00ZjliLThlMDUtM2E5ZDJjNmYxYjc0In0"
             },
             {
               "name": "fields",
@@ -3473,6 +3495,7 @@
           "result": {
             "name": "result",
             "value": {
+              "hasMore": false,
               "list": [
                 {
                   "actor": {

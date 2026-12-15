@@ -5,6 +5,61 @@
 - `layer_actors_search` said it searches by title; sim-api matches the word starts of the title and the description
   (and an exact ref), so a hit whose title lacks the query was read as a wrong match. The description says so, at the
   same length.
+- `attachment_read` said "quarantined by the antivirus and never served" for a file it simply did not find: where
+  downloads come straight from S3, a wrong fileName (the title or the id instead of the storage key) answers 403
+  AccessDenied. That answer, and a 404, now say there is no file under this fileName and where the storage key comes
+  from; a 403 that says "quarantined" keeps its message, and any other 403 names both causes.
+- Access texts tell the truth about sharing a graph or a layer: the owner of every changed actor gets an "Access
+  changed" e-mail and an in-app notice whatever `isNotify` says, and only a Graphs or Layers actor cascades. The access
+  skill gains a procedure to share a graph or a layer (count other owners' objects and ask first). Meeting invites
+  send `isNotify`; task assignments leave it out unless the user asks.
+- A graph is nodes and the edges between them on a layer; creating and placing the edges the user states or the
+  content makes plain is the default (not when the user says otherwise; an actor field's edge is placed, not created
+  again; ask when unclear): static MCP `instructions` for `console`, `console-full`, `graph-create` (definition only
+  in `graph-read`), the guide and graph skills, a `hint` from `graph_build` for nodes without edges, edge steps in
+  `docs/graph-create.md`.
+- CE-16544: layers are paged by keyset cursor. sim-api `26597d3a` gave `graph/layer/actors/list` and
+  `graph/layer/edges/list` a `cursor` param and `nextCursor` + `hasMore` in the answer, because offset pages skipped
+  or repeated rows while a layer was written (a 1563-edge Middleware layer read as 1211). Every whole-layer read
+  (`layer_placements_all`, `layer_digest`, simulation snapshots, graph build, placing with room, charts) now passes
+  `nextCursor` until `hasMore` is false and never stops on a short page; an answer without `hasMore`, or with it and
+  no cursor, or the cursor it was read by, is an error rather than a silent end. `layer_placements_list` /
+  `layer_edges_list` take `cursor`; the read profile's `layer_actors_list` takes `cursor` and answers `hasMore` /
+  `nextCursor`; `layer_get` reports sim-api's `hasMore` instead of guessing it from a full page, and like
+  `layer_actors_list` refuses a page without it. The read contract (`contracts/public-openrpc.json`) and the two
+  parity methods are re-pinned to sim-api `26597d3a`; the skills teach the cursor.
+  - **Deprecated:** `offset` of `layer_placements_list`, `layer_edges_list` and `layer_actors_list` (it shifts while
+    the layer is written; sim-api refuses it beside a cursor). It stays for four weekly cycles.
+  - **Requires sim-api `26597d3a`** (on `develop` now) in the same release train or earlier: against an older backend
+    the layer reads answer no `hasMore` and are refused.
+- CE-16514: secret questions and the git tool of long tasks. `long_task_kinds` reads a clarify item of type `secret`
+  (an access token) as typed, required unless it says otherwise and never with a default; the tool descriptions and
+  the long-task skill tell the agent never to ask for one, name it or put it into `params` — the person types it into
+  a password field of the draft card before Confirm (sim-api takes it as `secrets` and seals it for the task's life),
+  and a token pasted into the chat is not repeated. A draft carries `secretsGiven` (ids only) and a task's
+  `result.links` (`kind: pull_request`, `url`, `title`) the pull requests its run opened through the long Hermes
+  gateway's own `git_pull_request` (`ai/long_task/git/pull_request`, a public sim-api method only a task's own run
+  may call: not a tool of this plugin). The contract projection is re-pinned to sim-api `e66a7f58`
+  (`develop`, CE-16514 squash).
+- CE-16514: long tasks take the answers to a kind's typed questions. `long_task_prepare` takes `params` - the answers
+  to the kind's `clarify` items that have a `type` (kind.yaml schema v2), by question id: a string for text, textarea,
+  url and select (an option id), option ids for multiselect, a bool for boolean, at most 8 KiB; sim-api checks them
+  against the kind's manifest: a required typed question (its `required` absent or true) without a default must be
+  answered, a boolean is never null, and `notAvailable` (retry) comes while no pod of the kind has served its manifest.
+  The draft and the task (`long_task_get` / `long_task_list`) carry `params` back; a draft without the answers sent
+  (a sim-api that does not take `params` yet drops them) is refused, telling the person not to confirm its card. The
+  8 KiB bound is measured on params as sent. `long_task_kinds` gives each question's `type`, `options {id, label}`,
+  `default` (an empty one too: sim-api counts it) and `required` (a typed question without one reads as required), the
+  kind's `intro` and the inputs' `accepts` / `prefer`, with `lang` the questions and option labels in the person's
+  language. A question is typed only where sim-api takes it for a field (it decodes as one, its id is not `sources` or
+  `target`, the first of its id). A question whose `default` was a bool or a list was dropped whole before (the
+  default was read as a string only); every part of the manifest is now read key by key. The long-task skill teaches filling `params` and helping with a draft the
+  person launched from the UI's AI menu (`ai/long_task/launch`, internal). The contract projection is re-pinned to
+  sim-api `ede136e0` (CE-16514 branch).
+- sim-api `access_rule/actor/share` (!687) now refuses the workspace's Actor Bag graph and its layers (`systemObjType`
+  `actorBagGraph` / `actorBagLayer`) with `notAllowed` "You can not share that system actor", as legacy pong does:
+  such a layer holds every actor of its template, so its share cascaded onto all of them. The `access_rules_save`
+  description and the access skill say so and point to `templateActors` or per-actor shares instead.
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
@@ -16,6 +71,18 @@
   same rule instead of its own (it no longer adds `note`). A posting's `originalDate` is left to sim-api, which already
   reads one up to 2147483647 as seconds. The knowledge skill names `account_by_id_get {accountId, to}` (it said `id`),
   and both it and the finance skill give the balance-on-a-date recipe.
+- AI Console works with account and field triggers end to end, in a new `triggers` group (`console-full`) and the
+  `simulator-ai-triggers` skill. `trigger_create` validates a trigger as ui-kit's trigger dialog does (both thresholds,
+  a period with its length, `=` / `!=` for a data trigger, an end date ahead) and, in one atomic batch, creates it on
+  the AccountTriggers template, binds it to an account pair, one actor's account or an actor's field (the target's
+  other triggers kept) and gives an API user `view` on it, as a trigger calls only the API users that see it; the
+  binding is read back and triggers someone else unbound meanwhile come back as `lost`. `trigger_update` replaces the
+  configuration (an `endDate`, in ms or seconds, ends the trigger), `trigger_bind` / `trigger_unbind` change one
+  trigger of a target. `trigger_calls_list` / `trigger_calls_count` read what triggers called (sim-api
+  `trigger/calls/filter` and its new `…/filter/count`, which takes `cap`; a `from`/`to` in Unix seconds is sent in ms,
+  as on the ledger reads), `trigger_call_resend` sends a recorded call again. The six binding tools are in `triggers`
+  too (they stay in `finance_setup` while a router without the group routes there). Needs sim-api with the trigger
+  call methods public (pong/sim-api!684); the three methods are pinned at sim-api develop `164bc465`.
 - CE-16524 correction: `graph_export_create` and the graph skill said a whole-workspace export (`allWorkspace`) fails
   with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
   everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor
