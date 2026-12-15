@@ -206,9 +206,9 @@ type AttachmentContent struct {
 const storageKey = "send the storage key (the fileName in the request's Attachments, or from attachments_by_actor_list, attachments_list or attachment_upload), not the file's title or id"
 
 // ReadAttachment downloads a file by its storage key (fileName). A file ufs is still scanning is
-// retried with backoff: sim-api's own route answers 425, a stand serving the route from ufs 404
-// (also for a quarantined file); sim-api and pong answer 403 with "quarantined" in the body for a
-// quarantined one, never served. A stand serving the route straight from S3 answers a missing key
+// retried with backoff: sim-api's own route and ufs 1.4+ answer 425, an older ufs 404 (also for a
+// quarantined file); sim-api and pong answer 403 with "quarantined" in the body for a quarantined
+// one, ufs 1.4+ 403 "file is infected", never served. A stand serving the route straight from S3 answers a missing key
 // with 403 AccessDenied (seen on mw): that is the wrong key, not a quarantine.
 func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (AttachmentContent, error) {
 	if e := consoleOnly(c); e != nil {
@@ -253,7 +253,7 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 		case http.StatusForbidden:
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 			switch {
-			case strings.Contains(string(body), "quarantined"):
+			case strings.Contains(string(body), "quarantined"), strings.Contains(string(body), "infected"): // sim-api, pong; ufs 1.4+
 				return AttachmentContent{}, errors.New("the file is quarantined by the antivirus and is never served")
 			case strings.Contains(string(body), "<Code>AccessDenied</Code>"):
 				return AttachmentContent{}, errors.New("no file under this fileName: " + storageKey)
