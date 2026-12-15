@@ -40,7 +40,7 @@ var (
 
 var resourcesMethods = map[string]resourcesMethod{
 	"application/resources/check": {"actors.readonly", []string{"accId", "actorId", "env", "source", "sources"},
-		[]string{"expressions", "hasFile", "members", "numericIds", "truncated", "unlisted"}},
+		[]string{"expressions", "fileError", "hasFile", "members", "numericIds", "truncated", "unlisted"}},
 	"application/resources/resolve":  {"actors.readonly", []string{"accId", "actorId", "env", "paths", "source"}, []string{"keys", "values"}},
 	"application/resources/recreate": {"actors.management", []string{"accId", "actorId", "keys", "releaseId"}, taskResult},
 	"release/archive/get":            {"actors.readonly", []string{"accId", "actorId", "releaseId"}, archiveResult},

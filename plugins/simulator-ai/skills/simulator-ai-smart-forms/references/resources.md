@@ -10,8 +10,8 @@ tool creates it by default. A CDU v1 form cannot have one (`notAllowed`).
 {
   "accounts": "structure",
   "members": [
-    {"key": "deal", "role": "data", "ref": "crm.deal", "res": {"type": "form", "value": 4412}},
-    {"key": "dealStage", "role": "reference", "ref": "crm.deal-stage", "res": {"type": "form", "value": 4413},
+    {"key": "deal", "role": "accountTemplate", "ref": "crm.deal", "res": {"type": "form", "value": 4412}},
+    {"key": "dealStage", "role": "actors", "ref": "crm.deal-stage", "res": {"type": "form", "value": 4413},
      "include": "actors", "onInstall": "reuse"},
     {"key": "pipeline", "role": "graph", "ref": "crm.pipeline", "res": {"type": "actor", "value": "9c1e…"}},
     {"key": "billing", "role": "interface", "ref": "crm.billing", "res": {"type": "actor", "value": "a319…"}}
@@ -23,7 +23,7 @@ tool creates it by default. A CDU v1 form cannot have one (`notAllowed`).
 | --- | --- |
 | `members` | Required (may be empty), at most 200, in the author's display order. |
 | `members[].key` | `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen: JSONata reads `-` as minus); unique. |
-| `members[].role` | `data` or `reference`: an account template (`res.type: "form"`); `graph`: an actor of the Graphs system template; `interface`: another CDU v2 Smart Form (never the form itself). |
+| `members[].role` | `accountTemplate`: an account template, `actors`: its actors (reference data); both `res.type: "form"`; `graph`: an actor of the Graphs system template; `interface`: another CDU v2 Smart Form (never the form itself). |
 | `members[].ref` | The ref the entity carries (1–255, no control characters); unique per `res.type`. Install, recreate and the resolver find the entity again by it. |
 | `members[].res` | `{"type": "form", "value": <template id, a JSON number>}` or `{"type": "actor", "value": "<lowercase uuid, a JSON string>"}`; unique. |
 | `members[].include` | Form members only: `schema` (default, the template alone), `actors` (with all its actors, bounded) or `selected` (with `actorRefs`, 1–1000 refs). |

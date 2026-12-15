@@ -96,6 +96,24 @@
               },
               "description": "$resources usages in pages that do not resolve; at most 200"
             },
+            "fileError": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Validation code, as a file write would refuse it"
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "What is wrong"
+                },
+                "pointer": {
+                  "type": "string",
+                  "description": "JSON pointer into the file"
+                }
+              },
+              "description": "The stored resources file does not validate (edited outside the editor, or written under an older rule): members are empty and the pages are checked as without a file, as page/render resolves them"
+            },
             "hasFile": {
               "type": "boolean",
               "description": "The env has a root resources file (or a draft was sent)"
@@ -110,7 +128,11 @@
                     "properties": {
                       "actors": {
                         "type": "integer",
-                        "description": "Actors of a form member's template"
+                        "description": "Actors of a form member's template (not deleted), at most 99"
+                      },
+                      "actorsCapped": {
+                        "type": "boolean",
+                        "description": "True when the template has more than 99 actors: show actors as 99+"
                       },
                       "layers": {
                         "type": "integer",
@@ -162,7 +184,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "data | reference (account templates), graph (a graph actor), interface (another CDU v2 Smart Form)"
+                    "description": "accountTemplate (an account template) | actors (an account template's actors, reference data), graph (a graph actor), interface (another CDU v2 Smart Form)"
                   },
                   "status": {
                     "type": "string",
@@ -825,7 +847,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "Member role in the root's resources file: data, reference, graph or interface; absent for a Smart Form nested deeper"
+                    "description": "Member role in the root's resources file: accountTemplate, actors, graph or interface; absent for a Smart Form nested deeper"
                   },
                   "title": {
                     "type": "string",
@@ -863,6 +885,23 @@
                 "corezoid": {
                   "type": "boolean",
                   "description": "A Smart Form of the archive runs Corezoid processes: the install creates projects for them"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "description": "Currency id inside the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Currency name"
+                      }
+                    }
+                  },
+                  "description": "Account currencies the archive carries; the install creates the ones this workspace lacks, by name"
                 }
               },
               "description": "What the install needs"
@@ -887,7 +926,7 @@
             },
             "rootMatches": {
               "type": "boolean",
-              "description": "With actorId: the archive's root has that Smart Form's ref (false also when it is missing or not viewable)"
+              "description": "With actorId: the archive's root is that Smart Form - the archive was built from it (same actor id), or its root carries that form's ref. An install gives the form a ref of its own, so a form installed under another ref does not match. False also when the form is missing or not viewable"
             },
             "size": {
               "type": "integer",

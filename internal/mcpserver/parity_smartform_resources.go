@@ -41,6 +41,6 @@ var smartFormResourceTools = []parityTool{
 		"in place from a newer .graph archive (fileName from graph_file_upload): the archive root's production env is synced into the form's develop env, file ids and history kept; " +
 		"release it with smart_form_release once the import task (task_get) completes. Check first with smart_form_install_preview {fileName, actorId}: rootMatches. Members are matched " +
 		"by ref: strategy reuse (default), replace (a copy), error or update (overwrites a reused template's fields); dataPolicy keep or overwrite (required: ask the user) decides " +
-		"whether update also overwrites the data of reference actors. Nested Smart Forms missing here are not created: install them first. Refused for a CDU v1 form and one " +
+		"whether update also overwrites the data of the actors of actors members. Nested Smart Forms missing here are not created: install them first. Refused for a CDU v1 form and one " +
 		"managed by remote deploy. Name what changes and get the user's yes first."},
 }

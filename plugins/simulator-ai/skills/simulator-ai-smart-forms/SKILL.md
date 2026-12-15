@@ -388,7 +388,8 @@ status, ready, marker}`: `ready: true` means production serves it. `smart_form_r
 rules and the `$resources` grammar in full: [references/resources.md](references/resources.md).
 In short, `{"accounts"?: "structure"|"balances"|"transactions", "members": [{key, role, ref, res,
 include?, actorRefs?, onInstall?}]}`: `key` matches `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen),
-`role` is `data` or `reference` (an account template, `res: {"type": "form", "value": <id>}`),
+`role` is `accountTemplate` (an account template) or `actors` (its actors, reference data; both
+`res: {"type": "form", "value": <id>}`),
 `graph` (a Graphs actor) or `interface` (another CDU v2 Smart Form; both `res: {"type": "actor",
 "value": "<uuid>"}`), `ref` is the ref the entity carries, `onInstall` `reuse` (default) or `copy`.
 
@@ -430,7 +431,7 @@ than an archive is `smart_form_create`.
 an installed form: `smart_form_install_preview {fileName, actorId}` (check `rootMatches`), then
 `smart_form_upgrade {actorId, fileName, dataPolicy, members?}`. It syncs the archive into
 **develop** (production is untouched until you release it); ask the user for `dataPolicy` (`keep`
-or `overwrite` the data of reference actors on `update`). Get their yes first.
+or `overwrite` the data of the actors of `actors` members on `update`). Get their yes first.
 
 **Corezoid admin.** `corezoid_project_get` answers `embeddable`: when it is false
 (`embedBlockedBy`), give the user the admin link to open rather than embedding it.
