@@ -7,7 +7,7 @@ import (
 )
 
 // history_list narrows by the stored key: a template field named by its title or bare id is sent
-// as data.<id>, a column as is; a window in Unix seconds is read as seconds (eval asof-07).
+// as data.<id>, a column as is; a window in Unix seconds is sent in ms (eval asof-07).
 func TestHistoryListField(t *testing.T) {
 	send, calls := kbServer(t, func(method string, p map[string]json.RawMessage) string {
 		switch method {
@@ -50,7 +50,7 @@ func TestHistoryListField(t *testing.T) {
 	}
 	*calls = nil
 	r := send("history_list", `{"objType":"actor","objId":"c30","from":1795000000,"to":1795540863}`)
-	if string(last().Params["from"]) != "1795000000000" || string(last().Params["to"]) != "1795540863000" || !strings.Contains(r, "read as seconds") || len(*calls) != 1 {
+	if string(last().Params["from"]) != "1795000000000" || string(last().Params["to"]) != "1795540863000" || strings.Contains(r, "isError") || strings.Contains(r, `"note"`) || len(*calls) != 1 {
 		t.Fatalf("%v %s", *calls, r)
 	}
 	*calls = nil

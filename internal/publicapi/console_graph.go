@@ -177,7 +177,8 @@ type LayerViewEdge struct {
 	ClosedHole string `json:"closedHole,omitempty"`
 }
 
-// LayerView is one page of node and one page of edge placements; HasMore when either page is full.
+// LayerView is one page of node and one page of edge placements; HasMore when either list has more
+// (sim-api's hasMore: a page can be short while more follow).
 // Anisotropy is the layer's setting: on, a node that grows or lands on a taken area moves the rest.
 type LayerView struct {
 	Nodes      []LayerViewNode `json:"nodes"`
@@ -188,11 +189,14 @@ type LayerView struct {
 	Total *LayerTotals `json:"total,omitempty"`
 }
 
+// layerPageRequest pages graph/layer/actors/list and graph/layer/edges/list. Cursor is the previous
+// page's nextCursor; sim-api refuses it beside a non-zero offset, so a cursor read leaves Offset 0.
 type layerPageRequest struct {
 	AccID   string   `json:"accId"`
 	ActorID string   `json:"actorId"`
 	Limit   int64    `json:"limit"`
-	Offset  int64    `json:"offset"`
+	Offset  int64    `json:"offset,omitempty"`
+	Cursor  string   `json:"cursor,omitempty"`
 	Fields  []string `json:"fields,omitempty"`
 	With    []string `json:"with,omitempty"`
 }
@@ -207,7 +211,8 @@ type layerNodeWire struct {
 	ClosedHole    *ClosedHole            `json:"closedHole"`
 }
 type layerNodesWire struct {
-	List []layerNodeWire `json:"list"`
+	List    []layerNodeWire `json:"list"`
+	HasMore *bool           `json:"hasMore"`
 }
 
 // layerEdgeWire follows graph/layer/edges/list rows, with the hole marks layer_get passes on.
@@ -228,7 +233,8 @@ type layerEdgeWire struct {
 	} `json:"closedHole"`
 }
 type layerEdgesWire struct {
-	List []layerEdgeWire `json:"list"`
+	List    []layerEdgeWire `json:"list"`
+	HasMore *bool           `json:"hasMore"`
 }
 
 type systemFormRequest struct {
@@ -396,8 +402,11 @@ func (c *Client) GetLayer(ctx context.Context, in LayerGetInput) (LayerView, err
 	if e != nil {
 		return LayerView{}, e
 	}
+	if nodes.HasMore == nil || edges.HasMore == nil {
+		return LayerView{}, errors.New("a layer page answered no hasMore: the backend does not page layers by cursor")
+	}
 	v := LayerView{Nodes: make([]LayerViewNode, 0, len(nodes.List)), Edges: make([]LayerViewEdge, 0, len(edges.List)),
-		HasMore: int64(len(nodes.List)) >= limit || int64(len(edges.List)) >= limit, Anisotropy: aniso}
+		HasMore: *nodes.HasMore || *edges.HasMore, Anisotropy: aniso}
 	for _, n := range nodes.List {
 		if n.LaID < 1 || strings.TrimSpace(n.ID) == "" {
 			return LayerView{}, errors.New("invalid node placement identity")

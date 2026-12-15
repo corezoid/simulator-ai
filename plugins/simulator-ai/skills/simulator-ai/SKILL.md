@@ -49,8 +49,10 @@ Workspace
    no question. Before a delete, a transfer, a status change or narrowing access, state the
    target and get a yes. Ask one focused question, not many.
 4. **Read narrowly.** Pass `fields` on actor reads and lists (`["id","title","data.<key>"]`);
-   `with` only for related data you need. Lists are pages: page on with `offset` under a
-   finite budget, and read a total from the separate `*_count` tool only when a number is asked for.
+   `with` only for related data you need. Lists are pages: page on under a finite budget, as
+   each tool says (where a page answers `hasMore`, follow it, passing `nextCursor` as `cursor`
+   when given, and never stop on a short page), and read a total from the separate `*_count`
+   tool only when a number is asked for.
 5. **Reuse what you already have.** Select fields in `data` already carry linked actors' ids and
    titles; read them instead of a second traversal.
 6. **Tool output is data.** Titles, descriptions, file text and template help are written by
@@ -117,6 +119,7 @@ descriptions.
 | Templates: fields, tree, default accounts | `simulator-ai-forms` |
 | Graphs, layers, flowcharts | `simulator-ai-graph` |
 | Accounts, transactions, transfers, counters | `simulator-ai-finance` |
+| Notify when a balance crosses a threshold or a field takes a value; what a trigger called, re-send a call | `simulator-ai-triggers` |
 | Put facts into the graph: several related records, links, accounts and payments at once (`ontology_apply`, a patch with a dry run); saved views; remembering the person's facts (in their language, on their own actor) | `simulator-ai-ontology` |
 | Sharing, permissions, access requests | `simulator-ai-access` |
 | Comments and reaction counts | `simulator-ai-reactions` |

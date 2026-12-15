@@ -39,10 +39,10 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `edge_update` · `edge_endpoints_update` · `edge_delete` [updateEdge, deleteEdge] | `edge/update` · `edge/endpoints/update` · `edge/delete` |
 | `edges_by_nodes_delete` [deleteEdgesByNodes] | `batch` of `edge/by-node/delete` |
 | `edge_types_list` [getEdgeTypes] | `edge_type/list` (isSystem) |
-| `layer_placements_list` · `layer_edges_list` [getLayerActorsPaginated] | `graph/layer/actors/list` · `graph/layer/edges/list` |
-| `layer_placements_all` [getAllLayerPlacements] | `graph/layer/actors/list`, every page |
+| `layer_placements_list` · `layer_edges_list` [getLayerActorsPaginated] | `graph/layer/actors/list` · `graph/layer/edges/list` (by `cursor`; `offset` deprecated) |
+| `layer_placements_all` [getAllLayerPlacements] | `graph/layer/actors/list`, every cursor page until `hasMore` is false |
 | `layer_skeleton_get` [getLayerActors] | `graph/layer/skeleton/get` |
-| `layer_placements_manage` [manageLayerActors] (`layer_placements_create` for flowchart blocks) | `graph/layer/actors/manage` |
+| `layer_placements_manage` [manageLayerActors] (`layer_placements_create` for flowchart blocks) | `graph/layer/actors/manage`; a create-edge item without both `laIdSource` and `laIdTarget` is refused unsent |
 | `layer_positions_update` [updateLayerPositions] · `layer_actors_move` [moveActors] · `layer_clean` [cleanGraphLayer] | `…/positions/update` · `…/actors/move` · `graph/layer/clean` |
 | `layer_element_exist` [existLayerElement] · `layer_actors_search` [searchLayerActors] | `graph/layer/element/exist` · `graph/layer/actors/search/list` |
 | `layer_stats_get` [layerStats] | `graph/layer/stats/get` |
@@ -103,8 +103,24 @@ graph or a layer with its contents".
 | `account_by_id_get` [getAccount] · `account_amount_set` [setAccountAmount] | `account_actor/by-id/get` · `account_actor/amount/update` |
 | `account_formula_get` [getAccountFormula] · `account_formula_preview` · `account_formula_set` [setAccountFormula] | `account_actor/formula/get` · `…/preview` · `…/update` |
 | `atom_transaction_create` [atomCreateTransaction] | `transaction/atom/create` |
-| `account_tags_list` · `account_tag_add` · `account_tags_set` · `account_actor_tags_list` / `_count` · `account_triggers_list` / `_set` · `account_actor_triggers_list` / `_set` [saveAccountActors] | `account/tags/list` · `…/create` · `…/update` · `account_actor/tags/list` / `count` · `account/triggers/*` · `account_actor/triggers/*` (every `_set` replaces the set) |
+| `account_tags_list` · `account_tag_add` · `account_tags_set` · `account_actor_tags_list` / `_count` | `account/tags/list` · `…/create` · `…/update` · `account_actor/tags/list` / `count` (`_set` replaces the set) |
+
+## Triggers (`console-full`, group `triggers`)
+
+| Tool [legacy] | Public method |
+| --- | --- |
+| `trigger_create` (validated as ui-kit's trigger dialog; binds and shares in the same atomic batch, reads the binding back) | `form/system/get` (AccountTriggers), the target's `…/triggers/list`, atomic `batch` of `actor/create` + the target's `…/triggers/update` + `access_rule/actor/share` (view for `apiUserId`) |
+| `trigger_update` (the whole configuration) | `actor/update` |
+| `trigger_bind` · `trigger_unbind` (destructive) — one trigger, the others kept: read, write, read back, `lost` | `account/triggers/list` / `update` (pair) · `account_actor/triggers/list` / `update` (an actor's account) · `actor/field/triggers/list` / `update` (a field) |
+| `account_triggers_list` / `_set` · `account_actor_triggers_list` / `_set` [saveAccountActors] | `account/triggers/*` · `account_actor/triggers/*` (every `_set` replaces the set) |
 | `actor_field_triggers_list` / `_set` [getDataFieldActorsByActor, saveDataFieldActorsByActor] | `actor/field/triggers/list` / `update` |
+| `trigger_calls_list` (compact unless `full`) · `trigger_calls_count` · `trigger_call_resend` (destructive: calls external webhooks; an API key is refused) | `trigger/calls/filter` · `…/filter/count` · `…/resend` |
+
+A trigger calls only the API users that can see it, so `trigger_create` shares it with `apiUserId`, and the group
+carries `access_rules_get` / `access_rules_save` and `actor_corezoid_processes_list`. Making a trigger end is
+`trigger_update` with `endDate` (unix ms or seconds, up to 2038-01-19) or `trigger_unbind`: the workspace-wide `trigger/end` and `trigger/workspace/*` are
+system-only in sim-api and not tools. A trigger by template field for every actor of a template (legacy
+`saveDataFieldActorsByForm`) is not available.
 
 ## Skills and agents
 
@@ -158,12 +174,13 @@ graph or a layer with its contents".
 | Tool | Public method |
 | --- | --- |
 | `long_task_kinds` (the kinds the stand runs: targets, default target, templates, and the profile's own description, inputs and what to clarify) | `ai/long_task/kinds` |
-| `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `target`, `sources`) |
+| `long_task_prepare` (a draft and a card with Confirm in the console reply; only an AI Console run token; the person starts it) | `ai/long_task/prepare` (`kind`, `title`, `target`, `sources`, `params`) |
 | `long_task_get` · `long_task_list` · `long_task_cancel` (destructive) | `ai/long_task/get` · `ai/long_task/list` · `ai/long_task/cancel` |
 | `long_task_message` (steer the running iteration or wait in the inbox) · `long_task_add_source` (duplicates skipped) | `ai/long_task/message` · `ai/long_task/source/add` |
 
 `ai/long_task/confirm` is internal (only the person's own session confirms a draft) and `ai/long_task/count` is the
-UI's, as is `ai/long_task/decline`; none is a tool.
+UI's, as are `ai/long_task/decline` and `ai/long_task/launch` (a function started from the UI's AI menu drafts its task
+without an agent turn); none is a tool.
 
 How the plugin's side works (details and the result shapes: [console.md](console.md), `long_task_*`):
 
@@ -177,6 +194,15 @@ How the plugin's side works (details and the result shapes: [console.md](console
   description come in `lang` where the manifest's `i18n` has them. A new kind needs no plugin release.
 - **`long_task_prepare` takes a `target`** — `{mode: template, template?}`, `{mode: scratch}`, `{mode: layer, layerId}`,
   `{mode: none}`, one of the kind's `targets`; left out, the kind's `defaultTarget`.
+- **`params` are the answers to the kind's typed questions** (CE-16514). A manifest `clarify` item with a `type` (kind.yaml
+  schema v2) is a field: `long_task_kinds` gives its `type`, `options {id, label}` and `default` (a string, a bool or
+  option ids; with `lang`, the question and labels in the person's language), and `long_task_prepare` sends the answer
+  under its `id` in `params` — text, textarea, url: a string; select: an option id; multiselect: option ids; boolean:
+  true or false (never null); at most 8 KiB. A typed question reads as `required: true` unless the manifest says
+  `false`; a required one without a default must be answered (sim-api refuses `params.<id>: required`, and `""` or
+  `[]` is no answer). The client checks only the shape (and that `sources` and `target` are not keys); sim-api checks
+  the keys, options and required answers against the manifest, and answers `notAvailable` (retry shortly) while no
+  pod of the kind has served its manifest yet. The draft and the task carry `params` back.
 - **The estimate is asynchronous.** prepare answers at once: for a kind with an estimate profile the draft comes with
   `estimating: true`, a preliminary `rough` estimate from the sources' size and `estimateUntil`; the profile's estimate
   (`entities` `{kind, label?, total, matched}` and `notes`) rewrites the card by itself. The agent neither waits nor
@@ -188,8 +214,12 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api develop `f232b934` (`long-tasks-source.json`), by `cmd/gen-graph-contract
--profile long-tasks`.
+OpenRPC of sim-api `ede136e0` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
+-profile long-tasks`. That revision is not on sim-api develop yet: once it is merged (a squash gives it a new SHA),
+re-pin — run `go run ./cmd/api-contract -public` in a clean sim-api checkout of the merged revision, project it with
+`go run ./cmd/gen-graph-contract -profile long-tasks -input <that file> -revision <full SHA> -output
+contracts/long-tasks-openrpc.json`, and put the SHA and the printed projection sha256 into `long-tasks-source.json` and
+`TestLongTaskSourcePin`; an unchanged contract leaves the projection and its digest as they are.
 
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph

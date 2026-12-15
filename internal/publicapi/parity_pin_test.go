@@ -46,6 +46,14 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"groupDetails"`
+		TriggerCalls struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"triggerCalls"`
+		LayerCursor struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"layerCursor"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -54,7 +62,7 @@ func TestParitySourcePin(t *testing.T) {
 	for _, m := range doc.Methods {
 		pinned[m.Name] = true
 	}
-	if len(doc.Methods) != 168 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
+	if len(doc.Methods) != 171 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
 	// The group layout methods have their own pin (contracts/layout-source.json, typed client and
@@ -118,6 +126,32 @@ func TestParitySourcePin(t *testing.T) {
 	if source.GroupDetails.Source == "" || strings.Join(source.GroupDetails.Methods, ",") != "group/list,group/actor/stats/get" ||
 		!pinned["group/list"] || !pinned["group/actor/stats/get"] || err != nil || groupList.Properties["saIds"] == nil {
 		t.Fatalf("group-details record: %+v (group/list schema: %v)", source.GroupDetails, err)
+	}
+	// The trigger call history, its count and the re-send are pinned, deliberately and only they, for
+	// the trigger tools.
+	if source.TriggerCalls.Source == "" || strings.Join(source.TriggerCalls.Methods, ",") != "trigger/calls/filter,trigger/calls/filter/count,trigger/calls/resend" {
+		t.Fatalf("trigger-calls record: %+v", source.TriggerCalls)
+	}
+	for _, method := range source.TriggerCalls.Methods {
+		if !pinned[method] || ParityMethods[method].Domain != "finance" {
+			t.Errorf("trigger call method %s is not pinned as a finance method", method)
+		}
+	}
+	// The two layer lists are re-projected, deliberately and only they, for their keyset cursor.
+	if source.LayerCursor.Source == "" || strings.Join(source.LayerCursor.Methods, ",") != "graph/layer/actors/list,graph/layer/edges/list" {
+		t.Fatalf("layer-cursor record: %+v", source.LayerCursor)
+	}
+	for _, method := range source.LayerCursor.Methods {
+		var in struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		}
+		schema, err := contracts.ParityInputSchema(method)
+		if err == nil {
+			err = json.Unmarshal(schema, &in)
+		}
+		if err != nil || in.Properties["cursor"] == nil || in.Properties["offset"] == nil {
+			t.Errorf("%s input has no cursor (%v)", method, err)
+		}
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
 	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)

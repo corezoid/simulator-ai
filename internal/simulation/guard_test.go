@@ -111,12 +111,12 @@ func TestSnapshotReadsPastShortPageAndSkipsUnreadable(t *testing.T) {
 	node := func(i int) map[string]any {
 		return map[string]any{"laId": i + 1, "id": fmt.Sprintf("n%03d", i), "actor": map[string]any{"title": fmt.Sprint("N", i), "formTitle": "t"}}
 	}
-	pages := map[int][]map[string]any{}
+	pages := map[string][]map[string]any{}
 	for i := 0; i < 199; i++ { // 200 asked, one deleted actor filtered out by the server
-		pages[0] = append(pages[0], node(i))
+		pages[""] = append(pages[""], node(i))
 	}
 	for i := 199; i < 210; i++ {
-		pages[200] = append(pages[200], node(i))
+		pages["p2"] = append(pages["p2"], node(i))
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -124,7 +124,7 @@ func TestSnapshotReadsPastShortPageAndSkipsUnreadable(t *testing.T) {
 			Method string `json:"method"`
 			Params struct {
 				ActorID     string   `json:"actorId"`
-				Offset      int      `json:"offset"`
+				Cursor      string   `json:"cursor"`
 				AccountType string   `json:"accountType"`
 				With        []string `json:"with"`
 			} `json:"params"`
@@ -133,10 +133,16 @@ func TestSnapshotReadsPastShortPageAndSkipsUnreadable(t *testing.T) {
 		reply := func(result string) {
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"` + req.ID + `",` + result + `}`))
 		}
-		list := func(v any) { b, _ := json.Marshal(map[string]any{"list": v}); reply(`"result":` + string(b)) }
+		list := func(v any) {
+			b, _ := json.Marshal(map[string]any{"list": v, "hasMore": false})
+			reply(`"result":` + string(b))
+		}
 		switch req.Method {
 		case "graph/layer/actors/list":
-			list(pages[req.Params.Offset])
+			// The short first page says hasMore; its nextCursor reads the rest.
+			more := req.Params.Cursor == ""
+			b, _ := json.Marshal(map[string]any{"list": pages[req.Params.Cursor], "hasMore": more, "nextCursor": map[bool]string{true: "p2"}[more]})
+			reply(`"result":` + string(b))
 		case "account_actor/list":
 			if req.Params.AccountType != "fact" || fmt.Sprint(req.Params.With) != "[meta]" {
 				t.Errorf("accounts read without fact rows and meta: %+v", req.Params)

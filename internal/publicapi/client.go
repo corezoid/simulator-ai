@@ -188,15 +188,21 @@ func (c *Client) GetForm(ctx context.Context, id int64) (Form, error) {
 	}
 	return f, e
 }
-func (c *Client) ListLayerActors(ctx context.Context, id string, limit, offset int64) (LayerResult, error) {
+
+// ListLayerActors reads one page of a layer's node placements: the first, the one after cursor (a
+// nextCursor of this layer's list) or, legacy, the one at offset; never cursor and offset together.
+func (c *Client) ListLayerActors(ctx context.Context, id string, limit, offset int64, cursor string) (LayerResult, error) {
 	if strings.TrimSpace(id) == "" || len(id) > 255 || limit < 1 || limit > 50 || offset < 0 {
 		return LayerResult{}, errors.New("layerId required, limit 1..50 and offset >=0")
 	}
-	page, e := read[LayerRequest, LayerResult](ctx, c, "graph/layer/actors/list", LayerRequest{AccID: c.workspace(), ActorID: id, Limit: limit, Offset: offset, Fields: actorFields})
+	if len(cursor) > 256 || cursor != "" && offset > 0 {
+		return LayerResult{}, errors.New("cursor is at most 256 characters and cannot be sent with offset")
+	}
+	page, e := read[LayerRequest, LayerResult](ctx, c, "graph/layer/actors/list", LayerRequest{AccID: c.workspace(), ActorID: id, Limit: limit, Offset: offset, Cursor: cursor, Fields: actorFields})
 	if e != nil {
 		return page, e
 	}
-	if page.List == nil || int64(len(page.List)) > limit {
+	if page.List == nil || int64(len(page.List)) > limit || page.HasMore == nil || *page.HasMore != (page.NextCursor != "") {
 		return LayerResult{}, errors.New("invalid layer page")
 	}
 	for i := range page.List {

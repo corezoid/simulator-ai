@@ -66,7 +66,10 @@ read further only for what they say is left out (`full: true`).
   setting. `full: true` adds each node's `position` and each edge's `source`/`target` (limit 200):
   ask for it only when you need exact coordinates.
 - `console-full`: `layer_stats_get` (counts of nodes, edges, holes; not a snapshot),
-  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings),
+  `layer_placements_list` / `layer_edges_list` (pages with actors and layer settings, newest
+  first: pass `nextCursor` as `cursor` until `hasMore` is false; a cursor belongs to its own list
+  and layer, a short page is not the end, and `offset` is deprecated: it shifts while the layer
+  is written),
   `layer_placements_all` (a summary of every node: count, templates, box, and the first 150),
   `layer_skeleton_get` (positions of a large layer, at most 150 nodes and the edges between them, with the box: read a
   region with `x1,y1,x2,y2`), `layer_actors_search {actorId, query}`. These answer compact too
@@ -79,8 +82,8 @@ read further only for what they say is left out (`full: true`).
   `layerActors` and `actorsOwner` are paged — follow `hasMore`, since a page can be short or empty
   (hidden neighbours are dropped) while more follow; `workspace`, `creator` and `owner` are not
   paged and repeat on every page, so ask for them in a separate call.
-- A short page does not prove the end: follow `hasMore`/`offset` under a finite budget and say
-  when the read is incomplete.
+- A short page does not prove the end: follow `hasMore` (with `nextCursor` where the answer
+  gives one, else the next `offset`) under a finite budget and say when the read is incomplete.
 
 ## Layer analysis: how a layer splits, which placements pass
 
@@ -440,7 +443,14 @@ Both need the `import_export:management` workspace permission.
   connectorsToAccounts and accountToActors are on unless turned off; transactions, balances,
   processes, users and systemCounters are off unless turned on). Then `graph_export_create`.
   The archive holds only what you may read; a task that hits something you may not read fails
-  and lists it.
+  and lists it. A graph's export (or a layer's) stops at the graph — its layers and the actors
+  placed on them; a link to an actor on no layer stays a reference. Other actors in the same
+  request take what is linked to them; the archive is the union, in any order. Set
+  `ops.followExternalLinks: true` only when the user wants linked objects outside the graph too:
+  it follows links transitively and can reach far beyond the graph, so that run (like an export
+  of an actor that is neither a graph nor a layer) fails with `exportTooLarge` past 20 000 objects
+  (the default; a deployment can change it).
+  `allWorkspace` has no such limit: it is meant to take everything.
 - **Import.** The archive's `fileName`: an export's `details.file.fileName`, or a file the user
   gives you, uploaded with `graph_file_upload {fileName: "<name>.graph", content: <base64>}`
   (up to 700 KiB). Ask, per kind (actors, templates, transfers, transactions, processes), what to
