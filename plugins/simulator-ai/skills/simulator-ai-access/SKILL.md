@@ -90,7 +90,7 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
      ["id", "title", "ownerId", "userId"], limit: 1000}` (`console-full`; no `hasMore`, so a
      full page means read the next `offset`; an `accessDenied` stub is an actor you cannot
      share).
-   - Without it: `layer_stats_get {layerId}` gives a layer's number of nodes in one call, but
+   - Without it: `layer_stats_get {actorId: <layer id>}` gives a layer's number of nodes in one call, but
      no owners. If all the layers you share hold 50 nodes or fewer **in total**,
      read each owner with `actor_get {actorId, fields: ["id", "ownerId", "userId"]}`. Above
      that, tell the user the total and that each actor owned by someone else e-mails its
