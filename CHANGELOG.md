@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `TestMsDatesAreMsParams` accepts a window param in ms whose description says that "a value up to 2147483647 is read
+  as seconds": sim-api describes the `from`/`to` of its read windows this way, and the next contract re-pin would fail
+  on eight tools. A param documented in seconds is still refused. No tool changes its behavior.
 - CE-16514: secret questions and the git tool of long tasks. `long_task_kinds` reads a clarify item of type `secret`
   (an access token) as typed, required unless it says otherwise and never with a default; the tool descriptions and
   the long-task skill tell the agent never to ask for one, name it or put it into `params` — the person types it into

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -72,6 +73,10 @@ func TestDatesInSecondsSentAsMs(t *testing.T) {
 // secondsParam is a param description that names Unix seconds (not milliseconds).
 var secondsParam = regexp.MustCompile(`(?i)\bseconds?\b`)
 
+// secondsAccepted is how sim-api describes a milliseconds param that also takes seconds: the param is
+// still in ms.
+const secondsAccepted = "a value up to 2147483647 is read as seconds"
+
 // Every MsDates name is an integer param the tool does not document in seconds (integerParams checks
 // the type at startup; this also keeps a seconds param from being multiplied).
 func TestMsDatesAreMsParams(t *testing.T) {
@@ -90,7 +95,7 @@ func TestMsDatesAreMsParams(t *testing.T) {
 			t.Fatalf("%s: %v", pt.Name, err)
 		}
 		for _, k := range pt.MsDates {
-			if p, ok := schema.Properties[k]; !ok || p.Type != "integer" || secondsParam.MatchString(p.Description) {
+			if p, ok := schema.Properties[k]; !ok || p.Type != "integer" || secondsParam.MatchString(strings.ReplaceAll(p.Description, secondsAccepted, "")) {
 				t.Errorf("%s converts %s, not an integer date in ms (%q)", pt.Name, k, p.Description)
 			}
 		}
