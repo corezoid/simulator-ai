@@ -14,13 +14,13 @@
     "note": "Only envs[].integrations in these two results comes from that baseline at that develop revision (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256): providers posthog and googleAnalytics. Every other descriptor keeps its earlier pin, including the receipt methods and parameters the baseline does not publish, so a refresh must not replace the projection wholesale."
   },
   "releaseArchive": {
-    "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on branch feature/smart-form-resources, not yet merged into develop",
-    "revision": "998e48bad0e98e7d3f4249516c75a13e60982a05",
+    "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on develop (sim-api !693 squash-merged)",
+    "revision": "f95ceceefa8d4693ba79d4933537f8400ea370d3",
     "documentSha256": "c62ee2b96b56014d4b9d40243e5ec87d173968c1b21bcce32be5de008b65814e",
     "methods": [
       "release/create",
       "release/get"
     ],
-    "note": "Only release/create's title and description params and the archive object of both results come from that baseline (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256). Every other descriptor keeps its earlier pin, receipt params included. The revision is on the sim-api feature branch: re-pin it to the develop commit that merges it."
+    "note": "Only release/create's title and description params and the archive object of both results come from that baseline (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json | shasum -a 256 gives documentSha256). Every other descriptor keeps its earlier pin, receipt params included."
   }
 }

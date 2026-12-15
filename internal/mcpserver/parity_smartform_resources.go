@@ -25,7 +25,7 @@ var smartFormResourceTools = []parityTool{
 		"a pruned release cannot be rebuilt (archivePruned)."},
 	{Name: "smart_form_install_preview", Method: "application/install/preview", Description: "Say what smart_form_install would do with an uploaded .graph archive, changing nothing: fileName from graph_file_upload " +
 		"(or a ready release archive's fileName in this workspace). Answers root {ref, title, cduVersion}, release {releaseNumber, title, description} of a release archive, " +
-		"accounts, requires.corezoid, counts, size and items [{kind form|graph|smartForm, id, ref, title, role, memberKey, defaultStrategy, existing {id, title, noAccess}}] " +
+		"accounts, requires.corezoid, counts, size and items [{kind form|graph|smartForm|actor (an actor that is neither a graph nor a Smart Form, or a member actor missing from the archive), id, ref, title, role, memberKey, defaultStrategy, existing {id, title, noAccess}}] " +
 		"(at most 500, truncated): existing is the entity of that ref already here. Several roots answer only candidates: pass one's ref as rootRef. " +
 		"With actorId (an installed Smart Form) rootMatches says whether smart_form_upgrade fits. Needs the import permission."},
 	{Name: "smart_form_install", Method: "application/install", Params: []string{"fileName", "rootRef", "members", "authorize", "ref", "title", "description", "sharedWith"},
