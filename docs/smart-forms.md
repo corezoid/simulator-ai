@@ -21,14 +21,16 @@ included) and actor data are omitted from returned projections.
 | pullSmartForm | application_environments_list, application_snapshot_get | application/env/list, application/snapshot/get | No filesystem pull/path manifest yet |
 | pushSmartForm folders | application_folders_create, application_folders_operation_get | app_folder/create, app_folder/operation/get | No rename/delete or local sync plan |
 | pushSmartForm files | application_files_create, application_files_update, application_files_operation_get | app_file/create, app_file/update, app_file/operation/get | No delete/rollback; no bulk arbitrary RPC |
-| Smart Form publish | application_release_create, application_release_operation_get | release/create, release/operation/get | Requires reviewed source AND target hashes |
-| Verify publication | application_release_get, application_route_key_get | release/get, route/key/get | Viewer interaction/inline reaction opening remain separate |
+| Smart Form publish | application_release_create, application_release_operation_get | release/create, release/operation/get | Requires reviewed source AND target hashes; optional title/description; the result carries the release archive's state |
+| Verify publication | application_release_get, application_route_key_get | release/get, route/key/get | Viewer interaction/inline reaction opening remain separate; release/get carries the archive state, its download is a console tool (release/archive/get) |
 | Smart Form generation guidance | simulator-ai-smart-forms portable skill | Tools above | This profile uses the tools above; Console catalog and Corezoid tools belong to separate profiles |
 
 ## Contract and recovery
 
 `contracts/smartforms-openrpc.json` pins thirteen public method descriptors; its SHA-256
-is in `smartforms-source.json`. `internal/publicapi/smartforms_types.go` contains deliberate
+is in `smartforms-source.json`, whose `releaseArchive` record names the sim-api baseline that
+release/create's `title`/`description` and the `archive` of release/create and release/get come
+from (currently a sim-api feature-branch revision, to be re-pinned to develop). `internal/publicapi/smartforms_types.go` contains deliberate
 named request/result projections. `contracts/profile.go`
 derives stricter tool input schemas from the public schemas: workspace and credentials are
 not arguments, keys are mandatory, file updates require source plus full environment CAS,

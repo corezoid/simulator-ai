@@ -145,10 +145,13 @@ system-only in sim-api and not tools. A trigger by template field for every acto
 | --- | --- |
 | `smart_form_folders_create` (a new page's `pages/<page>`) | `app_folder/create` |
 | `smart_form_releases_list` · `smart_form_release_diff` · `smart_form_release_rollback` | `release/list` · `release/diff` · `release/rollback` |
+| `smart_form_resources_check` · `smart_form_resources_resolve` · `smart_form_resources_recreate` (the `resources` file: status and usage of its members, `$resources` paths, missing members back from a release archive) | `application/resources/check` · `application/resources/resolve` · `application/resources/recreate` |
+| `smart_form_release_archive_get` · `smart_form_release_archive_retry` (a release's `.graph` archive) | `release/archive/get` · `release/archive/retry` |
+| `smart_form_install_preview` · `smart_form_install` (archive mode: `fileName` from `graph_file_upload`) · `smart_form_upgrade` (provisional) | `application/install/preview` · `application/install` · `application/upgrade` |
 | `smart_form_file_versions_list` · `smart_form_file_version_get` · `smart_form_file_rollback` | `file_version/list` · `file_version/get` · `file/rollback` |
 | `smart_form_trash_list` · `smart_form_trash_restore` | `trash/list` · `trash/restore` |
 | `smart_form_page_render` · `smart_form_page_submit` (a page run as the runtime does; submit runs its process) | `page/render` · `page/submit` |
-| `corezoid_projects_list` · `corezoid_stages_list` · `corezoid_processes_list` · `corezoid_project_get` | `corezoid/project/list` · `corezoid/stage/list` · `corezoid/process/list` · `corezoid/project/get` |
+| `corezoid_projects_list` · `corezoid_stages_list` · `corezoid_processes_list` · `corezoid_project_get` (with `embeddable` / `embedBlockedBy`) | `corezoid/project/list` · `corezoid/stage/list` · `corezoid/process/list` · `corezoid/project/get` |
 | `corezoid_project_bind` · `corezoid_project_create` (bind a Smart Form's envs to processes, or give it a project) | `corezoid/project/bind` · `corezoid/project/create` |
 
 ## Graph editing and import

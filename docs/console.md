@@ -27,11 +27,11 @@ Groups include knowledge (the knowledge-base reads below, with `graph_get`, `act
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
 engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
 the sharing tools a trigger's delivery needs), people, files, meetings,
-jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
+jobs (with the Smart Form resources, release archive and install tools), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
-`ontology_get` and `entity_context_get` also in core; none is in the plain catalog (its 108 KiB budget has 1.2 KiB left, `ontology_get` alone is 2.3 KiB).
+`ontology_get` and `entity_context_get` also in core; none is in the plain catalog (its 109.5 KiB budget has under 1 KiB left, `ontology_get` alone is 2.3 KiB).
 
 ## Knowledge-base reads, long periods and AI Console dialogs
 
@@ -536,9 +536,9 @@ is not written, and the error names its hash now and the node ids the sent sourc
 <details>
 <summary>smart_form_release</summary>
 
-**Public calls:** `application/env/list` + `application/struct` + `app_file/get` per page config (the pending check) + `release/create` (develop → production)
+**Public calls:** `application/env/list` + `application/struct` + `app_file/get` per page config (the pending check) + `release/create` (develop → production; optional `title`, the version label, and `description`, what changed)
 
-**Result:** `{appId, releaseId, releaseNumber, status, ready, marker}`
+**Result:** `{appId, releaseId, releaseNumber, status, ready, marker, archive?}`; `archive` `{state, taskId?, size?, error?, archiveReleaseId?}` is the `.graph` archive sim-api builds of a CDU v2 release in the background (`building` right after the release; its download comes only from `smart_form_release_archive_get`)
 
 </details>
 
@@ -550,6 +550,31 @@ is not written, and the error names its hash now and the node ids the sent sourc
 **Result:** same release result
 
 </details>
+
+## Smart Form resources, release archives and installs
+
+A CDU v2 Smart Form can declare what it uses from outside itself in a root file `resources` (account templates as
+`data` or `reference`, graphs, other Smart Forms as `interface`); pages read a member's id as `{{ $resources.<key> }}`
+and `page/render` substitutes it. Every release of such a form also builds a `.graph` archive of the released env: the
+form, its members and nested Smart Forms. These console-full tools (group `jobs`, with `graph_file_upload` and
+`task_get`) are one public method each, pinned by `contracts/resources-openrpc.json` (`resources-source.json` names
+the sim-api revision):
+
+| Tool | Public method | Kind |
+| --- | --- | --- |
+| `smart_form_resources_check` | `application/resources/check` | read (Modify on the form): member status `ok` / `staleId` / `missing` / `noAccess` / `wrongKind`, usage, unresolved expressions |
+| `smart_form_resources_resolve` | `application/resources/resolve` | read: `$resources` paths to ids, as `page/render` does |
+| `smart_form_resources_recreate` | `application/resources/recreate` | write: an import task that brings missing members back from a release archive; touches no env or file |
+| `smart_form_release_archive_get` | `release/archive/get` | read: state, size and, when ready, `fileName` and `downloadUrl` (works without a session: only for the user who asked) |
+| `smart_form_release_archive_retry` | `release/archive/retry` | write: rebuild a `failed` archive |
+| `smart_form_install_preview` | `application/install/preview` | read (import permission): what an install of an uploaded archive would do |
+| `smart_form_install` | `application/install` | write: a new Smart Form from an uploaded archive (`fileName` mode only; `template` is not offered); `authorize` names the forms that may call the API with the installer's session |
+| `smart_form_upgrade` | `application/upgrade` | write, destructive, **provisional** (sim-api P5): sync a newer archive into an installed form's develop env |
+
+The archive is uploaded with `graph_file_upload` (its `fileName` is the storage key these tools take) and each import
+is followed with `task_get`. `corezoid_project_get` and `corezoid_project_bind` also answer `embeddable` and, when it is
+false, `embedBlockedBy` (`xFrameOptions`, `frameAncestors` or `unreachable`): whether the Corezoid admin may be shown in
+an iframe on the stand. The release list and rollback answer each release's `archive` as the backend writes it.
 
 ## Flowchart workflow
 

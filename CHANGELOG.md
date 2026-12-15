@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Smart Form resources (sim-api `feature/smart-form-resources`, pinned at `38001299`; re-pin to develop once it
+  merges): `console-full` gains `smart_form_resources_check`, `smart_form_resources_resolve` and
+  `smart_form_resources_recreate` (the root `resources` file: member status and usage, `$resources` paths, missing
+  members back from a release archive), `smart_form_release_archive_get` / `smart_form_release_archive_retry` (the
+  `.graph` archive each release of a CDU v2 form builds), `smart_form_install_preview` and `smart_form_install` (a new
+  form from an uploaded archive; `fileName` mode only, `authorize` never implied) and `smart_form_upgrade`
+  (provisional, sim-api P5). They are in the `jobs` group with `graph_file_upload` and `task_get`, and are pinned by
+  their own projection, `contracts/resources-openrpc.json` (`gen-graph-contract -profile resources`).
+  `smart_form_release` takes `title` and `description`, and it and `smart_form_release_get` answer the release
+  `archive`; `corezoid_project_get` / `_bind` describe `embeddable` / `embedBlockedBy`. In the `smart-forms` profile
+  `release/create` is re-pinned with `title` / `description` and the `archive` of the release/create and release/get
+  results (a backend without them now fails that profile's contract check closed). The smart-forms skill documents
+  the `resources` file (schema, keys, canonical storage, the `$resources` grammar), the release archive, install
+  with preview and the provisional upgrade.
+
 - "Where is X mentioned" answered "nowhere" for a name typed in a comment: `actor_backlinks_get` finds only chips
   (`[actor=<id>]`) and the default semantic `actors_search` leaves comments out. The knowledge skill adds the text
   search (`search_all`, or `searchType: "text"`) and how to read a comment hit; the backlinks description points there.
