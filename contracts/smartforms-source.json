@@ -15,8 +15,8 @@
   },
   "releaseArchive": {
     "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on branch feature/smart-form-resources, not yet merged into develop",
-    "revision": "bbe4bf946ce794d49a572c26dd9c0626a0d7c703",
-    "documentSha256": "fd1de0c2fd34d678535d2c75b82f7a47d65f7a243de17b8d4f7529a6f13e2532",
+    "revision": "d0720324bdd0bd75ce767069b3da6e3620acca41",
+    "documentSha256": "156fb85d959f553a2df2ecefed44226f4cdc80d90d3009c64811c3e08c2245a1",
     "methods": [
       "release/create",
       "release/get"

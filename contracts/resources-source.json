@@ -1,8 +1,8 @@
 {
   "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on branch feature/smart-form-resources, not yet merged into develop; projected by cmd/gen-graph-contract -profile resources",
-  "revision": "bbe4bf946ce794d49a572c26dd9c0626a0d7c703",
-  "documentSha256": "fd1de0c2fd34d678535d2c75b82f7a47d65f7a243de17b8d4f7529a6f13e2532",
-  "projectionSha256": "e416969d52ea1109ae43b1df0ddce24dea9364813d65df3ab6037bed3f6adf77",
+  "revision": "d0720324bdd0bd75ce767069b3da6e3620acca41",
+  "documentSha256": "156fb85d959f553a2df2ecefed44226f4cdc80d90d3009c64811c3e08c2245a1",
+  "projectionSha256": "f234ab32595a76b3f893dcbab812e7ec68f2a83ccdd3d23907ad6572378b150a",
   "methods": 8,
   "note": "The revision is on the sim-api feature branch: once it merges, re-pin to the develop commit with the same command (git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json gives the input; shasum -a 256 of it gives documentSha256)."
 }

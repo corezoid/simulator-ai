@@ -13,8 +13,8 @@ tool creates it by default. A CDU v1 form cannot have one (`notAllowed`).
     {"key": "deal", "role": "accountTemplate", "ref": "crm.deal", "res": {"type": "form", "value": 4412}},
     {"key": "dealStage", "role": "actors", "ref": "crm.deal-stage", "res": {"type": "form", "value": 4413},
      "include": "actors", "onInstall": "reuse"},
-    {"key": "pipeline", "role": "graph", "ref": "crm.pipeline", "res": {"type": "actor", "value": "9c1e…"}},
-    {"key": "billing", "role": "interface", "ref": "crm.billing", "res": {"type": "actor", "value": "a319…"}}
+    {"key": "pipeline", "role": "actors", "ref": "crm.pipeline", "res": {"type": "actor", "value": "9c1e…"}},
+    {"key": "billing", "role": "actors", "ref": "crm.billing", "res": {"type": "actor", "value": "a319…"}}
   ]
 }
 ```
@@ -23,7 +23,7 @@ tool creates it by default. A CDU v1 form cannot have one (`notAllowed`).
 | --- | --- |
 | `members` | Required (may be empty), at most 200, in the author's display order. |
 | `members[].key` | `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen: JSONata reads `-` as minus); unique. |
-| `members[].role` | `accountTemplate`: an account template, `actors`: its actors (reference data); both `res.type: "form"`; `graph`: an actor of the Graphs system template; `interface`: another CDU v2 Smart Form (never the form itself). |
+| `members[].role` | `accountTemplate`: an account template (`res.type: "form"`). `actors`: a template's actors (`res.type: "form"`, reference data) or one actor (`res.type: "actor"`; no `include`/`actorRefs`): a graph, another CDU v2 Smart Form or any other actor, never the form itself. What a single actor is follows its template (an actor of the Graphs template travels with its layers; one of the Scripts template is a nested Smart Form), never the role; check reports it as `kind`. |
 | `members[].ref` | The ref the entity carries (1–255, no control characters); unique per `res.type`. Install, recreate and the resolver find the entity again by it. |
 | `members[].res` | `{"type": "form", "value": <template id, a JSON number>}` or `{"type": "actor", "value": "<lowercase uuid, a JSON string>"}`; unique. |
 | `members[].include` | Form members only: `schema` (default, the template alone), `actors` (with all its actors, bounded) or `selected` (with `actorRefs`, 1–1000 refs). |
@@ -48,7 +48,7 @@ A prop value that is exactly one expression reads a member:
 | --- | --- |
 | `{{ $resources.deal }}` | the member's id: a number for a template, a string for an actor |
 | `{{ $resources.deal.ref }}` | its ref, straight from the file |
-| `{{ $resources.pipeline.layers.<ref> }}` | the id of a layer of a graph member, by the layer's ref |
+| `{{ $resources.pipeline.layers.<ref> }}` | the id of a layer of a member whose actor is a graph, by the layer's ref (`null` for any other actor) |
 | `{{ $resources.deal.actors.<ref> }}` | the id of an actor of a template member, by its ref |
 
 `<ref>` runs to the end of the expression, so a ref with dots needs no quoting; a ref with spaces

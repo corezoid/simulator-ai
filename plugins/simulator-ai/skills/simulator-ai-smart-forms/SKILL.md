@@ -388,10 +388,11 @@ status, ready, marker}`: `ready: true` means production serves it. `smart_form_r
 rules and the `$resources` grammar in full: [references/resources.md](references/resources.md).
 In short, `{"accounts"?: "structure"|"balances"|"transactions", "members": [{key, role, ref, res,
 include?, actorRefs?, onInstall?}]}`: `key` matches `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen),
-`role` is `accountTemplate` (an account template) or `actors` (its actors, reference data; both
-`res: {"type": "form", "value": <id>}`),
-`graph` (a Graphs actor) or `interface` (another CDU v2 Smart Form; both `res: {"type": "actor",
-"value": "<uuid>"}`), `ref` is the ref the entity carries, `onInstall` `reuse` (default) or `copy`.
+`role` is `accountTemplate` (an account template, `res: {"type": "form", "value": <id>}`) or
+`actors`: a template's actors (`res` a form, as above) or one actor (`res: {"type": "actor",
+"value": "<uuid>"}`) — a graph, another CDU v2 Smart Form or any other actor. What a single actor
+is follows its template, not the role: `smart_form_resources_check` reports it as `kind` (`graph`,
+`smartForm`, `actor`). `ref` is the ref the entity carries, `onInstall` `reuse` (default) or `copy`.
 
 - Create it with `smart_form_files_create` in the root folder (`folderId`: the id of the `/`
   entry of `smart_form_files_get`; title `resources`, type
@@ -399,7 +400,7 @@ include?, actorRefs?, onInstall?}]}`: `key` matches `^[A-Za-z_][A-Za-z0-9_]{0,63
   compact), so take the returned `sourceHash`. It cannot be deleted or renamed: remove members.
 - Pages read a member as a whole prop value: `{{ $resources.deal }}` (its id: a number for a
   template, a string for an actor), `{{ $resources.deal.ref }}`, `{{ $resources.pipe.layers.<ref> }}`
-  (a layer of a graph member), `{{ $resources.deal.actors.<ref> }}` (an actor of a template member).
+  (a layer, when the member's actor is a graph), `{{ $resources.deal.actors.<ref> }}` (an actor of a template member).
   Anything that does not resolve is `null`; text around the expression is not substituted. Prefer a
   member key to a literal template id in a page: the form then survives an install elsewhere.
 - **Check before a release:** `smart_form_resources_check {actorId: <appId>}`. `staleId`: the entity

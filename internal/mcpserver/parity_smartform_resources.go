@@ -5,14 +5,14 @@ package mcpserver
 // method each, pinned by contracts.Resources.
 var smartFormResourceTools = []parityTool{
 	{Name: "smart_form_resources_check", Method: "application/resources/check", Description: "Check a CDU v2 Smart Form's resources file (actorId is the appId) against the workspace and its pages. " +
-		"members [{key, role, ref, res, status, resolvedId?, recreatableFrom?, usedBy, counts}]: status ok, staleId (gone by id, found by ref: write resolvedId back into the file), " +
+		"members [{key, role, ref, res, status, kind?, resolvedId?, recreatableFrom?, usedBy, counts}]: kind form, graph, smartForm or actor (what a single actor is follows its template, not the role); status ok, staleId (gone by id, found by ref: write resolvedId back into the file), " +
 		"missing (smart_form_resources_recreate from a release in recreatableFrom), noAccess or wrongKind. unlisted: what pages use by literal id that is no member; " +
 		"expressions: $resources strings that will not resolve (partialExpression, invalidExpression, unknownKey, unresolved); numericIds: literal ids a key could replace; " +
 		"each list at most 200 (truncated). env develop (default) or production; source checks a draft without storing it. Run it before a release. Needs Modify."},
 	{Name: "smart_form_resources_resolve", Method: "application/resources/resolve", Description: "Resolve a Smart Form's $resources paths as page/render substitutes them (actorId is the appId): " +
 		"values {path: id, ref or null} for every member key (an account template's numeric id, an actor's uuid), every key.ref, and each path asked in paths " +
-		"(key.layers.<ref>: a layer of a graph member; key.actors.<ref>: an actor of a template member). null: it does not resolve. env and source as in smart_form_resources_check."},
-	{Name: "smart_form_resources_recreate", Method: "application/resources/recreate", Description: "Bring back deleted members of a Smart Form's resources file (keys; account templates and graphs, not interface members) " +
+		"(key.layers.<ref>: a layer, when the member's actor is a graph; key.actors.<ref>: an actor of a template member). null: it does not resolve. env and source as in smart_form_resources_check."},
+	{Name: "smart_form_resources_recreate", Method: "application/resources/recreate", Description: "Bring back deleted members of a Smart Form's resources file (keys; account templates and actors, not nested Smart Forms) " +
 		"by importing them from the archive of one of its releases (releaseId from recreatableFrom of smart_form_resources_check; its archive must be ready). " +
 		"Queues an import task: follow it with task_get. A template that still exists by ref is kept. The new entities get new ids: check then reports them staleId " +
 		"with resolvedId, so update the file with those ids (pages keep working through the ref meanwhile). Touches no env, page or the file. Needs the import permission. Confirm with the user first."},

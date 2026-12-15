@@ -136,14 +136,18 @@
                       },
                       "layers": {
                         "type": "integer",
-                        "description": "Layers of a graph member"
+                        "description": "Layers of a member whose actor is a graph"
                       }
                     },
-                    "description": "Actors of a form member, layers of a graph member"
+                    "description": "Actors of a form member, layers of a graph actor"
                   },
                   "key": {
                     "type": "string",
                     "description": "Member key: pages use it as {{ $resources.\u003ckey\u003e }}"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "What the resolved entity is: form (a template), graph (an actor of the Graphs template), smartForm (an actor of the Scripts template, CDU v2) or actor (any other); absent when unresolved"
                   },
                   "recreatableFrom": {
                     "type": "array",
@@ -184,7 +188,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "accountTemplate (an account template) | actors (an account template's actors, reference data), graph (a graph actor), interface (another CDU v2 Smart Form)"
+                    "description": "accountTemplate (an account template, res.type form) | actors (a template's actors, res.type form; or one actor, res.type actor: a graph, another CDU v2 Smart Form or any other actor - what it is follows its template, see kind in application/resources/check)"
                   },
                   "status": {
                     "type": "string",
@@ -835,7 +839,7 @@
                   },
                   "kind": {
                     "type": "string",
-                    "description": "form, graph or smartForm"
+                    "description": "form, graph, smartForm or actor (what the archive says the entity is; actor also when a member's actor is not in the archive)"
                   },
                   "memberKey": {
                     "type": "string",
@@ -847,7 +851,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "Member role in the root's resources file: accountTemplate, actors, graph or interface; absent for a Smart Form nested deeper"
+                    "description": "Member role in the root's resources file: accountTemplate or actors (what an actor is, is kind); absent for a Smart Form nested deeper"
                   },
                   "title": {
                     "type": "string",

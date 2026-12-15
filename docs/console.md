@@ -553,8 +553,8 @@ is not written, and the error names its hash now and the node ids the sent sourc
 
 ## Smart Form resources, release archives and installs
 
-A CDU v2 Smart Form can declare what it uses from outside itself in a root file `resources` (account templates as
-`accountTemplate` or `actors`, graphs, other Smart Forms as `interface`); pages read a member's id as `{{ $resources.<key> }}`
+A CDU v2 Smart Form can declare what it uses from outside itself in a root file `resources` (`accountTemplate` for
+an account template, `actors` for a template's actors or one actor: a graph, another Smart Form or any other actor); pages read a member's id as `{{ $resources.<key> }}`
 and `page/render` substitutes it. Every release of such a form also builds a `.graph` archive of the released env: the
 form, its members and nested Smart Forms. These console-full tools (group `jobs`, with `graph_file_upload` and
 `task_get`) are one public method each, pinned by `contracts/resources-openrpc.json` (`resources-source.json` names
