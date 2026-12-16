@@ -1,13 +1,5 @@
 package mcpserver
 
-import (
-	"context"
-	"encoding/json"
-	"fmt"
-
-	"github.com/corezoid/simulator-ai/internal/publicapi"
-)
-
 // graphTools are the legacy graph tools on single public methods (getEdge, updateEdge, deleteEdge,
 // getEdgeTypes, getLayerActorsPaginated, getLayerActors, manageLayerActors, moveActors,
 // cleanGraphLayer, existLayerElement, layerStats, searchLayerActors, getRelatedActors,
@@ -27,7 +19,7 @@ var graphTools = []parityTool{
 	{Name: "layer_placements_list", Method: "graph/layer/actors/list", Defaults: rowFields, Local: fullLocal, Describe: pageCursor, Shape: compactUnlessFull(placementRows), Description: "One page of a layer's node placements, newest first: laId, position, layerSettings (shape, picture, cellPosition with full) and the actor (id, title, formId or your fields); denied: an accessDenied stub. Pass nextCursor as cursor until hasMore is false. All nodes: layer_placements_all."},
 	{Name: "layer_edges_list", Method: "graph/layer/edges/list", Local: fullLocal, Describe: pageCursor, Shape: compactUnlessFull(edgeRows), Description: "One page of a layer's edge placements: laId, laIdSource, laIdTarget, layerSettings, the edge's type, ends and label (full: all). Pass nextCursor as cursor until hasMore is false."},
 	{Name: "layer_skeleton_get", Method: "graph/layer/skeleton/get", Local: fullLocal, Shape: compactUnlessFull(skeleton), Description: "A large layer's layout, fast: node and edge placements (laId, id, position), optionally inside a box (x1,y1,x2,y2 graph units); at most 150 nodes and the edges between them, total and the nodes' box (truncated: read a region by box; full: all)."},
-	{Name: "layer_placements_manage", Method: "graph/layer/actors/manage", Around: anchoredEdgeItems, Description: "Add or remove placements on a layer in one transaction (1-500 items, deletes first): create node {id, position}, create edge {id, laIdSource, laIdTarget}, delete node/edge {id, laId?}. For flowchart blocks use layer_placements_create, which keeps them on the grid."},
+	{Name: "layer_placements_manage", Method: "graph/layer/actors/manage", Description: "Add or remove layer placements in one transaction (1-500 items, deletes first): create node {id, position}, create edge {id, laIdSource?, laIdTarget?} (omit either if its actor is placed once), delete node/edge {id, laId?}. Flowchart blocks: layer_placements_create."},
 	{Name: "layer_actors_move", Method: "graph/layer/actors/move", Description: "Move placements from one layer to another, with their edges between moved nodes; 1-10 items name actors (and laId) with an optional new position."},
 	{Name: "layer_clean", Method: "graph/layer/clean", Description: "Remove every placement from a layer; actors and edges themselves stay. Destructive: confirm with the user first."},
 	{Name: "layer_element_exist", Method: "graph/layer/element/exist", Description: "Check whether an actor (type node) or edge (type edge) is already placed on a layer, before placing it again."},
@@ -42,29 +34,3 @@ var graphTools = []parityTool{
 
 // pageCursor leaves the layer lists' paging params to the tool description, which says how to page.
 var pageCursor = map[string]string{"cursor": "", "offset": ""}
-
-// anchoredEdgeItems is the Around of layer_placements_manage. sim-api stores a create-edge
-// placement without laIdSource/laIdTarget and counts it, but the graph editor does not draw it: such
-// an item is refused before anything is sent. The items are read as sim-api decodes them
-// (encoding/json, *int anchors) and go on unchanged.
-func anchoredEdgeItems(ctx context.Context, c *publicapi.Client, method string, args, _ map[string]json.RawMessage) (json.RawMessage, error) {
-	var items []struct {
-		Action string `json:"action"`
-		Data   struct {
-			ID         string `json:"id"`
-			Type       string `json:"type"`
-			LaIDSource *int64 `json:"laIdSource"`
-			LaIDTarget *int64 `json:"laIdTarget"`
-		} `json:"data"`
-	}
-	if json.Unmarshal(args["items"], &items) == nil { // unreadable items are the backend's to refuse
-		for i, it := range items {
-			d := it.Data
-			if it.Action == "create" && d.Type == "edge" && (d.LaIDSource == nil || *d.LaIDSource == 0 || d.LaIDTarget == nil || *d.LaIDTarget == 0) {
-				return nil, fmt.Errorf("items[%d]: edge %s needs laIdSource and laIdTarget, the laId of each end's node placement on this layer "+
-					"(the answer that placed the node, or layer_placements_list); without both it is stored but not drawn. Nothing was sent", i, d.ID)
-			}
-		}
-	}
-	return c.Pass(ctx, method, args)
-}

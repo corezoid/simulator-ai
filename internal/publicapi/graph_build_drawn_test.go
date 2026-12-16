@@ -2,7 +2,7 @@ package publicapi
 
 import (
 	"context"
-	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/corezoid/simulator-ai/internal/simfake"
@@ -23,18 +23,18 @@ func anchoredOnce(t *testing.T, f *simfake.Server, layer string) simfake.Placeme
 }
 
 // An edge counts as drawn only between its two node placements: on a clean layer it is placed with
-// both anchors, a repeat places nothing more, and a placement that lacks an anchor — sim-api stores
-// and counts it, the editor does not draw it — is replaced by an anchored one in the same call.
+// both anchors, a repeat places nothing more, and a placement that lacks an anchor — an
+// older or legacy row, counted, not drawn by the editor — is replaced by an anchored one in the same call.
 func TestGraphBuildDrawsEdgesBetweenPlacements(t *testing.T) {
 	ctx := context.Background()
 	target := GraphBuildTarget{LayerID: "L", OperationID: "op-1"}
 	nodes := gridNodes("n", 2, GraphPoint{})
 	in := GraphBuildInput{Nodes: nodes, Edges: []BuildEdge{{From: "n0", To: "n1"}}}
-	for name, anchors := range map[string]map[string]any{
+	for name, anchors := range map[string][]string{
 		"clean layer":         nil,
 		"no anchors":          {},
-		"source anchor alone": {"laIdSource": "src"},
-		"target anchor alone": {"laIdTarget": "dst"},
+		"source anchor alone": {"src"},
+		"target anchor alone": {"dst"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, f := fakeClient(t)
@@ -47,17 +47,14 @@ func TestGraphBuildDrawsEdgesBetweenPlacements(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				data := map[string]any{"id": edge.ID, "type": "edge"}
-				for key, end := range anchors {
-					data[key] = map[string]int64{"src": placed[0].LaID, "dst": placed[1].LaID}[end.(string)]
+				row := simfake.Placement{LaID: 9001, Layer: "L", Edge: edge.ID}
+				if slices.Contains(anchors, "src") {
+					row.Src = placed[0].LaID
 				}
-				if _, err = call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
-					"items": []any{map[string]any{"action": "create", "data": data}}}); err != nil {
-					t.Fatal(err)
+				if slices.Contains(anchors, "dst") {
+					row.Dst = placed[1].LaID
 				}
-				if _, _, loose := f.Snapshot("L"); len(loose) != 1 || loose[0].Src != 0 && loose[0].Dst != 0 {
-					t.Fatalf("the backend keeps the unanchored placement: %+v", loose)
-				}
+				f.Set(func(s *simfake.Server) { s.Placements = append(s.Placements, row) })
 			}
 			before := len(f.Calls())
 			out := build(t, c, target, in)
@@ -140,7 +137,6 @@ func TestGraphBuildKeepsAPlacementBetweenOtherCopies(t *testing.T) {
 // (the editor counts 3 links and draws 2 lines): a repeat removes the unanchored copy, places
 // nothing new, and the next repeat sends no manage at all.
 func TestGraphBuildRemovesLooseCopyOfADrawnEdge(t *testing.T) {
-	ctx := context.Background()
 	c, f := fakeClient(t)
 	target := GraphBuildTarget{LayerID: "L", OperationID: "op-3"}
 	in := GraphBuildInput{Nodes: gridNodes("n", 2, GraphPoint{}), Edges: []BuildEdge{{From: "n0", To: "n1"}}}
@@ -148,10 +144,9 @@ func TestGraphBuildRemovesLooseCopyOfADrawnEdge(t *testing.T) {
 		t.Fatalf("%+v", out)
 	}
 	drawn := anchoredOnce(t, f, "L")
-	if _, err := call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
-		"items": []any{map[string]any{"action": "create", "data": map[string]any{"id": drawn.Edge, "type": "edge"}}}}); err != nil {
-		t.Fatal(err)
-	}
+	f.Set(func(s *simfake.Server) {
+		s.Placements = append(s.Placements, simfake.Placement{LaID: 9001, Layer: "L", Edge: drawn.Edge})
+	})
 	for i, wantItems := range []int{1, 0} {
 		before := len(f.Calls())
 		if out := build(t, c, target, in); !out.Done || out.Edges.Existing != 1 || out.Edges.Done != 0 {

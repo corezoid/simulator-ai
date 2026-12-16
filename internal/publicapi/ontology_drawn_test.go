@@ -2,22 +2,21 @@ package publicapi
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/corezoid/simulator-ai/internal/simfake"
 )
 
 // ontology_apply draws an edge between two actors already on the layer only when the layer does not
-// show it between their node placements. A placement of that edge lacking an anchor — stored and
-// counted by sim-api, not drawn by the editor — is replaced in one manage request, and the same
+// show it between their node placements. A placement of that edge lacking an anchor — an older
+// or legacy row, counted, not drawn by the editor — is replaced in one manage request, and the same
 // patch again places nothing.
 func TestApplyOntologyReplacesUnanchoredEdgePlacement(t *testing.T) {
 	ctx := context.Background()
-	for name, anchors := range map[string]map[string]int64{
+	for name, loose := range map[string]simfake.Placement{
 		"no anchors":          {},
-		"source anchor alone": {"laIdSource": 9001},
-		"target anchor alone": {"laIdTarget": 9002},
+		"source anchor alone": {Src: 9001},
+		"target anchor alone": {Dst: 9002},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, f, project := kbClient(t)
@@ -37,14 +36,8 @@ func TestApplyOntologyReplacesUnanchoredEdgePlacement(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			data := map[string]any{"id": edge.ID, "type": "edge"}
-			for key, laID := range anchors {
-				data[key] = laID
-			}
-			if _, err = call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
-				"items": []any{map[string]any{"action": "create", "data": data}}}); err != nil {
-				t.Fatal(err)
-			}
+			loose.LaID, loose.Layer, loose.Edge = 9003, "L", edge.ID
+			f.Set(func(s *simfake.Server) { s.Placements = append(s.Placements, loose) })
 			for i, wantManage := range []int{1, 0} {
 				before := len(f.Calls())
 				out, err := c.ApplyOntology(ctx, patch, nil)
@@ -90,15 +83,9 @@ func TestApplyOntologyRemovesLooseCopyOfADrawnEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, data := range []map[string]any{{"id": edge.ID, "type": "edge", "laIdSource": 9001, "laIdTarget": 9002}, {"id": edge.ID, "type": "edge"}} {
-		if _, err = call[map[string]any, json.RawMessage](ctx, c, "graph/layer/actors/manage", map[string]any{"accId": "ws", "actorId": "L",
-			"items": []any{map[string]any{"action": "create", "data": data}}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, _, edges := f.Snapshot("L"); len(edges) != 2 {
-		t.Fatalf("want the drawn and the unanchored placement: %+v", edges)
-	}
+	f.Set(func(s *simfake.Server) {
+		s.Placements = append(s.Placements, simfake.Placement{LaID: 9003, Layer: "L", Edge: edge.ID, Src: 9001, Dst: 9002}, simfake.Placement{LaID: 9004, Layer: "L", Edge: edge.ID})
+	})
 	for i, wantItems := range []int{1, 0} {
 		before := len(f.Calls())
 		if out, err := c.ApplyOntology(ctx, patch, nil); err != nil || !out.Done {

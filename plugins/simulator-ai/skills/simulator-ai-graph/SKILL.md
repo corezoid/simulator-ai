@@ -260,6 +260,27 @@ first) also places special nodes through `layerSettings`: a text label (`isTextN
 image body (`areaPicture {img, width, height}`). Use it for flowchart blocks only through
 `layer_placements_create`, which keeps them on the grid.
 
+**Edge anchors.** A create-edge item of `layer_placements_manage` draws the edge between two node
+placements: `laIdSource` and `laIdTarget` are their `laId`s. Leave one or both out when that end's
+actor is on the layer exactly once, counted after the creates and deletes of the same call (a node
+placed by this call counts, a deleted placement does not): the server fills the anchor in and
+returns it in `edges`. Otherwise the whole call fails with `invalidParams`, nothing is written, and
+the message names each edge and end (`Wrong edge <id>: …`; a long list is cut and ends with `…`:
+check the other edges the same way before you resend):
+
+| Message | Do |
+| --- | --- |
+| `its source\|target actor <actorId> is not on the layer, place it first` | add a create-node item for that actor to the same call, or place it before |
+| `is placed on the layer N times, send laIdSource\|laIdTarget` | pick the copy (`layer_element_exist {actorId: <layerId>, type: "node", id: <actorId>}` lists that actor's placements; ask when it is unclear which) and send its `laId` |
+| `… counting the node this request adds` | the actor was there already, or this call places it twice: drop the extra create-node item, or, when a second copy is wanted, place it in an earlier call and send the `laId` of the copy the edge goes to |
+| `laIdSource\|laIdTarget <N> is not on the layer` | the `laId` is stale, of another layer, or deleted by this call: read the current one (`layer_element_exist`) or leave the anchor out |
+
+A sent `laId` is only checked to be on the layer, not to be that end's actor: swapped ids draw a wrong
+line. `layer_placements_create` always needs both anchors. An edge placement stored earlier without them
+(`layer_edges_list` shows no `laIdSource`/`laIdTarget`) is counted but not drawn: in one call, create
+the edge again and delete the old placement by its `laId`; when an end's actor is no longer on the
+layer, only delete the old placement (never put the actor back for it).
+
 **Gantt keys.** The Graph Editor's Gantt view keeps four keys in a placement's `layerSettings`, and
 `layer_placements_list` / `layer_actors_search` return them: `baseline {startDate, endDate}` (unix
 seconds, the plan before the row was first moved), `ganttOrder` (the row's manual sort key among its

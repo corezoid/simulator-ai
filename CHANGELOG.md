@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `layer_placements_manage`: `laIdSource` and `laIdTarget` of a create-edge item are optional.
+  `graph/layer/actors/manage` now fills in a missing anchor when that end's actor is on the layer
+  exactly once (the creates and deletes of the same call counted) and returns it in `edges`, or refuses the whole
+  call with `invalidParams` naming the edge and the end. The graph skill says when an anchor may be left out and what
+  to do on each refusal. The anchor descriptions of the method are re-projected (record `edgeAnchors`).
+  - **Requires sim-api with pong/sim-api!692** in the same release train or earlier: an older backend stores such an
+    edge placement without anchors, counted but not drawn.
+
 - Actor avatar from the AI Console: `actor_update` takes `picture` (the fileName of an image stored in the
   workspace, e.g. another actor's avatar; `""` removes it) and `clearPictureObject` (`actor/create`
   and `actor/update` re-pinned at sim-api develop `2e34b1c8`, pong/sim-api!695, where `picture` is described as
@@ -88,8 +96,7 @@
   `actorBagGraph` / `actorBagLayer`) with `notAllowed` "You can not share that system actor", as legacy pong does:
   such a layer holds every actor of its template, so its share cascaded onto all of them. The `access_rules_save`
   description and the access skill say so and point to `templateActors` or per-actor shares instead.
-- Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
-  `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,
+- Edges stored on a layer but not drawn: `graph_build`, and `ontology_apply` for edges between actors already on the layer,
   count an edge as drawn only between its two node placements and remove its placements without anchors, also when it
   is already drawn.
 - A read window sent in Unix seconds is converted to ms. sim-api reads `from`/`to` in ms and answered a window in

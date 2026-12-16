@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 )
 
 type point struct {
@@ -225,12 +226,10 @@ type manageItem struct {
 	} `json:"data"`
 }
 
-// manage follows sim-api's ManageActorsLayer: the items are checked against the layer as it is,
-// deletes apply first, then node and edge placements. As there, an edge placement may come without
-// laIdSource/laIdTarget when both its actors are on the layer: it is stored without them, listed
-// and counted (the graph editor does not draw it). A sent laId must be a placement of the layer;
-// that it is a placement of the edge's own end is not checked. An edge placed again with the same
-// pair of laIds answers the placement it has.
+// manage follows sim-api's ManageActorsLayer: deletes apply first, then node placements, then the
+// edge placements, whose ends are settled on the layer as the request leaves it (anchorEdges). A
+// refusal writes nothing. An edge placed again with the same pair of laIds answers the placement it
+// has.
 func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 	var p struct {
 		ActorID string       `json:"actorId"`
@@ -239,21 +238,6 @@ func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 	_ = json.Unmarshal(params, &p)
 	if len(p.Items) < 1 || len(p.Items) > MaxLayerItems {
 		return nil, fail("invalidParams", "items: 1-500")
-	}
-	onLayer, actorOn := map[int64]bool{}, map[string]bool{}
-	for _, n := range s.Nodes {
-		if n.Layer == p.ActorID {
-			onLayer[n.LaID], actorOn[n.Actor] = true, true
-		}
-	}
-	for _, it := range p.Items { // what the request does to nodes counts for its unanchored edges
-		switch d := it.Data; {
-		case d.Type != "node":
-		case it.Action == "create":
-			actorOn[d.ID] = true
-		case d.LaID == nil:
-			actorOn[d.ID] = false
-		}
 	}
 	for _, it := range p.Items {
 		d := it.Data
@@ -267,20 +251,9 @@ func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 			}
 		case s.Edges[d.ID] == nil:
 			return nil, fail("invalidParams", "Edge not found: "+d.ID)
-		case d.LaIDSource == nil && d.LaIDTarget == nil:
-			for _, end := range []string{s.Edges[d.ID].Source, s.Edges[d.ID].Target} {
-				if !actorOn[end] {
-					return nil, fail("invalidParams", "Wrong edge. Actor "+end+" not on layer")
-				}
-			}
-		default:
-			for _, laID := range []*int64{d.LaIDSource, d.LaIDTarget} {
-				if laID != nil && !onLayer[*laID] {
-					return nil, fail("invalidParams", fmt.Sprintf("laIdSource/laIdTarget: placement %d is not on the layer", *laID))
-				}
-			}
 		}
 	}
+	seq, oldNodes, oldPlacements := s.Seq, slices.Clone(s.Nodes), slices.Clone(s.Placements)
 	for _, it := range p.Items {
 		if it.Action == "delete" {
 			s.unplace(p.ActorID, it)
@@ -302,18 +275,16 @@ func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 			nodes = append(nodes, map[string]any{"laId": n.LaID, "actorId": n.Actor, "position": point{n.X, n.Y}})
 		}
 	}
+	if err := s.anchorEdges(p.ActorID, p.Items); err != nil {
+		s.Seq, s.Nodes, s.Placements = seq, oldNodes, oldPlacements
+		return nil, err
+	}
 	for _, it := range p.Items {
 		d := it.Data
 		if it.Action != "create" || d.Type != "edge" {
 			continue
 		}
-		row := Placement{Layer: p.ActorID, Edge: d.ID}
-		if d.LaIDSource != nil {
-			row.Src = *d.LaIDSource
-		}
-		if d.LaIDTarget != nil {
-			row.Dst = *d.LaIDTarget
-		}
+		row := Placement{Layer: p.ActorID, Edge: d.ID, Src: *d.LaIDSource, Dst: *d.LaIDTarget}
 		for _, e := range s.Placements {
 			if e.Layer == row.Layer && e.Edge == row.Edge && e.Src == row.Src && e.Dst == row.Dst {
 				row.LaID = e.LaID
@@ -329,7 +300,59 @@ func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 	return map[string]any{"nodes": nodes, "edges": edges}, nil
 }
 
-// placementJSON is an edge placement as sim-api writes it: an anchor it lacks is left out.
+// anchorEdges settles both ends of every edge create as sim-api's resolveEdgeAnchors does: a sent
+// laId must be a placement of the layer (not necessarily of the edge's own end); one left out is
+// taken from the end's actor when it has exactly one placement. Every refusal is named, once.
+func (s *Server) anchorEdges(layer string, items []manageItem) *rpcError {
+	onLayer, byActor, added := map[int64]bool{}, map[string][]int64{}, map[string]bool{}
+	for _, n := range s.Nodes {
+		if n.Layer == layer {
+			onLayer[n.LaID] = true
+			byActor[n.Actor] = append(byActor[n.Actor], n.LaID)
+		}
+	}
+	for _, it := range items {
+		if it.Action == "create" && it.Data.Type == "node" {
+			added[it.Data.ID] = true
+		}
+	}
+	var msgs []string
+	anchor := func(laID **int64, edge, actor, end string) {
+		msg, placed, param := "", byActor[actor], "laId"+end
+		who := fmt.Sprintf("Wrong edge %s: its %s actor %s is", edge, strings.ToLower(end), actor)
+		switch {
+		case *laID != nil && onLayer[**laID]:
+			return
+		case *laID != nil:
+			msg = fmt.Sprintf("Wrong edge %s: %s %d is not on the layer.", edge, param, **laID)
+		case len(placed) == 1:
+			*laID = &placed[0]
+			return
+		case len(placed) == 0:
+			msg = who + " not on the layer, place it first."
+		case added[actor]:
+			msg = fmt.Sprintf("%s placed on the layer %d times, counting the node this request adds: place that node in an earlier call, then send %s (the laId of one placement).", who, len(placed), param)
+		default:
+			msg = fmt.Sprintf("%s placed on the layer %d times, send %s (the laId of one placement).", who, len(placed), param)
+		}
+		if !slices.Contains(msgs, msg) {
+			msgs = append(msgs, msg)
+		}
+	}
+	for i := range items {
+		if d := &items[i].Data; items[i].Action == "create" && d.Type == "edge" {
+			anchor(&d.LaIDSource, d.ID, s.Edges[d.ID].Source, "Source")
+			anchor(&d.LaIDTarget, d.ID, s.Edges[d.ID].Target, "Target")
+		}
+	}
+	if len(msgs) > 0 {
+		return fail("invalidParams", strings.Join(msgs, " "))
+	}
+	return nil
+}
+
+// placementJSON is an edge placement as sim-api writes it: an anchor it lacks (an older
+// or legacy row) is left out.
 func placementJSON(e Placement, idKey string) map[string]any {
 	row := map[string]any{"laId": e.LaID, idKey: e.Edge}
 	if e.Src != 0 {

@@ -8,8 +8,9 @@ type edgeAnchor struct {
 	src, dst int64
 }
 
-// layerEdges is a layer's edge placements as one call read them. sim-api also stores a placement
-// without laIdSource/laIdTarget, which the editor does not draw: such a row is not a drawn edge.
+// layerEdges is a layer's edge placements as one call read them. graph/layer/actors/manage
+// anchors every placement it writes, but older rows, rows of the legacy API and hole swaps of such rows
+// may lack laIdSource/laIdTarget, and the editor does not draw them: such a row is not a drawn edge.
 type layerEdges struct {
 	drawn map[edgeAnchor]bool
 	// loose: per edge, the placements that lack an anchor; they are removed when the edge is drawn.

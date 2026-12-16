@@ -3,6 +3,7 @@ package simfake
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -16,11 +17,11 @@ func (s *Server) ask(t *testing.T, method, params string) (string, *rpcError) {
 	return string(raw), err
 }
 
-// The fake keeps sim-api's manage contract (rpc_graph/layer_actors_manage.go, service_graph/
-// layers_validate.go and layers_manage.go, pg_graph AddLayerEdges): an edge placement without
-// anchors is accepted when both its actors are on the layer, stored without them, listed without
-// laIds and counted; a sent laId must be on the layer; the same anchors answer the placement there
-// is; deletes apply before creates in one call.
+// The fake keeps sim-api's manage contract (service_graph/layers_manage.go and layers_anchors.go,
+// pg_graph AddLayerEdges): deletes apply before creates, then both ends of every edge create are
+// settled on the layer as the request leaves it — a sent laId must be on it, a missing one is the
+// single placement of the end's actor — or the whole request is refused and nothing is written. The
+// same anchors answer the placement there is.
 func TestManageMirrorsBackendEdgePlacements(t *testing.T) {
 	s := New()
 	defer s.Close()
@@ -32,6 +33,7 @@ func TestManageMirrorsBackendEdgePlacements(t *testing.T) {
 		}
 		return out
 	}
+	const a, b, c = "actor-000001", "actor-000002", "actor-000003"
 	for _, title := range []string{"A", "B", "C"} {
 		ok("actor/create", fmt.Sprintf(`{"formId":1,"title":%q,"data":{}}`, title))
 	}
@@ -40,38 +42,56 @@ func TestManageMirrorsBackendEdgePlacements(t *testing.T) {
 		_ = json.Unmarshal([]byte(ok("edge/create", fmt.Sprintf(`{"source":%q,"target":%q,"edgeTypeId":3}`, source, target))), &e)
 		return e.ID
 	}
-	ab, ac := edge("actor-000001", "actor-000002"), edge("actor-000001", "actor-000003")
-	ok("graph/layer/actors/manage", `{"actorId":"L","items":[{"action":"create","data":{"id":"actor-000001","type":"node","position":{"x":0,"y":0}}},{"action":"create","data":{"id":"actor-000002","type":"node","position":{"x":100,"y":0}}}]}`)
-	loose := fmt.Sprintf(`{"actorId":"L","items":[{"action":"create","data":{"id":%q,"type":"edge"}}]}`, ab)
-	first := ok("graph/layer/actors/manage", loose)
-	if strings.Contains(first, "laIdSource") || strings.Contains(first, "laIdTarget") || ok("graph/layer/actors/manage", loose) != first {
-		t.Fatalf("an unanchored placement is stored once, without anchors: %s", first)
+	ab, ac := edge(a, b), edge(a, c)
+	item := func(action, kind, id, rest string) string {
+		return fmt.Sprintf(`{"action":%q,"data":{"id":%q,"type":%q%s}}`, action, id, kind, rest)
 	}
-	if list := ok("graph/layer/edges/list", `{"actorId":"L","limit":10}`); strings.Contains(list, "laIdSource") || !strings.Contains(list, ab) {
-		t.Fatal(list)
+	node := func(id string) string { return item("create", "node", id, `,"position":{"x":0,"y":0}`) }
+	draw := func(id, rest string) string { return item("create", "edge", id, rest) }
+	request := func(items ...string) string { return `{"actorId":"L","items":[` + strings.Join(items, ",") + `]}` }
+	const manage = "graph/layer/actors/manage"
+
+	// a node this request places counts: both anchors are filled in and answered
+	ok(manage, request(node(a)))
+	first := ok(manage, request(draw(ab, ""), node(b)))
+	_, nodes, edges := s.Snapshot("L")
+	if len(nodes) != 2 || len(edges) != 1 || edges[0].Src != nodes[0].LaID || edges[0].Dst != nodes[1].LaID || !strings.Contains(first, fmt.Sprintf(`"laIdSource":%d,"laIdTarget":%d`, nodes[0].LaID, nodes[1].LaID)) {
+		t.Fatalf("%s: %+v %+v", first, nodes, edges)
+	}
+	// placed again, with one anchor sent or none, it is the placement it has
+	for _, rest := range []string{"", fmt.Sprintf(`,"laIdSource":%d`, nodes[0].LaID), fmt.Sprintf(`,"laIdTarget":%d`, nodes[1].LaID)} {
+		ok(manage, request(draw(ab, rest)))
 	}
 	if stats := ok("graph/layer/stats/get", `{"actorId":"L"}`); stats != `{"edges":1,"nodes":2}` {
 		t.Fatal(stats)
 	}
-	for params, want := range map[string]string{
-		fmt.Sprintf(`{"actorId":"L","items":[{"action":"create","data":{"id":%q,"type":"edge"}}]}`, ac):                  "Wrong edge. Actor actor-000003 not on layer",
-		fmt.Sprintf(`{"actorId":"L","items":[{"action":"create","data":{"id":%q,"type":"edge","laIdSource":99}}]}`, ab):  "placement 99 is not on the layer",
-		`{"actorId":"L","items":[{"action":"create","data":{"id":"nope","type":"edge","laIdSource":7,"laIdTarget":8}}]}`: "Edge not found: nope",
-	} {
-		if _, err := s.ask(t, "graph/layer/actors/manage", params); err == nil || !strings.Contains(err.Message, want) {
-			t.Fatalf("%s: %+v, want %q", params, err, want)
+
+	refused := func(want string, items ...string) {
+		t.Helper()
+		_, nodes, edges := s.Snapshot("L")
+		_, err := s.ask(t, manage, request(items...))
+		if err == nil || err.Data.Reason != "invalidParams" || err.Message != want {
+			t.Fatalf("%s: %+v, want %q", items, err, want)
+		}
+		if _, n, e := s.Snapshot("L"); !reflect.DeepEqual(n, nodes) || !reflect.DeepEqual(e, edges) {
+			t.Fatalf("a refusal writes nothing: %+v %+v", n, e)
 		}
 	}
-	// one call removes the unanchored placement and draws the edge between the node placements
-	_, nodes, edges := s.Snapshot("L")
-	ok("graph/layer/actors/manage", fmt.Sprintf(`{"actorId":"L","items":[{"action":"create","data":{"id":%q,"type":"edge","laIdSource":%d,"laIdTarget":%d}},{"action":"delete","data":{"id":%q,"type":"edge","laId":%d}}]}`,
-		ab, nodes[0].LaID, nodes[1].LaID, ab, edges[0].LaID))
-	if _, _, edges = s.Snapshot("L"); len(edges) != 1 || edges[0].Src != nodes[0].LaID || edges[0].Dst != nodes[1].LaID {
-		t.Fatalf("%+v", edges)
-	}
-	// a node placement taken off the layer takes the edge placements anchored to it
-	ok("graph/layer/actors/manage", fmt.Sprintf(`{"actorId":"L","items":[{"action":"delete","data":{"id":"actor-000002","type":"node","laId":%d}}]}`, nodes[1].LaID))
-	if _, nodes, edges = s.Snapshot("L"); len(nodes) != 1 || len(edges) != 0 {
+	refused("Edge not found: nope", draw("nope", `,"laIdSource":7,"laIdTarget":8`))
+	refused("Wrong edge "+ac+": its target actor "+c+" is not on the layer, place it first.", draw(ac, ""), draw(ac, ""))
+	refused("Wrong edge "+ab+": laIdSource 99 is not on the layer.", draw(ab, `,"laIdSource":99`))
+	refused(fmt.Sprintf("Wrong edge %s: laIdTarget %d is not on the layer.", ab, nodes[1].LaID),
+		item("delete", "node", b, fmt.Sprintf(`,"laId":%d`, nodes[1].LaID)), draw(ab, fmt.Sprintf(`,"laIdTarget":%d`, nodes[1].LaID)))
+	refused("Wrong edge "+ab+": its target actor "+b+" is placed on the layer 2 times, counting the node this request adds: "+
+		"place that node in an earlier call, then send laIdTarget (the laId of one placement).", node(b), draw(ab, ""))
+	ok(manage, request(node(b)))
+	refused("Wrong edge "+ab+": its target actor "+b+" is placed on the layer 2 times, send laIdTarget (the laId of one placement).", draw(ab, ""))
+
+	// one call takes a copy off the layer, with the edge placement anchored to it, and draws the edge
+	// to the copy that stays
+	ok(manage, request(draw(ab, ""), item("delete", "node", b, fmt.Sprintf(`,"laId":%d`, nodes[1].LaID))))
+	_, nodes, edges = s.Snapshot("L")
+	if len(nodes) != 2 || len(edges) != 1 || edges[0].Src != nodes[0].LaID || edges[0].Dst != nodes[1].LaID {
 		t.Fatalf("%+v %+v", nodes, edges)
 	}
 }

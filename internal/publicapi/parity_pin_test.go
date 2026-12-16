@@ -58,6 +58,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"actorPictureObjectClear"`
+		EdgeAnchors struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"edgeAnchors"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -183,6 +187,12 @@ func TestParitySourcePin(t *testing.T) {
 	if source.ActorPictureObjectClear.Source == "" || strings.Join(source.ActorPictureObjectClear.Methods, ",") != "actor/create,actor/update" ||
 		err != nil || actorUpdate.Properties["clearPictureObject"] == nil || actorUpdate.Properties["picture"] == nil {
 		t.Fatalf("actor-picture-object-clear record: %+v (actor/update schema: %v)", source.ActorPictureObjectClear, err)
+	}
+	// graph/layer/actors/manage is re-projected, deliberately and only it, for the anchors sim-api
+	// fills in when a create-edge item leaves them out.
+	if source.EdgeAnchors.Source == "" || strings.Join(source.EdgeAnchors.Methods, ",") != "graph/layer/actors/manage" ||
+		!strings.Contains(string(contracts.Parity), "Without it the server takes the actor's placement when the actor is on the layer exactly once") {
+		t.Fatalf("edge-anchors record: %+v", source.EdgeAnchors)
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
 	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)

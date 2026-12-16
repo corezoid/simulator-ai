@@ -3295,11 +3295,11 @@
            "type": "integer"
           },
           "laIdSource": {
-           "description": "Placement id (laId) of the edge's source actor on this layer (create edge). Send both ends: an edge placement without them is not drawn by the current graph editor",
+           "description": "Placement id (laId) of the edge's source actor on this layer (create edge). Without it the server takes the actor's placement when the actor is on the layer exactly once, counting the creates and deletes of this request; otherwise the whole call fails with invalidParams",
            "type": "integer"
           },
           "laIdTarget": {
-           "description": "Placement id (laId) of the edge's target actor on this layer (create edge)",
+           "description": "Placement id (laId) of the edge's target actor on this layer (create edge). Without it, resolved as laIdSource is",
            "type": "integer"
           },
           "layerSettings": {
