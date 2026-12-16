@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Release process: a production hotfix no longer needs main's branch protection lifted. The required Develop only
+  check admits a same-repository `hotfix/*` PR into main when it starts from main or the latest tag, brings no
+  develop commit (cherry-picks pass), main carries no unreleased develop work, and its head is at the next patch
+  version with a CHANGELOG section; sim-deploy `github hotfix` then tags, publishes and opens the back-merge PR
+  (docs/release.md, Production hotfix). The non-required Branch policy no longer admits `release/*` into main.
+
 - Actor avatar from the AI Console: `actor_update` takes `picture` (the fileName of an image stored in the
   workspace, e.g. another actor's avatar; `""` removes it) and `clearPictureObject` (`actor/create`
   and `actor/update` re-pinned at sim-api develop `2e34b1c8`, pong/sim-api!695, where `picture` is described as
