@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-- `layer_placements_manage`: `laIdSource` and `laIdTarget` of a create-edge item are optional.
-  `graph/layer/actors/manage` now fills in a missing anchor when that end's actor is on the layer
+- `layer_placements_manage` no longer refuses a create-edge item that lacks `laIdSource` or `laIdTarget`: it goes
+  to sim-api. `graph/layer/actors/manage` can now fill in a missing anchor, when that end's actor is on the layer
   exactly once (the creates and deletes of the same call counted) and returns it in `edges`, or refuses the whole
   call with `invalidParams` naming the edge and the end. The graph skill says when an anchor may be left out and what
   to do on each refusal. The anchor descriptions of the method are re-projected (record `edgeAnchors`).
