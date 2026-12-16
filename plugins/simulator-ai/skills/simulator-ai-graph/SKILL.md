@@ -276,10 +276,11 @@ check the other edges the same way before you resend):
 | `laIdSource\|laIdTarget <N> is not on the layer` | the `laId` is stale, of another layer, or deleted by this call: read the current one (`layer_element_exist`) or leave the anchor out |
 
 A sent `laId` is only checked to be on the layer, not to be that end's actor: swapped ids draw a wrong
-line. `layer_placements_create` always needs both anchors. An edge placement stored earlier without them
-(`layer_edges_list` shows no `laIdSource`/`laIdTarget`) is counted but not drawn: in one call, create
-the edge again and delete the old placement by its `laId`; when an end's actor is no longer on the
-layer, only delete the old placement (never put the actor back for it).
+line. `layer_placements_create` always needs both anchors. An edge placement without them
+(`layer_edges_list` shows no `laIdSource`/`laIdTarget`; stored before this rule or by the previous
+API, which still accepts such edges) is counted but not drawn: in one call, create the edge again and
+delete the old placement by its `laId`; when an end's actor is no longer on the layer, only delete
+the old placement (never put the actor back for it).
 
 **Gantt keys.** The Graph Editor's Gantt view keeps four keys in a placement's `layerSettings`, and
 `layer_placements_list` / `layer_actors_search` return them: `baseline {startDate, endDate}` (unix
