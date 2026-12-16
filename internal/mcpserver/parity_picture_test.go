@@ -19,6 +19,9 @@ func TestActorPictureWritten(t *testing.T) {
 		{"actor_update", `{"actorId":"a1","picture":"https://cdn.example.com/logo.png"}`, `"picture":"https://cdn.example.com/logo.png"`},
 		{"actor_update", `{"actorId":"a1","picture":"Ab12cd.png:large"}`, `"picture":"Ab12cd.png:large"`},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"data:image/png;base64,AAAA","type":"napkin"}}`, `"type":"napkin"`},
+		// A pictureObject copied from another actor as legacy stores it: sizes as strings, the
+		// editor's file beside img.
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":"120","height":80,"file":"x"}}`, `"width":"120"`},
 		// The avatar written into pictureObject is removed, as no tool could before.
 		{"actor_update", `{"actorId":"a1","clearPictureObject":true,"picture":"f.png"}`, `"clearPictureObject":true`},
 	} {
@@ -42,9 +45,16 @@ func TestActorPictureRefused(t *testing.T) {
 	for _, tc := range []struct{ tool, args, says string }{
 		{"actor_update", `{"actorId":"a1","picture":"data:image/png;base64,AAAA"}`, "actor_picture_upload"},
 		{"actor_update", `{"actorId":"a1","picture":" JavaScript:alert(1)"}`, "actor_picture_set_from_url"},
-		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":"100"}}`, "numbers"},
-		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","height":null}}`, "numbers"},
-		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","type":"avatar"}}`, "image or napkin"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","height":null}}`, "positive numbers"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","type":"avatar"}}`, "type napkin"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"https://cdn.example.com/a.png"}}`, "a stored fileName (type image)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"//cdn.example.com/a.png","type":"image"}}`, "a stored fileName (type image)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"data:image/png;base64,AAAA"}}`, "a stored fileName (type image)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","type":"napkin"}}`, "data:image URL (type napkin)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":0}}`, "positive numbers"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","height":"tall"}}`, "positive numbers"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"  "}}`, "clearPictureObject removes it"},
+		{"actor_update", `{"actorId":"a1","picture":"   "}`, "stored in the workspace"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{}}`, "clearPictureObject removes it"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"picture":"f.png"}}`, "to set the avatar send picture"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","picture":"f.png"}}`, "to set the avatar send picture"},

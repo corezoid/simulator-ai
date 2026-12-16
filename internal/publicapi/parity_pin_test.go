@@ -54,6 +54,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"layerCursor"`
+		ActorPictureObjectClear struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"actorPictureObjectClear"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -166,6 +170,19 @@ func TestParitySourcePin(t *testing.T) {
 		if err != nil || in.Properties["cursor"] == nil || in.Properties["offset"] == nil {
 			t.Errorf("%s input has no cursor (%v)", method, err)
 		}
+	}
+	// actor/update is re-projected, deliberately and only it, for clearPictureObject (the console
+	// repairs an actor whose avatar was written into pictureObject).
+	var actorUpdate struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	schema, err = contracts.ParityInputSchema("actor/update")
+	if err == nil {
+		err = json.Unmarshal(schema, &actorUpdate)
+	}
+	if source.ActorPictureObjectClear.Source == "" || strings.Join(source.ActorPictureObjectClear.Methods, ",") != "actor/update" ||
+		err != nil || actorUpdate.Properties["clearPictureObject"] == nil || actorUpdate.Properties["picture"] == nil {
+		t.Fatalf("actor-picture-object-clear record: %+v (actor/update schema: %v)", source.ActorPictureObjectClear, err)
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
 	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)
