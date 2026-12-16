@@ -17,7 +17,7 @@ The release tag is vX.Y.Z; no environment branches and no per-PR version bumps.
 3. Pre consumes that exact commit for both binary and skills. Test backend compatibility
    with supported old desktop plugins, the candidate, and the previous backend for rollback.
 4. Production verifies the pre candidate before backend rollout, on fresh CI: govulncheck depends on the
-   advisory database, so a check run of that SHA older than six hours (typically the push run from the
+   advisory database, so a check run of that SHA created more than six hours earlier (typically the push run from the
    pre freeze) is run again on main, and a failure stops the release before any tag. Afterwards the release automation refuses
    publication if main moved, verifies its already-prepared version, tags it and publishes the
    checked draft. It never commits metadata to main or incorporates later develop changes.
@@ -98,6 +98,15 @@ stays on: the required Develop only check admits a same-repository `hotfix/*` PR
 - the PR head carries the next patch version `X.Y.Z+1` in `internal/version/version.go` and the Claude, Codex
   and Kiro `plugin.json` manifests, and a `## [X.Y.Z+1]` CHANGELOG section.
 
+The check reads commits, not content: a cherry-pick of a large develop range, or a `git merge --squash develop`,
+passes it and is a review matter. A green check is not re-run when develop changes; main moving re-runs it
+through the strict up-to-date rule.
+
+It applies while main is the production tag (plus hotfix commits): from the weekly release until the next
+promotion freezes a new candidate on main. While a candidate is frozen there, a hotfix through main would ship
+that candidate, so the check refuses; release the candidate with the train first, or fix on develop and rerun
+prerelease.
+
 Gate runs as for every PR. Steps:
 
 1. `git switch -c hotfix/<name> vX.Y.Z` (main is that tag after a release).
@@ -106,10 +115,11 @@ Gate runs as for every PR. Steps:
    CHANGELOG section above the released one. `[Unreleased]` stays as it is.
 3. Open the PR into main and merge it with a merge commit once Develop only and Gate pass.
 4. Run sim-deploy `github hotfix` (dry run first). It verifies that main is the latest tag plus non-develop commits
-   at the next patch version, requires CI of main's exact SHA that started within six hours (otherwise it
+   at the next patch version, requires CI of main's exact SHA created within six hours (otherwise it
    dispatches `check.yml` on main), tags main `vX.Y.Z+1`, waits for Release, publishes the draft, and opens
    `hotfix/back-merge-vX.Y.Z+1` → develop. Run it before the back-merge: once develop contains the hotfix
-   commits, main no longer looks like a hotfix and the command refuses to tag.
+   commits, main no longer looks like a hotfix and the command refuses to tag. Do not merge the hotfix branch
+   into develop yourself.
 5. Back-merge: resolve conflicts on that branch if any (CHANGELOG, version files: keep develop's `[Unreleased]`
    and the released `[X.Y.Z+1]` section) and merge the PR into develop with a merge commit, not a squash,
    so develop contains the tag and the next prerelease computes the next minor from it.

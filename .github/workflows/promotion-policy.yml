@@ -83,11 +83,14 @@ jobs:
           for file in plugins/simulator-ai/.claude-plugin/plugin.json \
             plugins/simulator-ai/.codex-plugin/plugin.json plugins/simulator-ai/plugin.json; do
             version=$(git show "$HEAD_SHA:$file" | jq -r .version)
-            [ "$version" = "$next" ] || fail "$file is $version; a hotfix of $tag needs $next"
+            # PR content: never echo it raw into a workflow command.
+            [ "$version" = "$next" ] || fail "$file is $(tr -cd '0-9A-Za-z.+-' <<<"$version"); a hotfix of $tag needs $next"
           done
           source=$(git show "$HEAD_SHA:internal/version/version.go")
           grep -qx "const Current = \"$next\"" <<<"$source" ||
             fail "internal/version/version.go needs Current = \"$next\""
-          changelog=$(git show "$HEAD_SHA:CHANGELOG.md")
-          grep -qF "## [$next]" <<<"$changelog" || fail "CHANGELOG.md needs a ## [$next] section"
+          # A heading at the start of a line, as release.yml reads the release notes.
+          git show "$HEAD_SHA:CHANGELOG.md" >changelog.md
+          awk -v h="## [$next]" 'index($0, h) == 1 { found = 1 } END { exit !found }' changelog.md ||
+            fail "CHANGELOG.md needs a ## [$next] section"
           echo "Hotfix $next of $tag: $(git rev-list --count "origin/main..$HEAD_SHA") commits, none from develop"
