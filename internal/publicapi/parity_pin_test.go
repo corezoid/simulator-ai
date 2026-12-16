@@ -180,7 +180,7 @@ func TestParitySourcePin(t *testing.T) {
 	if err == nil {
 		err = json.Unmarshal(schema, &actorUpdate)
 	}
-	if source.ActorPictureObjectClear.Source == "" || strings.Join(source.ActorPictureObjectClear.Methods, ",") != "actor/update" ||
+	if source.ActorPictureObjectClear.Source == "" || strings.Join(source.ActorPictureObjectClear.Methods, ",") != "actor/create,actor/update" ||
 		err != nil || actorUpdate.Properties["clearPictureObject"] == nil || actorUpdate.Properties["picture"] == nil {
 		t.Fatalf("actor-picture-object-clear record: %+v (actor/update schema: %v)", source.ActorPictureObjectClear, err)
 	}

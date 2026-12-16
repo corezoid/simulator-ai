@@ -39,7 +39,7 @@
      "name": "picture",
      "required": false,
      "schema": {
-      "description": "Picture/image URL",
+      "description": "Avatar: the stored file name (from an upload or another actor's picture), not a web address; empty removes it",
       "type": "string"
      }
     },
@@ -448,7 +448,7 @@
      "name": "picture",
      "required": false,
      "schema": {
-      "description": "Picture/image URL",
+      "description": "Avatar: the stored file name (from an upload or another actor's picture), not a web address; empty removes it",
       "type": "string"
      }
     },

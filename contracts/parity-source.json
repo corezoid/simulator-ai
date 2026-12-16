@@ -1,11 +1,12 @@
 {
  "actorPictureObjectClear": {
-  "source": "sim-api bugfix/actor-picture-object-clear 662b41ea (actor/update clearPictureObject), internal/server/testdata/public-openrpc.json",
-  "documentSha256": "74dee5dda57a0d171b23b2b9ba6f52fc2179dbec4a298a5eb1dc81fb75931b9b",
+  "source": "sim-api develop 2e34b1c8 (actor/update clearPictureObject, picture described as a stored file name; pong/sim-api!695), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "81ebeea25c107d7c25ed6a0fbe9f3f7170b746b7de0f1335ce5feb72ee942408",
   "methods": [
+   "actor/create",
    "actor/update"
   ],
-  "note": "Only this method is projected from this document; the next whole-projection re-pin from develop drops this record."
+  "note": "Only these methods are projected from this document; the next whole-projection re-pin from develop drops this record."
  },
  "aiDialogs": {
   "source": "sim-api develop cf12b49c (AI Console knowledge base), internal/server/testdata/public-openrpc.json",
