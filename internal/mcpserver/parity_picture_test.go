@@ -14,9 +14,9 @@ func TestActorPictureWritten(t *testing.T) {
 		{"actor_update", `{"actorId":"a1","picture":"/static/connectors/stripe.png"}`, `"picture":"/static/connectors/stripe.png"`},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":100,"height":80,"type":"image"}}`, `"pictureObject":{"height":80,"img":"f.png","type":"image","width":100}`},
 		{"actor_create", `{"formId":5,"title":"T","picture":"f.png"}`, `"picture":"f.png"`},
-		// Another actor's avatar copied as it is stored: an external address, and a stored name
-		// whose extension holds a colon, are shown by every reader.
-		{"actor_update", `{"actorId":"a1","picture":"https://cdn.example.com/logo.png"}`, `"picture":"https://cdn.example.com/logo.png"`},
+		// Another actor's avatar copied as it is stored: a random id with no extension, and a name
+		// whose extension holds a colon, as legacy stores some.
+		{"actor_update", `{"actorId":"a1","picture":"cW7oeeyb3IhPBMMZdFqnB6Xg"}`, `"picture":"cW7oeeyb3IhPBMMZdFqnB6Xg"`},
 		{"actor_update", `{"actorId":"a1","picture":"Ab12cd.png:large"}`, `"picture":"Ab12cd.png:large"`},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"data:image/png;base64,AAAA","type":"napkin"}}`, `"type":"napkin"`},
 		// A pictureObject copied from another actor as legacy stores it: sizes as strings, the
@@ -45,6 +45,15 @@ func TestActorPictureRefused(t *testing.T) {
 	for _, tc := range []struct{ tool, args, says string }{
 		{"actor_update", `{"actorId":"a1","picture":"data:image/png;base64,AAAA"}`, "actor_picture_upload"},
 		{"actor_update", `{"actorId":"a1","picture":" JavaScript:alert(1)"}`, "actor_picture_set_from_url"},
+		// Legacy shows an avatar as /download/<picture>: an address there is a broken image.
+		{"actor_update", `{"actorId":"a1","picture":"https://cdn.example.com/logo.png"}`, "actor_picture_set_from_url"},
+		{"actor_update", `{"actorId":"a1","picture":"//cdn.example.com/logo.png"}`, "console-full tools"},
+		{"actor_update", `{"actorId":"a1","picture":"/uploads/logo.png"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","picture":"<svg xmlns='http://www.w3.org/2000/svg'/>"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","picture":"` + strings.Repeat("iVBORw0KGgo", 100) + `"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","picture":"f.png "}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"/static/x.png"}}`, "a stored fileName (type image)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":" f.png"}}`, "a stored fileName (type image)"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","height":null}}`, "positive numbers"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","type":"avatar"}}`, "type napkin"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"https://cdn.example.com/a.png"}}`, "a stored fileName (type image)"},

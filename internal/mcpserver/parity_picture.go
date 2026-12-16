@@ -25,29 +25,39 @@ var pictureNote = map[string]string{
 // temporary upload some stored objects still carry, so a copied pictureObject keeps it.
 var pictureObjectKeys = map[string]bool{"img": true, "width": true, "height": true, "type": true, "file": true}
 
-// pictureInline matches a picture that holds the image itself or a script rather than naming
-// it: no reader shows it (a stored fileName, a /static path or an http(s) address are shown).
-var pictureInline = regexp.MustCompile(`(?i)^\s*(?:data|blob|javascript|vbscript|file):`)
+// pictureAddress matches a picture that is not a stored file name: an address or inline image data
+// (https:, //, data:, blob:, javascript: …). Legacy shows an actor's avatar as
+// /api/1.0/download/<picture> whatever it holds (pong-front-end graphHelpers.makeActorPictureBase,
+// ActorCardView), so on its graph and card such a picture is a broken image; an image on the web
+// becomes a stored file with actor_picture_set_from_url.
+var pictureAddress = regexp.MustCompile(`(?i)^(?:[a-z][a-z\d+.\-]*://|//|(?:data|blob|javascript|vbscript|file):)`)
 
-// imgAddress matches an img that is an address, not a stored fileName: legacy draws every img but a
-// napkin's as /download/<img>, so such an img draws broken. A stored name may hold a colon
-// (Ab12.png:large), hence no bare-scheme match.
-var imgAddress = regexp.MustCompile(`(?i)^\s*(?:[a-z][a-z\d+.\-]*://|//|(?:data|blob|javascript|vbscript|file):)`)
+// pictureNotName matches what no stored file name holds: white space, markup or quotes (an inline
+// <svg>, raw text).
+var pictureNotName = regexp.MustCompile(`[\s<>"'` + "`" + `]`)
+
+// maxPictureName bounds a picture: a stored name is a random id of a couple of hundred characters at
+// most; raw base64 image bytes are thousands.
+const maxPictureName = 1024
+
+// imgAddress matches an img that is not a stored fileName: an address, or a root path. Legacy draws
+// every img but a napkin's as /download/<img>, so such an img draws broken. A stored name may hold
+// a colon (Ab12.png:large), hence no bare-scheme match.
+var imgAddress = regexp.MustCompile(`(?i)^(?:[a-z][a-z\d+.\-]*://|/|(?:data|blob|javascript|vbscript|file):)`)
 
 var (
-	errPictureName = errors.New("picture must be the fileName of an image stored in the workspace (as actor_get returns it), or \"\" to remove the avatar; for an image on the web use actor_picture_set_from_url, for bytes actor_picture_upload")
+	errPictureName = errors.New("picture must be the fileName of an image stored in the workspace (as actor_get returns it), or \"\" to remove the avatar; an image on the web or in a file becomes one with actor_picture_set_from_url or actor_picture_upload (console-full tools)")
 	errPictureObj  = errors.New("pictureObject is not the avatar: it draws the actor on a graph as {img, width, height, type}: img a stored fileName (type image) or a data:image URL (type napkin), width and height positive numbers; clearPictureObject removes it; to set the avatar send picture")
 )
 
 // pictureChecked refuses what the web apps would not show before actor/create or actor/update
-// writes it: a picture that is blank or holds the image inline (data:, blob:…), and a
-// pictureObject legacy draws broken — the avatar written into pictureObject.picture, an img that
-// is an address, other keys or values of another type.
+// writes it: a picture that is not a stored file name (an address, inline image data, markup,
+// blank or padded), and a pictureObject legacy draws broken — the avatar written into
+// pictureObject.picture, an img that is an address, other keys or values of another type.
 func pictureChecked(ctx context.Context, c *publicapi.Client, method string, args, _ map[string]json.RawMessage) (json.RawMessage, error) {
 	if raw, ok := args["picture"]; ok {
 		var name *string
-		if json.Unmarshal(raw, &name) != nil || name == nil || pictureInline.MatchString(*name) ||
-			(*name != "" && strings.TrimSpace(*name) == "") {
+		if json.Unmarshal(raw, &name) != nil || name == nil || !storedPictureName(*name) {
 			return nil, errPictureName
 		}
 	}
@@ -55,6 +65,20 @@ func pictureChecked(ctx context.Context, c *publicapi.Client, method string, arg
 		return nil, errPictureObj
 	}
 	return c.Pass(ctx, method, args)
+}
+
+// storedPictureName says whether picture can be a file name the workspace stores (a random id or a
+// dated path, with an extension or none), a /static/ path the platform serves (legacy shows any
+// picture holding "static" as it is), or "" (no avatar).
+func storedPictureName(picture string) bool {
+	if picture == "" {
+		return true
+	}
+	if strings.HasPrefix(picture, "/") && !strings.HasPrefix(picture, "/static/") {
+		return false
+	}
+	return len(picture) <= maxPictureName && !pictureAddress.MatchString(picture) &&
+		!pictureNotName.MatchString(picture)
 }
 
 // drawablePicture says whether a pictureObject is one legacy and the graph editor draw.
@@ -69,7 +93,7 @@ func drawablePicture(raw json.RawMessage) bool {
 		}
 	}
 	var img, kind string
-	if json.Unmarshal(obj["img"], &img) != nil || strings.TrimSpace(img) == "" {
+	if json.Unmarshal(obj["img"], &img) != nil || img == "" || strings.TrimSpace(img) != img {
 		return false
 	}
 	if v, ok := obj["type"]; ok && json.Unmarshal(v, &kind) != nil {

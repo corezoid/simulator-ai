@@ -92,10 +92,10 @@ it. Closing a hole on a layer with a real actor is `hole_close` (`simulator-ai-g
   (`replaceEmpty` replaces the whole object). Send `[]` to clear a multi-value field; an actor
   field cleared or changed this way also drops the edges to the actors it no longer names. `ref`
   can be set or changed later.
-- **Avatar** = `picture`: the fileName of an image stored in the workspace (or an image address
-  already stored that way), which the card and the graph node show. New image:
-  `actor_picture_upload` (bytes) or `actor_picture_set_from_url` (a web address), both in
-  `console-full`. Same avatar as
+- **Avatar** = `picture`: the fileName of an image stored in the workspace, which the card and the
+  graph node show. A web address is refused there (the legacy app would show it broken): a new
+  image goes through `actor_picture_upload` (bytes) or `actor_picture_set_from_url` (a web
+  address), both in `console-full`, which store it and set `picture`. Same avatar as
   another actor: read its `picture` (`actor_get`, `fields: ["picture"]`) and send it as
   `actor_update {actorId, picture}`, no re-upload; `picture: ""` removes it.
   `pictureObject` is not the avatar: it draws the actor on a graph as a sized picture
