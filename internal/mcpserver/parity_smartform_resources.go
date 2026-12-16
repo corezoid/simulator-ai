@@ -11,7 +11,7 @@ var smartFormResourceTools = []parityTool{
 		"each list at most 200 (truncated). env develop (default) or production; source checks a draft without storing it. Run it before a release. Needs Modify."},
 	{Name: "smart_form_resources_resolve", Method: "application/resources/resolve", Description: "Resolve a Smart Form's $resources paths as page/render substitutes them (actorId is the appId): " +
 		"values {path: id, ref or null} for every member key (an account template's numeric id, an actor's uuid), every key.ref, and each path asked in paths " +
-		"(key.layers.<ref>: a layer, when the member's actor is a graph; key.actors.<ref>: an actor of a template member). null: it does not resolve. env and source as in smart_form_resources_check."},
+		"(key.layers.<ref>: a layer, when the member's actor is a graph; key.actors.<ref>: an actor of a template member). null: it does not resolve. env and source as in smart_form_resources_check. Needs Modify."},
 	{Name: "smart_form_resources_recreate", Method: "application/resources/recreate", Description: "Bring back deleted members of a Smart Form's resources file (keys; account templates and actors, not nested Smart Forms) " +
 		"by importing them from the archive of one of its releases (releaseId from recreatableFrom of smart_form_resources_check; its archive must be ready). " +
 		"Queues an import task: follow it with task_get. A template that still exists by ref is kept. The new entities get new ids: check then reports them staleId " +
@@ -40,7 +40,8 @@ var smartFormResourceTools = []parityTool{
 	{Name: "smart_form_upgrade", Method: "application/upgrade", Destructive: true, Description: "PROVISIONAL (sim-api P5: its params may still change). Update an installed CDU v2 Smart Form (actorId) " +
 		"in place from a newer .graph archive (fileName from graph_file_upload): the archive root's production env is synced into the form's develop env, file ids and history kept; " +
 		"release it with smart_form_release once the import task (task_get) completes. Check first with smart_form_install_preview {fileName, actorId}: rootMatches. Members are matched " +
-		"by ref: strategy reuse (default), replace (a copy), error or update (overwrites a reused template's fields); dataPolicy keep or overwrite (required: ask the user) decides " +
+		"by ref: strategy update (overwrites the existing template's fields; pass it for the form's own members, as the editor does), reuse, replace (a copy) or error; an absent " +
+		"member takes the install default (onInstall copy: a new, empty copy on every upgrade). dataPolicy keep or overwrite (required: ask the user) decides " +
 		"whether update also overwrites the data of the actors of actors members. Nested Smart Forms missing here are not created: install them first. Refused for a CDU v1 form and one " +
 		"managed by remote deploy. Name what changes and get the user's yes first."},
 }

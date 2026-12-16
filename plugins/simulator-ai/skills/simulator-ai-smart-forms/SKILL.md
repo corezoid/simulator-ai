@@ -422,7 +422,11 @@ a version or says what changed.
 **Install from an archive.** The user gives you the archive (another workspace's release archive):
 `graph_file_upload {content, fileName: "<name>.graph"}`, then `smart_form_install_preview
 {fileName}` and show them the root form, its release, what it needs (`requires.corezoid`) and each
-item that already exists here (`existing`) with its default strategy. Several roots answer
+item that already exists here (`existing`) with its default strategy. Strategies per existing item
+(`members: [{type, id or ref, strategy}]`): `reuse` keeps the one here ("Use existing"), `replace`
+installs a copy under a new ref ("Install a copy"), `error` refuses the install if it exists. Left
+out, an item takes its member's `onInstall` (`copy` → `replace`, otherwise `reuse`); the root form is
+always created anew. Several roots answer
 `candidates`: ask which, and pass its `rootRef`. Then `smart_form_install {fileName, ref, title,
 members?, authorize?, sharedWith?}` with the user's choices; it queues an import task (`task_get`).
 `authorize` lets the listed forms' Corezoid processes call the API with the installer's session:
@@ -431,7 +435,9 @@ than an archive is `smart_form_create`.
 
 **Upgrade (provisional, sim-api P5: its parameters may still change).** To bring a newer archive of
 an installed form: `smart_form_install_preview {fileName, actorId}` (check `rootMatches`), then
-`smart_form_upgrade {actorId, fileName, dataPolicy, members?}`. It syncs the archive into
+`smart_form_upgrade {actorId, fileName, dataPolicy, members}` with `strategy: "update"` for each
+existing item, as the editor's "Update from file…" does — left out, an item marked `onInstall: copy`
+is installed as a new, empty copy on every upgrade. It syncs the archive into
 **develop** (production is untouched until you release it); ask the user for `dataPolicy` (`keep`
 or `overwrite` the data of the actors of `actors` members on `update`). Get their yes first.
 
