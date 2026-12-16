@@ -3,10 +3,13 @@
 ## [Unreleased]
 
 - Actor avatar from the AI Console: `actor_update` takes `picture` (the fileName of an image stored in the
-  workspace, e.g. another actor's avatar; `""` removes it), and `actor_create` / `actor_update` describe `picture`
-  as the avatar and `pictureObject` as the graph picture. A `picture` that is a URL, or a `pictureObject` without
-  `img` or with other keys (the avatar written into `pictureObject.picture`, which no app shows), is refused with
-  a hint before the call. The actors skill says how to set, copy and remove an avatar.
+  workspace, e.g. another actor's avatar; `""` removes it) and `clearPictureObject` (sim-api
+  `bugfix/actor-picture-object-clear`, `actor/update` re-pinned at `662b41ea`; re-pin to develop once it merges),
+  and `actor_create` / `actor_update` describe `picture` as the avatar and `pictureObject` as the graph picture. A
+  `picture` that holds the image inline (`data:`, `blob:`…), or a `pictureObject` without `img`, with other keys or
+  with values of another type (the avatar written into `pictureObject.picture`, which the legacy graph draws
+  broken), is refused with a hint before the call. The actors skill says how to set, copy and remove an avatar
+  and how to repair an avatar written into `pictureObject`.
 
 - Smart Form resources (sim-api `feature/smart-form-resources`, pinned at `38001299`; re-pin to develop once it
   merges): `console-full` gains `smart_form_resources_check`, `smart_form_resources_resolve` and

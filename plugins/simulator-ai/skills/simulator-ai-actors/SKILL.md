@@ -92,12 +92,15 @@ it. Closing a hole on a layer with a real actor is `hole_close` (`simulator-ai-g
   (`replaceEmpty` replaces the whole object). Send `[]` to clear a multi-value field; an actor
   field cleared or changed this way also drops the edges to the actors it no longer names. `ref`
   can be set or changed later.
-- **Avatar** = `picture`: the fileName of an image stored in the workspace, which the card and the
-  graph node show. New image: `actor_picture_upload` (bytes) or `actor_picture_set_from_url` (a web
-  address). Same avatar as another actor: read its `picture` (`actor_get`, `fields: ["picture"]`)
-  and send it as `actor_update {actorId, picture}`, no re-upload; `picture: ""` removes it.
+- **Avatar** = `picture`: the fileName of an image stored in the workspace (or an image address
+  already stored that way), which the card and the graph node show. New image:
+  `actor_picture_upload` (bytes) or `actor_picture_set_from_url` (a web address). Same avatar as
+  another actor: read its `picture` (`actor_get`, `fields: ["picture"]`) and send it as
+  `actor_update {actorId, picture}`, no re-upload; `picture: ""` removes it.
   `pictureObject` is not the avatar: it draws the actor on a graph as a sized picture
-  (`{img, width, height, type}`), and a `pictureObject` without `img` or with other keys is refused.
+  (`{img, width, height, type}`), and one without `img` or with other keys is refused. An actor
+  whose avatar was written into `pictureObject` (e.g. `pictureObject.picture`) shows as a broken
+  picture in the legacy graph: fix it with `actor_update {actorId, picture, clearPictureObject: true}`.
 - `actor_status_update {actorId, status}` sets verified, pending, rejected, ...
 - `actor_delete {actorId}` moves the actor to the trash with its placements and links. Confirm
   with the user first.

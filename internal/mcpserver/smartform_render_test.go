@@ -125,9 +125,9 @@ func TestSmartFormSchemaBudgets(t *testing.T) {
 		// +256 B: accounts_list and access_rules_get/save carry the triggers group tag (CE-16397, +33 B).
 		// +768 B: smart_form_release title/description and the release archive, corezoid_project_get
 		// embeddable (Smart Form resources, +544 B).
-		// +256 B: actor_update takes picture, and actor_create/actor_update say which picture key is the
-		// avatar (console avatars, +344 B).
-		{"console catalog", size("console"), 108<<10 + 1792},
+		// +512 B: actor_update takes picture and clearPictureObject, and actor_create/actor_update say
+		// which picture key is the avatar (console avatars, +494 B).
+		{"console catalog", size("console"), 108<<10 + 2048},
 	} {
 		t.Logf("%s: %d bytes", tc.what, tc.got)
 		if tc.got > tc.budget {

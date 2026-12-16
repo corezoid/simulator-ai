@@ -14,6 +14,13 @@ func TestActorPictureWritten(t *testing.T) {
 		{"actor_update", `{"actorId":"a1","picture":"/static/connectors/stripe.png"}`, `"picture":"/static/connectors/stripe.png"`},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":100,"height":80,"type":"image"}}`, `"pictureObject":{"height":80,"img":"f.png","type":"image","width":100}`},
 		{"actor_create", `{"formId":5,"title":"T","picture":"f.png"}`, `"picture":"f.png"`},
+		// Another actor's avatar copied as it is stored: an external address, and a stored name
+		// whose extension holds a colon, are shown by every reader.
+		{"actor_update", `{"actorId":"a1","picture":"https://cdn.example.com/logo.png"}`, `"picture":"https://cdn.example.com/logo.png"`},
+		{"actor_update", `{"actorId":"a1","picture":"Ab12cd.png:large"}`, `"picture":"Ab12cd.png:large"`},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"data:image/png;base64,AAAA","type":"napkin"}}`, `"type":"napkin"`},
+		// The avatar written into pictureObject is removed, as no tool could before.
+		{"actor_update", `{"actorId":"a1","clearPictureObject":true,"picture":"f.png"}`, `"clearPictureObject":true`},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
 			send, calls := consoleServer(t, nil)
@@ -29,13 +36,16 @@ func TestActorPictureWritten(t *testing.T) {
 	}
 }
 
-// What no app shows is refused before the call: a URL as picture, and the avatar written into
-// pictureObject (no img, or keys other than img, width, height and type).
+// What no app shows is refused before the call: a picture that is not a string or holds the image
+// inline, and the avatar written into pictureObject (no img, other keys or values of another type).
 func TestActorPictureRefused(t *testing.T) {
 	for _, tc := range []struct{ tool, args, says string }{
-		{"actor_update", `{"actorId":"a1","picture":"https://example.com/a.png"}`, "actor_picture_set_from_url"},
 		{"actor_update", `{"actorId":"a1","picture":"data:image/png;base64,AAAA"}`, "actor_picture_upload"},
-		{"actor_update", `{"actorId":"a1","picture":"//cdn.example.com/a.png"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","picture":" JavaScript:alert(1)"}`, "actor_picture_set_from_url"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","width":"100"}}`, "numbers"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","height":null}}`, "numbers"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","type":"avatar"}}`, "image or napkin"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{}}`, "clearPictureObject removes it"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"picture":"f.png"}}`, "to set the avatar send picture"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"f.png","picture":"f.png"}}`, "to set the avatar send picture"},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":""}}`, "img"},

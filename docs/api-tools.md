@@ -160,7 +160,7 @@ system-only in sim-api and not tools. A trigger by template field for every acto
 | --- | --- |
 | `layer_edge_settings_save` (an edge's line style, width, colour, label on one layer) | `graph/layer/edge_settings/save` |
 | `actor_picture_upload` [uploadActorPicture] (PNG, JPEG, GIF or WebP; no SVG) | HTTP `POST /api/2.0/rest/upload` (attached to nothing) + `actor/update` `picture` = its fileName, as the web app writes |
-| `actor_update` / `actor_create` `picture` (an avatar already stored: copy another actor's, or `""` to remove it) | `actor/update` · `actor/create` `picture`; a URL as `picture`, or a `pictureObject` without `img` or with keys other than `img`, `width`, `height`, `type`, is refused before the call |
+| `actor_update` / `actor_create` `picture` (an avatar already stored: copy another actor's, or `""` to remove it) · `actor_update` `clearPictureObject` (remove the graph picture) | `actor/update` · `actor/create` `picture` / `clearPictureObject`; a `picture` that holds the image inline (`data:`, `blob:`…), or a `pictureObject` without `img`, with keys other than `img`, `width`, `height`, `type` or with values of another type, is refused before the call |
 | `actor_picture_set_from_url` (a logo or avatar found on the web) | `actor/picture/set_from_url` {actorId, url}: sim-api downloads it behind its SSRF guard, sniffs png/jpeg/gif/webp, stores it as an upload of the workspace and sets `picture`, as the web app writes |
 | `graph_export_create` [exportGraph] · `graph_import_create` [importGraph] (no Corezoid `scripts`) | `task/export/create` · `task/import/create` |
 

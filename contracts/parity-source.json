@@ -102,5 +102,13 @@
    "trigger/calls/resend"
   ],
   "note": "Only these methods are projected from this document; the next whole-projection re-pin from develop drops this record."
+ },
+ "actorPictureObjectClear": {
+  "source": "sim-api bugfix/actor-picture-object-clear 662b41ea (actor/update clearPictureObject), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "74dee5dda57a0d171b23b2b9ba6f52fc2179dbec4a298a5eb1dc81fb75931b9b",
+  "methods": [
+   "actor/update"
+  ],
+  "note": "Only this method is projected from this document; the next whole-projection re-pin from develop drops this record."
  }
 }

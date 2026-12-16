@@ -604,6 +604,14 @@
      }
     },
     {
+     "name": "clearPictureObject",
+     "required": false,
+     "schema": {
+      "description": "Remove the picture the actor is drawn as on a graph (pictureObject); wins over pictureObject. Its avatar is picture",
+      "type": "boolean"
+     }
+    },
+    {
      "name": "formId",
      "required": false,
      "schema": {
