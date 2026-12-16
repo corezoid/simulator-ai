@@ -18,6 +18,7 @@ func TestActorPictureWritten(t *testing.T) {
 		// whose extension holds a colon, as legacy stores some.
 		{"actor_update", `{"actorId":"a1","picture":"cW7oeeyb3IhPBMMZdFqnB6Xg"}`, `"picture":"cW7oeeyb3IhPBMMZdFqnB6Xg"`},
 		{"actor_update", `{"actorId":"a1","picture":"Ab12cd.png:large"}`, `"picture":"Ab12cd.png:large"`},
+		{"actor_update", `{"actorId":"a1","picture":"Ab12cd. Smith photo"}`, `"picture":"Ab12cd. Smith photo"`},
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"data:image/png;base64,AAAA","type":"napkin"}}`, `"type":"napkin"`},
 		// A pictureObject copied from another actor as legacy stores it: sizes as strings, the
 		// editor's file beside img.
@@ -70,6 +71,9 @@ func TestActorPictureRefused(t *testing.T) {
 		{"actor_update", `{"actorId":"a1","pictureObject":{"img":""}}`, "img"},
 		{"actor_create", `{"formId":5,"title":"T","pictureObject":{"picture":"f.png"}}`, "to set the avatar send picture"},
 		{"actor_create", `{"formId":5,"title":"T","picture":"blob:x"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","picture":"Ab12\u00a0cd.png"}`, "stored in the workspace"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"<svg/>","type":"image"}}`, "a stored fileName (type image)"},
+		{"actor_update", `{"actorId":"a1","pictureObject":{"img":"` + strings.Repeat("iVBORw0KGgo", 100) + `"}}`, "a stored fileName (type image)"},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
 			send, calls := consoleServer(t, nil)

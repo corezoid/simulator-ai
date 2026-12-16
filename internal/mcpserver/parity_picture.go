@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/corezoid/simulator-ai/internal/publicapi"
 )
@@ -32,9 +33,13 @@ var pictureObjectKeys = map[string]bool{"img": true, "width": true, "height": tr
 // becomes a stored file with actor_picture_set_from_url.
 var pictureAddress = regexp.MustCompile(`(?i)^(?:[a-z][a-z\d+.\-]*://|//|(?:data|blob|javascript|vbscript|file):)`)
 
-// pictureNotName matches what no stored file name holds: white space, markup or quotes (an inline
-// <svg>, raw text).
-var pictureNotName = regexp.MustCompile(`[\s<>"'` + "`" + `]`)
+// pictureNotName matches what no stored file name holds anywhere: markup or quotes (an inline <svg>).
+var pictureNotName = regexp.MustCompile(`[<>"` + "`" + `]`)
+
+// pictureStemNotName matches what the generated part of a stored name (before its last dot) never
+// holds: white space of any script or an apostrophe (raw text). The extension after the last dot is
+// the uploaded file's own (pong path.extname, sim-api filepath.Ext) and may hold them.
+var pictureStemNotName = regexp.MustCompile(`[\s\p{Z}']`)
 
 // maxPictureName bounds a picture: a stored name is a random id of a couple of hundred characters at
 // most; raw base64 image bytes are thousands.
@@ -68,8 +73,8 @@ func pictureChecked(ctx context.Context, c *publicapi.Client, method string, arg
 }
 
 // storedPictureName says whether picture can be a file name the workspace stores (a random id or a
-// dated path, with an extension or none), a /static/ path the platform serves (legacy shows any
-// picture holding "static" as it is), or "" (no avatar).
+// dated path, with an extension or none), a /static/ path the platform serves (the new web app and
+// the legacy graph node show it; the legacy card still builds /download/<picture>), or "" (no avatar).
 func storedPictureName(picture string) bool {
 	if picture == "" {
 		return true
@@ -77,8 +82,21 @@ func storedPictureName(picture string) bool {
 	if strings.HasPrefix(picture, "/") && !strings.HasPrefix(picture, "/static/") {
 		return false
 	}
-	return len(picture) <= maxPictureName && !pictureAddress.MatchString(picture) &&
-		!pictureNotName.MatchString(picture)
+	return !pictureAddress.MatchString(picture) && storedName(picture)
+}
+
+// storedName says whether a picture or img can be a name the workspace stores: at most
+// maxPictureName long, unpadded, no markup, no blank or apostrophe before the extension.
+func storedName(name string) bool {
+	if len(name) > maxPictureName || strings.TrimFunc(name, unicode.IsSpace) != name ||
+		pictureNotName.MatchString(name) {
+		return false
+	}
+	stem := name
+	if i := strings.LastIndexByte(name, '.'); i > 0 {
+		stem = name[:i]
+	}
+	return !pictureStemNotName.MatchString(stem)
 }
 
 // drawablePicture says whether a pictureObject is one legacy and the graph editor draw.
@@ -93,7 +111,7 @@ func drawablePicture(raw json.RawMessage) bool {
 		}
 	}
 	var img, kind string
-	if json.Unmarshal(obj["img"], &img) != nil || img == "" || strings.TrimSpace(img) != img {
+	if json.Unmarshal(obj["img"], &img) != nil || img == "" || strings.TrimFunc(img, unicode.IsSpace) != img {
 		return false
 	}
 	if v, ok := obj["type"]; ok && json.Unmarshal(v, &kind) != nil {
@@ -105,7 +123,7 @@ func drawablePicture(raw json.RawMessage) bool {
 			return false
 		}
 	case "", "image":
-		if imgAddress.MatchString(img) {
+		if imgAddress.MatchString(img) || !storedName(img) {
 			return false
 		}
 	default:
