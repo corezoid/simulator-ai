@@ -2,8 +2,9 @@
 
 ## [Unreleased]
 
-- Answer rules from the QA run of 8 Dec: no raw Unix number in an answer; a date-only `calendar` value read in its
-  own `timeZoneOffset` (it showed a day early in UTC+3); only the filters the user set (a draft was dropped unasked);
+- Answer rules from the QA run of 8 Dec: no raw Unix number in an answer; a date-only `calendar` value written as
+  00:00 in its `timeZoneOffset` (static: UTC, offset 0) and read in it (it showed a day early in UTC+3); no filter
+  the user did not set (an item with the select value `draft` was dropped unasked);
   an empty history is "no change recorded since createdAt", not "it never changed" (imported actors have no rows).
 - Edges stored on a layer but not drawn: `layer_placements_manage` refuses a create-edge item without both
   `laIdSource` and `laIdTarget`. `graph_build`, and `ontology_apply` for edges between actors already on the layer,

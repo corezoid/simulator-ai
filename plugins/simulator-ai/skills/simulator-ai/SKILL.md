@@ -68,12 +68,11 @@ Workspace
   zone when the request carries a UI context with `timeZoneOffset` (minutes, JS-style: `-180`
   is UTC+3) and label the offset (`18:30 (UTC+3)`); otherwise label it `UTC`. Never put the raw
   number in the answer unless the user asks for it. A date-only `calendar` field (in `form_get`:
-  `extra.time` not `true`, or `extra.static`) is read in the value's own `timeZoneOffset` (JS sign,
-  `-180` is UTC+3; a static value carries 0: its UTC date; none: the user's zone) and given as a
-  date only.
-- Apply exactly the conditions the user set. Do not drop items for their status (draft,
-  archived, rejected) or anything else nobody asked about; if it seems to matter, answer for the
-  full set and point it out.
+  `extra.time` not `true`, or `extra.static`) is read in the value's own `timeZoneOffset` (a static
+  value carries 0: its UTC date; none: the user's zone) and given as a date only.
+- Apply exactly the conditions the user set. Add no filter of your own (a status or a select
+  value nobody asked about); if it seems to matter, answer for the full set and point it out.
+  Tool defaults (fact accounts, hidden AI dialogs, verified skills) stay unless the user asks.
 - An actor or reaction `description` renders BBCode, not Markdown: wrap Markdown in
   `[md]…[/md]`, and keep BBCode chips such as `[actor=<id>]Label[/actor]` outside it.
   `bbcode_tags_get` (`console-full`) lists the tags the web app renders, with examples.

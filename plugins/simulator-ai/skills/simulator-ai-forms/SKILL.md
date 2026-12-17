@@ -37,7 +37,7 @@ meeting and recurrence, a dashboard's source, a stream's order) are keys of thei
 | `radio` | one choice | `options: [{title, value, color?}]` |
 | `select` | dropdown | static `options`, or `extra.optionsSource` (below) |
 | `multiSelect` | several choices | static `options` |
-| `calendar` | date / time | `extra` `time`, `minDate`, `maxDate`, `dateRange` (Unix seconds) |
+| `calendar` | date / time | `extra` `time`, `minDate`, `maxDate`, `dateRange` (Unix seconds); `static`: one date, same in every zone, no time or range |
 | `upload` | files | |
 | `label`, `button`, `image` | display only | no actor data |
 
