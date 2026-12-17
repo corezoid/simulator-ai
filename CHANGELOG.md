@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Review follow-ups (#151, #152; #158 cursor): `attachment_read` reports a 404 as a wrong storage key or an expired temporary
+  file first (a running scan answers 425 on sim-api, pong and ufs 1.4+); the access skill pages `layer_placements_list` by
+  cursor; the actors skill and README say what text search and backlinks cover.
+
 ## [0.5.0] - 2026-12-17
 
 - `page/render` is re-pinned at sim-api develop `0325ee48` for its new `refreshCatchUp` param (record
