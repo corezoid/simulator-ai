@@ -218,3 +218,40 @@ func TestReadAttachmentInParts(t *testing.T) {
 		t.Fatal("a negative offset")
 	}
 }
+
+// pong keeps a file it put in S3 under a path, accId/yyyy/m/d/<id>.ext: that key is read, each
+// segment escaped on its own; a key that could leave the download route is refused unsent.
+func TestReadAttachmentByAPathKey(t *testing.T) {
+	hits := []string{}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.URL.EscapedPath())
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		fmt.Fprint(w, "ok")
+	}))
+	defer api.Close()
+	c, _ := New(Config{Origin: api.URL, Workspace: "ws", Profile: "console", Authorization: "Simulator run"})
+	read := func(name string) (AttachmentContent, error) {
+		return c.ReadAttachment(context.Background(), AttachmentReadInput{FileName: name})
+	}
+	long := "613a151a-f191-46d7-a635-5fae52bbae44/2026/12/17/" + strings.Repeat("x", 200) + ".markdown"
+	for name, want := range map[string]string{
+		"613a151a/2026/2/19/a b:c.txt": "/api/1.0/download/613a151a/2026/2/19/a%20b:c.txt",
+		"a..b.txt":                     "/api/1.0/download/a..b.txt",
+		"звіт?#.txt":                   "/api/1.0/download/%D0%B7%D0%B2%D1%96%D1%82%3F%23.txt",
+		long:                           "/api/1.0/download/" + long,
+	} {
+		hits = hits[:0]
+		if got, err := read(name); err != nil || got.Text != "ok" || len(hits) != 1 || hits[0] != want {
+			t.Fatal(name, got, err, hits)
+		}
+	}
+	hits = hits[:0]
+	for _, name := range []string{"", "/etc/passwd", "a//b", "a/", "../etc", "a/../b", "a/./b", "..", `a\b`, "a%2Fb", strings.Repeat("a", 256), strings.Repeat("a/", 512) + "a"} {
+		if _, err := read(name); err == nil || !strings.Contains(err.Error(), "storage key") {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+	if len(hits) != 0 {
+		t.Errorf("a refused key reached the server: %v", hits)
+	}
+}
