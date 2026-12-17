@@ -132,6 +132,14 @@ type SmartFormWritten struct {
 	Pending []string `json:"pending,omitempty"`
 }
 
+// SmartFormReleaseCreateInput releases appId; title is the version label (default Deploy from
+// develop), description what changed.
+type SmartFormReleaseCreateInput struct {
+	AppID       string `json:"appId"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
 type SmartFormReleaseInput struct {
 	AppID     string `json:"appId"`
 	ReleaseID int64  `json:"releaseId,omitempty"`
@@ -148,6 +156,9 @@ type SmartFormRelease struct {
 	Status        string `json:"status"`
 	Ready         bool   `json:"ready"`
 	Marker        string `json:"marker,omitempty"`
+	// Archive is the release's .graph archive (CDU v2): building right after the release, then
+	// ready; smart_form_release_archive_get gives its download.
+	Archive *ReleaseArchive `json:"archive,omitempty"`
 }
 
 type appRequest struct {
@@ -168,6 +179,8 @@ type releaseCreateRequest struct {
 	ActorID     string `json:"actorId"`
 	SourceEnvID int64  `json:"sourceEnvId"`
 	TargetEnvID int64  `json:"targetEnvId"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 type releaseGetRequest struct {
 	AccID     string `json:"accId"`
@@ -337,9 +350,9 @@ func isPageConfig(path string) bool {
 	return strings.HasPrefix(path, "pages/") && strings.HasSuffix(path, "/config")
 }
 
-func released(appID string, r Release) SmartFormRelease {
+func released(appID string, r ReleaseWithArchive) SmartFormRelease {
 	out := SmartFormRelease{AppID: appID, ReleaseID: r.ID, ReleaseNumber: r.ReleaseNumber, Status: r.Status,
-		Ready: r.Status == "active" && (r.PrunedByRetention == nil || !*r.PrunedByRetention)}
+		Ready: r.Status == "active" && (r.PrunedByRetention == nil || !*r.PrunedByRetention), Archive: r.Archive}
 	if out.Ready {
 		out.Marker = "appId: " + appID
 	}
@@ -347,7 +360,7 @@ func released(appID string, r Release) SmartFormRelease {
 }
 
 // ReleaseSmartForm deploys develop into production; production then serves this release.
-func (c *Client) ReleaseSmartForm(ctx context.Context, in SmartFormInput) (SmartFormRelease, error) {
+func (c *Client) ReleaseSmartForm(ctx context.Context, in SmartFormReleaseCreateInput) (SmartFormRelease, error) {
 	if e := consoleOnly(c); e != nil {
 		return SmartFormRelease{}, e
 	}
@@ -358,7 +371,8 @@ func (c *Client) ReleaseSmartForm(ctx context.Context, in SmartFormInput) (Smart
 	if e = c.checkPagesSend(ctx, in.AppID, dev); e != nil {
 		return SmartFormRelease{}, e
 	}
-	r, e := call[releaseCreateRequest, Release](ctx, c, "release/create", releaseCreateRequest{AccID: c.workspace(), ActorID: in.AppID, SourceEnvID: dev, TargetEnvID: prod})
+	r, e := call[releaseCreateRequest, ReleaseWithArchive](ctx, c, "release/create", releaseCreateRequest{AccID: c.workspace(), ActorID: in.AppID,
+		SourceEnvID: dev, TargetEnvID: prod, Title: in.Title, Description: in.Description})
 	if e != nil {
 		return SmartFormRelease{}, e
 	}
@@ -395,7 +409,7 @@ func (c *Client) GetSmartFormRelease(ctx context.Context, in SmartFormReleaseInp
 		}
 		in.ReleaseID = k.ActiveReleaseID
 	}
-	r, e := call[releaseGetRequest, Release](ctx, c, "release/get", releaseGetRequest{AccID: c.workspace(), ActorID: in.AppID, ReleaseID: in.ReleaseID})
+	r, e := call[releaseGetRequest, ReleaseWithArchive](ctx, c, "release/get", releaseGetRequest{AccID: c.workspace(), ActorID: in.AppID, ReleaseID: in.ReleaseID})
 	if e != nil {
 		return SmartFormRelease{}, e
 	}

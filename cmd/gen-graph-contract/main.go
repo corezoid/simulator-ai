@@ -50,7 +50,7 @@ func projectNames(raw []byte, selectedNames []string) ([]byte, error) {
 }
 
 func main() {
-	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks, layout or layer-filter")
+	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks, layout, layer-filter or resources")
 	input := flag.String("input", "", "reviewed local public OpenRPC artifact")
 	revision := flag.String("revision", "", "reviewed backend commit")
 	output := flag.String("output", "contracts/graph-openrpc.json", "projection destination")
@@ -83,6 +83,8 @@ func main() {
 		selected = longTaskNames
 	} else if *profile == "layout" {
 		selected = layoutNames
+	} else if *profile == "resources" {
+		selected = resourcesNames
 	} else if *profile != "read" {
 		fail(fmt.Errorf("unsupported profile"))
 	}
@@ -114,3 +116,9 @@ var layoutNames = []string{"graph/layer/layout/plan", "graph/layer/layout/apply"
 // layerFilterNames are the public layer analysis methods behind layer_histogram_get,
 // layer_filter_match and layer_timeline_get (sim-api CE-16488); contracts.LayerFilterSchemas checks the projection.
 var layerFilterNames = []string{"graph/layer/histogram/get", "graph/layer/filter/match", "graph/layer/timeline/get"}
+
+// resourcesNames are the public Smart Form resources, release archive and install methods behind the
+// smart_form_resources_*, smart_form_release_archive_*, smart_form_install* and smart_form_upgrade
+// tools; contracts.ResourcesInputSchema checks the projection.
+var resourcesNames = []string{"application/resources/check", "application/resources/resolve", "application/resources/recreate",
+	"release/archive/get", "release/archive/retry", "application/install/preview", "application/install", "application/upgrade"}

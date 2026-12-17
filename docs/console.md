@@ -14,18 +14,24 @@ Parameter descriptions are shortened for context size. List rows and graph nodes
 Graph reads return compact results unless the call sends `full: true`: `layer_get` as in the table below;
 `layer_placements_list` and `layer_actors_search` drop each row's `areaPicture` (a block's base64 SVG),
 `cellPosition`, `createdAt`, `layerSettings.shape`/`textFrame` and the actor's copy of the row id, and round
-positions; `layer_edges_list` keeps of each edge its type, ends, label and hole; `layer_skeleton_get` answers at
+positions; `layer_edges_list` keeps of each edge its type, ends, label and hole. Both lists page by `cursor` (the
+page's `nextCursor`, until `hasMore` is false; sim-api keys it after the last placement read, so writes while reading
+do not shift the pages, and a page can be short while more follow). Their `offset` is deprecated (no description in
+the schema, refused by sim-api beside a cursor) and goes after the release policy's four weekly cycles.
+The whole-layer reads (`layer_placements_all`, `layer_digest`, simulation snapshots, placing with room) page the
+same way. `layer_skeleton_get` answers at
 most 150 nodes and the edges between them with `total`, the `box` every node centre lies in and `truncated`; `layer_placements_all`
 answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` (150) rows by `cell`. Tool groups: Console entries in `tools/list` carry `_meta: {"simulator-ai/groups": [...]}`.
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, people, files, meetings,
-jobs, charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
+engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
+the sharing tools a trigger's delivery needs), people, files, meetings,
+jobs (with the Smart Form resources, release archive and install tools), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
-`ontology_get` and `entity_context_get` also in core; none is in the plain catalog (its 108 KiB budget has 1.2 KiB left, `ontology_get` alone is 2.3 KiB).
+`ontology_get` and `entity_context_get` also in core; none is in the plain catalog (its 109.5 KiB budget has under 1 KiB left, `ontology_get` alone is 2.3 KiB).
 
 ## Knowledge-base reads, long periods and AI Console dialogs
 
@@ -44,8 +50,8 @@ actors' `ref` in one `batch` of `actor/get` and name the transfer; one the calle
 `transferActorIds` / `transferActorId`.
 
 `history_list` maps `field` to the key history rows store: a template field named by its id or title (any case) is
-sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), anything else as given; a `to` below
-10^11 is read as Unix seconds (both bounds ×1000, `note`). `graph_traverse`, `graph_path_find` and `graph_get` add
+sent as `data.<id>` (one `actor/get` + `form/get`; `fieldKey` in the answer), anything else as given; `from`/`to` in
+Unix seconds are sent in ms, as on every ledger, reaction and chart read (below). `graph_traverse`, `graph_path_find` and `graph_get` add
 `edgeTypes [{id, name, role}]` for the types of their edges from `ontology/get {fields: ["edgeTypes"]}`; a type that
 list lacks and whose edge has a weight is `role: transactions`; a failed read leaves the answer as it is.
 
@@ -73,6 +79,15 @@ Money edges are refused by every edge write (`edge_create`, `edges_create`, `gra
 periods are split as for `createdAt`, every window carrying `dateBy`. `entity_context_get` adds `payments` from one `batch` of `transfer/filter`
 (last 366 days, 10 each): `{actorIds: [actor]}` and `{query: <token>}` for up to two words of its title that hold a digit.
 `graph_traverse` adds `countsByForm`.
+
+**Dates in seconds.** sim-api reads every `from`/`to` of the ledger, history, reaction, trigger-call and chart reads
+as Unix ms and answers a window in seconds without an error, as a moment in January 1970 (a balance on a date comes
+back 0). The tools that document such a window in ms (`MsDates` on a parity tool; `chart_data_get`) send a value
+`0 < v <= 2147483647` ×1000 before the call, silently; 0, values already in ms and absent params go as sent. A
+posting's `originalDate` is not converted here: sim-api itself reads one up to 2147483647 as seconds
+(`NormalizeOriginalDate`). `transaction_get`'s `createdAt` is matched exactly and is not converted; params documented
+in seconds (`actors_filter`, `layer_timeline_get`, `graph_list`) are untouched. This guard is a stopgap: CE-16525 will
+apply the same rule to these windows in sim-api, after which it can go.
 
 **Long periods.** sim-api reads transactions and transfers in a window of at most 366 days. `transfers_filter`,
 `transactions_filter`, `transactions_list`, `account_transactions_list` and the two `*_filter_count` tools split a
@@ -159,7 +174,9 @@ patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode (a 
 with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:** with a layer, `graph/layer/actors/list` once; one atomic
 `batch` of `actor/create` (ref `gb:<operationId>:<key>`), `graph/layer/actors/manage` (nodes, then edges by
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
-items; edges between actors already on the layer are drawn after it only when the layer does not show them. Then
+items; edges between actors already on the layer are drawn after it, in one `manage`, only when the layer does not
+show them between those two node placements; that `manage` also removes these edges' placements without
+`laIdSource`/`laIdTarget`, even of an edge already drawn. Then
 `transaction/by-ref/get` + `transaction/atom/create`, and `transfer/by-ref/get` + `transfer/create` per transfer, refs
 `<operationId>:<key>` (legs `…:f<i>` / `…:t<i>`; closing a hold names `parentRef` of the hold's legs). A
 transaction's or transfer's `originalDate` (Unix ms, 2147483648…2147483647000: the patch refuses seconds, which sim-api
@@ -215,16 +232,19 @@ is gone, a note over the limit), cleared with an `actor/update` of that key only
 
 **Public calls:** `graph/layer/actors/list` (the layer, once), then atomic `batch`es of up to 99 `actor/create` plus the
 `graph/layer/actors/manage` that places them by result reference, and of up to 99 `edge/create` plus the `manage` that
-draws them; `edge_type/get` per edge type; `actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create`
-for `newLayer`: a new operation whose title a visible layer already has (spaces and case aside) builds nothing and answers
-`done: false`, `existingLayerId` (the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
+draws them (on a layer with edge placements: `graph/layer/edges/list`, then one `manage` that draws the edges not drawn
+between their two node placements and removes the edges' placements without anchors); `edge_type/get` per edge type;
+`actor/by-ref/get`, `actor/search/list` (Layers, the title) and `actor/create` for `newLayer`: a new operation whose
+title a visible layer already has (spaces and case aside) builds nothing and answers `done: false`, `existingLayerId`
+(the newest of them) and a `warning` saying to build on it, unless `allowDuplicateTitle`.
 Delete: the layer read,
 then `batch`es of `actor/delete`.
 
 **Input:** nodes and edges are short tuples (`[key, title]`, `[from, to, name?]`) or objects; call-level `formId`,
 `kind` and `edgeType` are defaults. **Result:** `done`, `layerId`, `nodes`/`edges` `{total, done, existing}`, `area`,
 `ids` only for the keys asked for; `chunks` (runs of batches by outcome), `error` and `resume`
-only when something is left to build. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
+only when something is left to build. A finished call of two or more nodes and no `edges` adds a `hint`
+(not an error): the edges-only `graph_build` that would link them. Never the input back. Up to 2000 nodes and 4000 edges a call. Every actor carries the ref
 `gb:<operationId>:<key>` (unique within its template) and stays out of the recent list; a repeated call builds only
 the keys that are not on the layer. Layouts: ranks top to bottom with every node's children in a block under it (rank order by
 barycentre; more than six childless children fold into a near-square block; a row wider than `rowCells` is narrowed,
@@ -396,7 +416,9 @@ a rank wider than 60 cells wraps; `origin` is the layout's top-left cell.
 `long_task_kinds`, `title` (≤ 200 characters), `target` — one of the kind's targets: `{mode: template, template?}` (a new layer
 from one of its templates, the first by default), `{mode: scratch}` (a new empty layer), `{mode: layer, layerId}`, `{mode: none}`;
 absent: the kind's `defaultTarget` — `sources` 1..50 (a task holds at most 50 in all) of `{kind: url, url}` (http/https, no user info), `{kind: text, text}` (at most 200000 bytes),
-`{kind: attachment, attachmentId}` (a file the person attached, by its id)), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
+`{kind: attachment, attachmentId}` (a file the person attached, by its id), `params` — the answers to the kind's typed
+`clarify` questions by question id: a string, option ids or a bool (never null), ≤ 8 KiB, never `sources` or `target`; a
+required typed question without a default must be answered; `notAvailable` while the kind's manifest cannot be read: retry), `ai/long_task/get`, `ai/long_task/list` (`status` a list: `["active"]`, `["all"]` or distinct
 statuses; newest first; `limit` 1..50, default 20, `offset`), `ai/long_task/message` (`taskId`, `text` ≤ 16384 bytes after trimming,
 `attachmentIds` ≤ 20; its http(s) links and files become sources, and a completed task wakes for a follow-up step), `ai/long_task/source/add`
 (`taskId`, `sources`) and `ai/long_task/cancel` (sim-api CE-16314). prepare only makes a draft: sim-api estimates
@@ -410,9 +432,10 @@ call an empty kind, a target whose fields do not match its mode (`layerId` only 
 `template`), a source whose field does not match its kind and a status filter that is not
 `["active"]`, `["all"]` or distinct statuses (active leaves completed out), and refuses an answer that is not the draft, target
 (mode, template, layer) or task asked for, a list page longer than `limit`, or a kind list with a kind without id, repeated, or
-whose default is not among its targets. The plugin names no kind: sim-api validates it. `long_task_kinds` tells the agent each kind's
-id, title, targets, `defaultTarget` and templates, and from its manifest the description, inputs and `clarify` — the title and
-description in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
+whose default is not among its targets. The plugin names no kind: sim-api validates it (and `params` against the kind's
+manifest). `long_task_kinds` tells the agent each kind's
+id, title, targets, `defaultTarget` and templates, and from its manifest the description, intro, inputs and `clarify` — the
+title, description, intro, questions and option labels in `lang` where the manifest's `i18n` has them; a kind without a manifest (or with another kind's) has only the
 generic fields. Where sim-api has long tasks configured, its router adds the group `long_tasks` to **every** AI Console
 turn (a fallback turn's too; no words of a kind select it): its presence is no hint to use it, and the skill offers a long
 task only for a listed kind. Each source of a confirmed task runs as iterations of the kind's long Hermes profile
@@ -420,13 +443,14 @@ task only for a listed kind. Each source of a confirmed task runs as iterations 
 `ontology_apply` / `atom_transaction_create` with each row's `originalDate`; the envelopes between sim-api and that
 agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), not the plugin's.
 
-**Results:** kinds `{kinds: [{id, title, description?, inputs? [{name, required, description?}], clarify? [{id?, question, when?,
-default?, required?}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
+**Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
+clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
+default? (a string, a bool or option ids, by type), required? (a typed question: true unless the manifest says false)}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
 template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
 entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
-estimating?, estimateUntil?}`; get and cancel `LongTask {id, kind, title, status, stage,
+estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
-usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel}` (a cancel a worker still has to carry out answers the
+usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel, params?}` (a cancel a worker still has to carry out answers the
 old status with `canCancel` false); list `{list}`; message `{delivered: steer | inbox, sources}` (the sources it added); add_source `{sources}` (a duplicate is
 `skipped` with `duplicateOf`). Skill `simulator-ai-long-tasks`.
 
@@ -512,9 +536,9 @@ is not written, and the error names its hash now and the node ids the sent sourc
 <details>
 <summary>smart_form_release</summary>
 
-**Public calls:** `application/env/list` + `application/struct` + `app_file/get` per page config (the pending check) + `release/create` (develop → production)
+**Public calls:** `application/env/list` + `application/struct` + `app_file/get` per page config (the pending check) + `release/create` (develop → production; optional `title`, the version label, and `description`, what changed)
 
-**Result:** `{appId, releaseId, releaseNumber, status, ready, marker}`
+**Result:** `{appId, releaseId, releaseNumber, status, ready, marker, archive?}`; `archive` `{state, taskId?, size?, error?, archiveReleaseId?}` is the `.graph` archive sim-api builds of a CDU v2 release in the background (`building` right after the release; its download comes only from `smart_form_release_archive_get`)
 
 </details>
 
@@ -526,6 +550,31 @@ is not written, and the error names its hash now and the node ids the sent sourc
 **Result:** same release result
 
 </details>
+
+## Smart Form resources, release archives and installs
+
+A CDU v2 Smart Form can declare what it uses from outside itself in a root file `resources` (`accountTemplate` for
+an account template, `actors` for a template's actors or one actor: a graph, another Smart Form or any other actor); pages read a member's id as `{{ $resources.<key> }}`
+and `page/render` substitutes it. Every release of such a form also builds a `.graph` archive of the released env: the
+form, its members and nested Smart Forms. These console-full tools (group `jobs`, with `graph_file_upload` and
+`task_get`) are one public method each, pinned by `contracts/resources-openrpc.json` (`resources-source.json` names
+the sim-api revision):
+
+| Tool | Public method | Kind |
+| --- | --- | --- |
+| `smart_form_resources_check` | `application/resources/check` | read (Modify on the form): member status `ok` / `staleId` / `missing` / `noAccess` / `wrongKind`, usage, unresolved expressions |
+| `smart_form_resources_resolve` | `application/resources/resolve` | read: `$resources` paths to ids, as `page/render` does |
+| `smart_form_resources_recreate` | `application/resources/recreate` | write: an import task that brings missing members back from a release archive; touches no env or file |
+| `smart_form_release_archive_get` | `release/archive/get` | read: state, size and, when ready, `fileName` and `downloadUrl` (works without a session: only for the user who asked) |
+| `smart_form_release_archive_retry` | `release/archive/retry` | write: rebuild a `failed` archive |
+| `smart_form_install_preview` | `application/install/preview` | read (import permission): what an install of an uploaded archive would do |
+| `smart_form_install` | `application/install` | write: a new Smart Form from an uploaded archive (`fileName` mode only; `template` is not offered); `authorize` names the forms that may call the API with the installer's session |
+| `smart_form_upgrade` | `application/upgrade` | write, destructive, **provisional** (sim-api P5): sync a newer archive into an installed form's develop env |
+
+The archive is uploaded with `graph_file_upload` (its `fileName` is the storage key these tools take) and each import
+is followed with `task_get`. `corezoid_project_get` and `corezoid_project_bind` also answer `embeddable` and, when it is
+false, `embedBlockedBy` (`xFrameOptions`, `frameAncestors` or `unreachable`): whether the Corezoid admin may be shown in
+an iframe on the stand. The release list and rollback answer each release's `archive` as the backend writes it.
 
 ## Flowchart workflow
 

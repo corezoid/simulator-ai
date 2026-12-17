@@ -1,22 +1,96 @@
 name: Promotion policy
 on:
   # pull_request, not pull_request_target: GitHub blocks pull_request_target by default for public
-  # repositories (brownout 2026-11-09). The check reads only event fields; it needs no token or code.
+  # repositories (brownout 2026-11-09). The check reads event fields and, for a hotfix, public git
+  # history; it needs no token and runs no PR code.
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited]
 permissions: {}
 jobs:
   source:
+    # The required check keeps its name. It admits this repository's develop (the weekly promotion)
+    # and a production hotfix/* branch (docs/release.md, "Production hotfix").
     name: Develop only
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       # No checkout or execution of PR code. On pull_request this file comes from the PR's merge commit:
       # a PR could edit it, so the check guards against wrong-source promotions, not a hostile PR.
-      - name: Require develop from this repository
+      # A hotfix's ancestry is read with git plumbing from an anonymous blobless fetch of this public
+      # repository (commits and trees; the five files it reads come on demand), not the REST API,
+      # whose anonymous rate limit runners share.
+      - name: Require develop or a production hotfix from this repository
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
-        run: test "$HEAD_REF" = develop && test "$HEAD_REPO" = "$BASE_REPO"
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          test "$HEAD_REPO" = "$BASE_REPO" || fail 'Main accepts PRs from this repository only'
+          case "$HEAD_REF" in
+            develop) exit 0 ;;
+            hotfix/*) ;;
+            *) fail 'Main accepts develop or a hotfix/* branch; feature and fix PRs target develop' ;;
+          esac
+
+          git init -q "$RUNNER_TEMP/policy"
+          cd "$RUNNER_TEMP/policy"
+          git remote add origin "$REPO_URL"
+          git -c protocol.version=2 fetch -q --no-tags --filter=blob:none origin \
+            +refs/heads/main:refs/remotes/origin/main \
+            +refs/heads/develop:refs/remotes/origin/develop \
+            '+refs/tags/v*:refs/tags/v*' "$HEAD_SHA"
+          # 0 = on develop, 1 = not; anything else is an error, never a pass.
+          on_develop() {
+            local rc=0
+            git merge-base --is-ancestor "$1" origin/develop || rc=$?
+            [ "$rc" -le 1 ] || fail "git merge-base failed for $1 ($rc)"
+            return "$rc"
+          }
+
+          tags=$(git tag --merged origin/main --list 'v*' --sort=-v:refname)
+          tag=$(grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tags" || true)
+          test -n "$tag" || fail 'main has no vX.Y.Z release tag to hotfix'
+          main=$(git rev-parse origin/main)
+          tagged=$(git rev-parse "$tag^{commit}")
+          base=$(git merge-base origin/main "$HEAD_SHA")
+          [ "$base" = "$main" ] || [ "$base" = "$tagged" ] ||
+            fail "Branch the hotfix from $tag or main; its merge base with main is $base"
+
+          # Main may carry only earlier hotfix commits after the tag; develop commits there are the
+          # next pre candidate, and tagging main would ship it with the hotfix.
+          released=$(git rev-list "$tag..origin/main")
+          for commit in $released; do
+            if on_develop "$commit"; then
+              fail "main carries develop commit $commit after $tag (the next pre candidate): release it first"
+            fi
+          done
+          # Cherry-picks are new commits and pass; a merge of develop (or a branch from it) does not.
+          brought=$(git rev-list "origin/main..$HEAD_SHA")
+          for commit in $brought; do
+            if on_develop "$commit"; then
+              fail "Commit $commit is on develop; cherry-pick the fix (git cherry-pick -x) instead"
+            fi
+          done
+
+          # chore(release): the next patch in the four manifests sim-deploy bumps, plus its CHANGELOG section.
+          IFS=. read -r major minor patch <<<"${tag#v}"
+          next="$major.$minor.$((patch + 1))"
+          for file in plugins/simulator-ai/.claude-plugin/plugin.json \
+            plugins/simulator-ai/.codex-plugin/plugin.json plugins/simulator-ai/plugin.json; do
+            version=$(git show "$HEAD_SHA:$file" | jq -r .version)
+            # PR content: never echo it raw into a workflow command.
+            [ "$version" = "$next" ] || fail "$file is $(tr -cd '0-9A-Za-z.+-' <<<"$version"); a hotfix of $tag needs $next"
+          done
+          source=$(git show "$HEAD_SHA:internal/version/version.go")
+          grep -qx "const Current = \"$next\"" <<<"$source" ||
+            fail "internal/version/version.go needs Current = \"$next\""
+          # A heading at the start of a line, as release.yml reads the release notes.
+          git show "$HEAD_SHA:CHANGELOG.md" >changelog.md
+          awk -v h="## [$next]" 'index($0, h) == 1 { found = 1 } END { exit !found }' changelog.md ||
+            fail "CHANGELOG.md needs a ## [$next] section"
+          echo "Hotfix $next of $tag: $(git rev-list --count "origin/main..$HEAD_SHA") commits, none from develop"

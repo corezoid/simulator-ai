@@ -39,7 +39,7 @@
      "name": "picture",
      "required": false,
      "schema": {
-      "description": "Picture/image URL",
+      "description": "Avatar: the stored file name (from an upload or another actor's picture), not a web address; empty removes it",
       "type": "string"
      }
     },
@@ -448,7 +448,7 @@
      "name": "picture",
      "required": false,
      "schema": {
-      "description": "Picture/image URL",
+      "description": "Avatar: the stored file name (from an upload or another actor's picture), not a web address; empty removes it",
       "type": "string"
      }
     },
@@ -600,6 +600,14 @@
      "required": false,
      "schema": {
       "description": "Clear the actor location name",
+      "type": "boolean"
+     }
+    },
+    {
+     "name": "clearPictureObject",
+     "required": false,
+     "schema": {
+      "description": "Remove the picture the actor is drawn as on a graph (pictureObject); wins over pictureObject. Its avatar is picture",
       "type": "boolean"
      }
     },
@@ -3026,9 +3034,18 @@
      "name": "offset",
      "required": false,
      "schema": {
-      "description": "Number of items to skip",
+      "description": "Number of placements to skip (legacy offset paging; it shifts while the layer is being written, prefer cursor). Not combinable with cursor",
       "minimum": 0,
       "type": "integer"
+     }
+    },
+    {
+     "name": "cursor",
+     "required": false,
+     "schema": {
+      "description": "Keyset cursor: nextCursor of the previous page of this list on this layer. Omit for the first page. Pages stay stable while placements are added or removed",
+      "maxLength": 256,
+      "type": "string"
      }
     },
     {
@@ -3092,9 +3109,18 @@
      "name": "offset",
      "required": false,
      "schema": {
-      "description": "Number of items to skip",
+      "description": "Number of placements to skip (legacy offset paging; it shifts while the layer is being written, prefer cursor). Not combinable with cursor",
       "minimum": 0,
       "type": "integer"
+     }
+    },
+    {
+     "name": "cursor",
+     "required": false,
+     "schema": {
+      "description": "Keyset cursor: nextCursor of the previous page of this list on this layer. Omit for the first page. Pages stay stable while placements are added or removed",
+      "maxLength": 256,
+      "type": "string"
      }
     }
    ],
@@ -3269,11 +3295,11 @@
            "type": "integer"
           },
           "laIdSource": {
-           "description": "Placement id (laId) of the edge's source actor on this layer (create edge). Send both ends: an edge placement without them is not drawn by the current graph editor",
+           "description": "Placement id (laId) of the edge's source actor on this layer (create edge). Without it the server takes the actor's placement when the actor is on the layer exactly once, counting the creates and deletes of this request; otherwise the whole call fails with invalidParams",
            "type": "integer"
           },
           "laIdTarget": {
-           "description": "Placement id (laId) of the edge's target actor on this layer (create edge)",
+           "description": "Placement id (laId) of the edge's target actor on this layer (create edge). Without it, resolved as laIdSource is",
            "type": "integer"
           },
           "layerSettings": {
@@ -6028,7 +6054,7 @@
      "name": "title",
      "required": true,
      "schema": {
-      "description": "New file name; the original extension is appended when missing",
+      "description": "New file name; trimmed at both ends, the file's extension is kept. See the method description for what counts as the extension and which names are refused",
       "type": "string"
      }
     }
@@ -11595,6 +11621,14 @@
       "maxLength": 128,
       "type": "string"
      }
+    },
+    {
+     "name": "refreshCatchUp",
+     "required": false,
+     "schema": {
+      "description": "The client honors refresh.catchUpMs (re-renders on frames outside a scope at most once per catchUpMs). Only then does a Corezoid /get that declares no refreshOn get the default scope {mode: scoped, actorIds: [the Smart Form actor], catchUpMs}; without it such a page answers {mode: any}, so a client that knows nothing of catchUpMs never stops re-rendering on the frames it used to.",
+      "type": "boolean"
+     }
     }
    ],
    "summary": "Returns a CDU v2 page (tree/bindings/viewModel/locale) for the runtime"
@@ -12075,6 +12109,10 @@
        },
        "connectorsToAccounts": {
         "description": "Include connector-to-account links (worker default: on)",
+        "type": "boolean"
+       },
+       "followExternalLinks": {
+        "description": "Also export objects outside the graph that its actors link to, following links transitively (worker default: off - only the graph, its layers and the actors placed on them)",
         "type": "boolean"
        },
        "maxRecursionLevel": {
@@ -13833,6 +13871,426 @@
     }
    ],
    "summary": "Returns the whole actor tree (only for tree edge types)"
+  },
+  {
+   "name": "trigger/calls/filter",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "from",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window start (ms), inclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "to",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window end (ms), exclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "actorIdInit",
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier"
+     }
+    },
+    {
+     "name": "actors",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Target actor filter",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "eventType",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Zone filter",
+      "x-validation-rules": [
+       "min=1",
+       "dive",
+       "oneof=upperZone lowerZone normalZone matched unmatched"
+      ]
+     }
+    },
+    {
+     "name": "accounts",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "currencyId": {
+         "type": "integer",
+         "description": "Currency identifier",
+         "x-validation-rules": [
+          "required"
+         ]
+        },
+        "nameId": {
+         "type": "string",
+         "description": "Account name identifier",
+         "minLength": 1,
+         "x-validation-rules": [
+          "required",
+          "min=1"
+         ]
+        }
+       },
+       "required": [
+        "nameId",
+        "currencyId"
+       ]
+      },
+      "description": "Account (nameId, currencyId) pairs (account branch)",
+      "x-validation-rules": [
+       "max=100",
+       "dive"
+      ]
+     }
+    },
+    {
+     "name": "accountId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Account id filter (account branch)",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "incomeType",
+     "schema": {
+      "type": "string",
+      "description": "Income side (account branch)",
+      "enum": [
+       "credit",
+       "debit",
+       "total"
+      ],
+      "x-validation-rules": [
+       "oneof=credit debit total"
+      ]
+     }
+    },
+    {
+     "name": "dataField",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Watched data fields — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "formId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Target actor account template filter — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "limit",
+     "schema": {
+      "type": "integer",
+      "description": "Page size (default 20, max 50)",
+      "minimum": 1,
+      "maximum": 50,
+      "x-validation-rules": [
+       "min=1",
+       "max=50"
+      ]
+     }
+    },
+    {
+     "name": "offset",
+     "schema": {
+      "type": "integer",
+      "description": "Offset paging",
+      "minimum": 0,
+      "x-validation-rules": [
+       "min=0"
+      ]
+     }
+    }
+   ],
+   "summary": "Filters trigger call history (account triggers by account access, data triggers by actor access)"
+  },
+  {
+   "name": "trigger/calls/filter/count",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "from",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window start (ms), inclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "to",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "Window end (ms), exclusive",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    },
+    {
+     "name": "actorIdInit",
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier"
+     }
+    },
+    {
+     "name": "actors",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Target actor filter",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "eventType",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Zone filter",
+      "x-validation-rules": [
+       "min=1",
+       "dive",
+       "oneof=upperZone lowerZone normalZone matched unmatched"
+      ]
+     }
+    },
+    {
+     "name": "accounts",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "currencyId": {
+         "type": "integer",
+         "description": "Currency identifier",
+         "x-validation-rules": [
+          "required"
+         ]
+        },
+        "nameId": {
+         "type": "string",
+         "description": "Account name identifier",
+         "minLength": 1,
+         "x-validation-rules": [
+          "required",
+          "min=1"
+         ]
+        }
+       },
+       "required": [
+        "nameId",
+        "currencyId"
+       ]
+      },
+      "description": "Account (nameId, currencyId) pairs (account branch)",
+      "x-validation-rules": [
+       "max=100",
+       "dive"
+      ]
+     }
+    },
+    {
+     "name": "accountId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Account id filter (account branch)",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "incomeType",
+     "schema": {
+      "type": "string",
+      "description": "Income side (account branch)",
+      "enum": [
+       "credit",
+       "debit",
+       "total"
+      ],
+      "x-validation-rules": [
+       "oneof=credit debit total"
+      ]
+     }
+    },
+    {
+     "name": "dataField",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Watched data fields — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "formId",
+     "schema": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Target actor account template filter — presence routes to the DATA branch",
+      "x-validation-rules": [
+       "min=1",
+       "max=100"
+      ]
+     }
+    },
+    {
+     "name": "cap",
+     "schema": {
+      "type": "integer",
+      "description": "Optional upper bound for the count (1..1000). The server stops counting after cap+1 matching calls: count is then at most cap and capped=true says there are more. Omit for the exact count",
+      "minimum": 1,
+      "maximum": 1000,
+      "x-validation-rules": [
+       "min=1",
+       "max=1000"
+      ]
+     }
+    }
+   ],
+   "summary": "Counts the trigger calls trigger/calls/filter pages through"
+  },
+  {
+   "name": "trigger/calls/resend",
+   "params": [
+    {
+     "name": "accId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Workspace identifier",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "actorId",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "description": "Trigger actor identifier (must match the call's actorIdInit)",
+      "minLength": 1,
+      "x-validation-rules": [
+       "required",
+       "min=1"
+      ]
+     }
+    },
+    {
+     "name": "callId",
+     "required": true,
+     "schema": {
+      "type": "integer",
+      "description": "External call identifier",
+      "x-validation-rules": [
+       "required"
+      ]
+     }
+    }
+   ],
+   "summary": "Re-sends a recorded trigger call to the trigger's current webhooks (requires the workspace's trigger-firing flag)"
   }
  ]
 }

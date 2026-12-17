@@ -49,6 +49,93 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	}
 }
 
+// params (CE-16514) go to sim-api as the answers by question id, and come back on the draft and the task.
+func TestPrepareLongTaskSendsParams(t *testing.T) {
+	c, calls := rpcBackend(t, func(string) string {
+		return `{"draftId":"d1","kind":"git-import","title":"Repo","target":{"mode":"scratch"},"sources":[{"id":"s1","kind":"url","label":"github.com","status":"ready"}],` +
+			`"estimate":{"seconds":600,"usd":1,"rough":true},"capUsd":5,"expiresAt":1,"params":{"branch":"dev","scope":["structure"],"history":true}}`
+	})
+	in := LongTaskPrepareInput{Kind: "git-import", Title: "Repo", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://github.com/o/r"}},
+		Params: LongTaskParams{"branch": "dev", "scope": []any{"structure"}, "history": true}}
+	got, err := c.PrepareLongTask(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sent := (*calls)[0].Params["params"]; !reflect.DeepEqual(sent, map[string]any{"branch": "dev", "scope": []any{"structure"}, "history": true}) {
+		t.Fatalf("params sent %v", sent)
+	}
+	if !reflect.DeepEqual(got.Params, in.Params) {
+		t.Fatalf("draft params %v", got.Params)
+	}
+	// A Go caller's []string answer is taken as the tool's []any is.
+	in.Params = LongTaskParams{"branch": "dev", "scope": []string{"structure", "people"}, "history": true}
+	if _, err = c.PrepareLongTask(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.Params = nil
+	if _, err = c.PrepareLongTask(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	if _, sent := (*calls)[2].Params["params"]; sent {
+		t.Fatal("params sent without answers")
+	}
+	var task LongTask
+	if err = json.Unmarshal([]byte(strings.TrimSuffix(longTaskJSON, "}")+`,"params":{"branch":"main"}}`), &task); err != nil || task.Params["branch"] != "main" {
+		t.Fatalf("task params %+v %v", task.Params, err)
+	}
+}
+
+// The 8 KiB bound is measured on params as sent: json.Marshal escapes "<" as \u003c (six bytes) and
+// sim-api keeps each answer's bytes as they came, so 1400 of them are 8400 bytes there, not 1400.
+func TestLongTaskParamsBound(t *testing.T) {
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("x", 8<<10-11)}); err != nil { // {"note":"…"}: 8192 bytes
+		t.Fatal(err)
+	}
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("x", 8<<10-10)}); err == nil {
+		t.Fatal("8193 bytes accepted")
+	}
+	if err := longTaskParams(LongTaskParams{"note": strings.Repeat("<", 1400)}); err == nil {
+		t.Fatal("1400 escaped < (8411 bytes sent) accepted")
+	}
+	if err := longTaskParams(LongTaskParams{"on": nil}); err == nil || !strings.Contains(err.Error(), "never null") {
+		t.Fatalf("null answer: %v", err)
+	}
+}
+
+// A sim-api before CE-16514 drops params it does not know: a draft without the answers sent is
+// refused (its card would run on the kind's defaults), as is one that kept other keys.
+func TestPrepareLongTaskRefusesADraftWithoutTheAnswers(t *testing.T) {
+	for _, answer := range []string{
+		`{"draftId":"d","kind":"git-import","target":{"mode":"scratch"},"sources":[{"id":"s"}]}`,
+		`{"draftId":"d","kind":"git-import","target":{"mode":"scratch"},"sources":[{"id":"s"}],"params":{"branch":"dev"}}`,
+	} {
+		c, _ := rpcBackend(t, func(string) string { return answer })
+		_, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "git-import", Title: "T",
+			Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://github.com/o/r"}}, Params: LongTaskParams{"branch": "dev", "scope": []any{"people"}}})
+		if err == nil || !strings.Contains(err.Error(), "does not take a function's answers") || !strings.Contains(err.Error(), "not to confirm") {
+			t.Errorf("%s: %v", answer, err)
+		}
+	}
+}
+
+// sim-api's refusals of params reach the agent as sent: a required question left unanswered
+// (invalidParams) and a kind whose questions cannot be read yet (notAvailable, retry).
+func TestPrepareLongTaskParamsRefusals(t *testing.T) {
+	for reason, answer := range map[string]string{
+		"invalidParams": `"error":{"code":-32602,"message":"invalid params: params.scope: required — the kind's question «What?» has no default","data":{"reason":"invalidParams"}}`,
+		"notAvailable": `"error":{"code":-32000,"message":"service not available: the questions of the kind 'k' cannot be read now; try again in a moment",` +
+			`"data":{"reason":"notAvailable"}}`,
+	} {
+		c, _ := rpcBackend(t, func(string) string { return answer })
+		_, err := c.PrepareLongTask(context.Background(), LongTaskPrepareInput{Kind: "k", Title: "T",
+			Sources: []LongTaskSourceInput{{Kind: "text", Text: "x"}}, Params: LongTaskParams{"branch": "dev"}})
+		var api *APIError
+		if !errors.As(err, &api) || api.Reason != reason {
+			t.Fatalf("%s lost: %v", reason, err)
+		}
+	}
+}
+
 func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string { return `{}` })
 	url := []LongTaskSourceInput{{Kind: "url", URL: "https://a.example"}}
@@ -76,6 +163,16 @@ func TestPrepareLongTaskRefusesBeforeCalling(t *testing.T) {
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "text", Text: "x", URL: "https://a.example"}}},
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "attachment"}}},
 		{Kind: "extraction", Title: "T", Sources: []LongTaskSourceInput{{Kind: "file", Text: "x"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"depth": float64(3)}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []any{"a", "a"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []string{"a", "b", "a"}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"scope": []any{"a", 1.0}}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": nil}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"sources": "https://a.example"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"target": "layer"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"": "x"}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": strings.Repeat("x", 8<<10)}},
+		{Kind: "k", Title: "T", Sources: url, Params: LongTaskParams{"note": strings.Repeat("x", 8<<10-10)}}, // {"note":"…"} is 8193 bytes
 	} {
 		if _, err := c.PrepareLongTask(context.Background(), in); err == nil {
 			t.Errorf("%+v accepted", in)
@@ -351,7 +448,7 @@ func schemaMismatch(schema map[string]any, typ reflect.Type, path string) []stri
 			types[s] = true
 		}
 	}
-	if typ == reflect.TypeFor[json.RawMessage]() {
+	if typ == reflect.TypeFor[json.RawMessage]() || typ == reflect.TypeFor[LongTaskParams]() {
 		// An explicit passthrough (a kind's manifest): the contract types it an object (or null).
 		if !types["object"] {
 			return []string{fmt.Sprintf("%s: schema %v, Go json.RawMessage (an object passed through)", path, schema["type"])}

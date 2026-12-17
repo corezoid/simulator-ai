@@ -154,11 +154,11 @@ func (c *Client) UpdateFiles(ctx context.Context, p UpdateFilesInput) (Files, er
 func (c *Client) GetFileOperation(ctx context.Context, p FileOperationInput) (Files, error) {
 	return smartCall[*FileOperationInput, Files](ctx, c, "app_file/operation/get", &p, false)
 }
-func (c *Client) CreateRelease(ctx context.Context, p CreateReleaseInput) (Release, error) {
+func (c *Client) CreateRelease(ctx context.Context, p CreateReleaseInput) (ReleaseWithArchive, error) {
 	if p.SourceEnvID == p.TargetEnvID {
-		return Release{}, errors.New("source and target environments must differ")
+		return ReleaseWithArchive{}, errors.New("source and target environments must differ")
 	}
-	r, e := smartCall[*CreateReleaseInput, Release](ctx, c, "release/create", &p, true)
+	r, e := smartCall[*CreateReleaseInput, ReleaseWithArchive](ctx, c, "release/create", &p, true)
 	if e == nil && (r.ID < 1 || r.ActorID != p.ActorID || r.EnvID != p.TargetEnvID || r.SourceEnvID != p.SourceEnvID) {
 		e = &WriteError{Cause: errors.New("release result identity mismatch")}
 	}
@@ -171,10 +171,10 @@ func (c *Client) GetReleaseOperation(ctx context.Context, p AppOperationInput) (
 	}
 	return r, e
 }
-func (c *Client) GetRelease(ctx context.Context, p ReleaseInput) (Release, error) {
-	r, e := smartCall[*ReleaseInput, Release](ctx, c, "release/get", &p, false)
+func (c *Client) GetRelease(ctx context.Context, p ReleaseInput) (ReleaseWithArchive, error) {
+	r, e := smartCall[*ReleaseInput, ReleaseWithArchive](ctx, c, "release/get", &p, false)
 	if e == nil && (r.ID != p.ReleaseID || r.ActorID != p.ActorID) {
-		return Release{}, errors.New("release result identity mismatch")
+		return ReleaseWithArchive{}, errors.New("release result identity mismatch")
 	}
 	return r, e
 }

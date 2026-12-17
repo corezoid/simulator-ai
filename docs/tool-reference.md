@@ -13,6 +13,7 @@ its profiles and read-only annotation directly from the server's registrations.
 | Plan and create a native flowchart with recoverable writes | [Planning](graph-planning.md) · [Graph creation](graph-create.md) |
 | Edit and release Smart Forms with receipts and CAS | [Smart Forms](smart-forms.md) |
 | Use the broader interactive catalog | [Console tools and workflows](console.md) |
+| Check a Smart Form's `resources` file, download a release archive, install or upgrade a form from one | [Smart Form resources, release archives and installs](console.md#smart-form-resources-release-archives-and-installs) |
 | Delegate work for hours from the AI Console (a kind from `long_task_kinds`, a `target` of its targets; the estimate comes to the card; the person confirms) | [AI Console long tasks](api-tools.md#ai-console-long-tasks-console-full-group-long_tasks) |
 | Read reaction counts or layer statistics | [Reaction statistics](reactions-read.md) · [Layer statistics](layer-stats.md) |
 | Supply narrowly scoped runtime authorization | [Delegated reads](delegated-read.md) |

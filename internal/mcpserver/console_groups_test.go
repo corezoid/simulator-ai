@@ -56,8 +56,9 @@ func TestConsoleGroups(t *testing.T) {
 	if len(union) != len(tools) {
 		t.Errorf("the groups hold %d tools, console-full %d", len(union), len(tools))
 	}
-	// The everyday money group stays small: most Console finance requests need only it.
-	if n := len(consoleGroups["finance"]); n > 18 {
+	// The everyday money group stays small: most Console finance requests need only it. 19:
+	// account_tag_add, as "put the account in folder X" is an everyday request (CE-16501).
+	if n := len(consoleGroups["finance"]); n > 19 {
 		t.Errorf("finance has %d tools; keep the setup ones in finance_setup", n)
 	}
 	everyday := map[string]bool{}
@@ -91,7 +92,7 @@ func TestConsoleGroupsInToolsList(t *testing.T) {
 	for _, tool := range list.Result.Tools {
 		got[tool.Name] = tool.Meta[groupsMeta]
 	}
-	if fmt.Sprint(got["actor_get"]) != "[core]" || fmt.Sprint(got["actor_system_get"]) != "[graph finance people]" || fmt.Sprint(got["counter_set"]) != "[finance_setup]" || fmt.Sprint(got["chart_data_get"]) != "[charts]" || fmt.Sprint(got["ai_console_command"]) != "[people]" || fmt.Sprint(got["group_actor_stats_get"]) != "[people]" || fmt.Sprint(got["long_task_prepare"]) != "[long_tasks]" || len(got) != 229 {
+	if fmt.Sprint(got["actor_get"]) != "[core]" || fmt.Sprint(got["actor_system_get"]) != "[graph finance people]" || fmt.Sprint(got["counter_set"]) != "[finance_setup]" || fmt.Sprint(got["chart_data_get"]) != "[charts]" || fmt.Sprint(got["ai_console_command"]) != "[people]" || fmt.Sprint(got["group_actor_stats_get"]) != "[people]" || fmt.Sprint(got["long_task_prepare"]) != "[long_tasks]" || len(got) != 244 {
 		t.Fatalf("%d tools; actor_get %v, actor_system_get %v", len(got), got["actor_get"], got["actor_system_get"])
 	}
 	for name, tool := range consoleTools(t, "console").ListTools() {

@@ -191,6 +191,9 @@ type CreateReleaseInput struct {
 	TargetEnvID                   int64  `json:"targetEnvId"`
 	ExpectedSourceEnvironmentHash string `json:"expectedSourceEnvironmentHash"`
 	ExpectedTargetEnvironmentHash string `json:"expectedTargetEnvironmentHash"`
+	// Title is the release's version label (default Deploy from <source env>), Description what changed.
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
 }
 type ReleaseInput struct {
 	Workspace
@@ -208,6 +211,23 @@ type Release struct {
 	ReleaseNumber     int64  `json:"releaseNumber"`
 	Status            string `json:"status"`
 	PrunedByRetention *bool  `json:"prunedByRetention"`
+}
+
+// ReleaseArchive is the .graph archive the server builds after a release of a CDU v2 Smart Form. It
+// never carries the download key: only release/archive/get returns that.
+type ReleaseArchive struct {
+	State            string  `json:"state"`
+	TaskID           *int64  `json:"taskId,omitempty"`
+	Size             *int64  `json:"size,omitempty"`
+	Error            *string `json:"error,omitempty"`
+	ArchiveReleaseID *int64  `json:"archiveReleaseId,omitempty"`
+}
+
+// ReleaseWithArchive projects release/create and release/get, which also report the release's
+// archive; the historical release/operation/get receipt does not.
+type ReleaseWithArchive struct {
+	Release
+	Archive *ReleaseArchive `json:"archive,omitempty"`
 }
 
 // RouteKey follows public route/key/get. It never grants viewer access.

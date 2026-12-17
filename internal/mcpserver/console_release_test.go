@@ -62,3 +62,25 @@ func TestPageToolsHaveNoTarget(t *testing.T) {
 		t.Fatal("page tools listed:", seen)
 	}
 }
+
+// A release names its version (title) and what changed (description), and answers the archive
+// the server starts building of it; without them nothing more is sent.
+func TestReleaseTitleAndArchive(t *testing.T) {
+	send, calls := consoleServer(t, map[string]string{
+		"release/create": `"result":{"id":9,"actorId":"app1","envId":2,"sourceEnvId":1,"releaseNumber":4,"status":"active","title":"1.3.0","archive":{"state":"building","taskId":88390}}`,
+	})
+	reply := callTool(send, "smart_form_release", `{"appId":"app1","title":"1.3.0","description":"Delivery date"}`)
+	create := (*calls)[len(*calls)-1]
+	if create.Method != "release/create" || create.Params["title"] != "1.3.0" || create.Params["description"] != "Delivery date" ||
+		!strings.Contains(reply, `"ready":true,"marker":"appId: app1","archive":{"state":"building","taskId":88390}`) {
+		t.Fatal(create, reply)
+	}
+	*calls = nil
+	callTool(send, "smart_form_release", `{"appId":"app1"}`)
+	if create = (*calls)[len(*calls)-1]; create.Params["title"] != nil || create.Params["description"] != nil {
+		t.Fatal("an empty title or description was sent:", create.Params)
+	}
+	if reply = callTool(send, "smart_form_release", `{"appId":"app1","title":""}`); !strings.Contains(reply, `"isError":true`) {
+		t.Fatal("an empty title accepted:", reply)
+	}
+}

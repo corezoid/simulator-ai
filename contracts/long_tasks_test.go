@@ -26,7 +26,7 @@ func TestLongTaskSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "f232b9340bd843514db3aecbbb800dedd516f967" || strings.Contains(source.Source, "PENDING") ||
+	if source.Revision != "e66a7f58341cb5dae3d5c6775ba409a6135c2050" || strings.Contains(source.Source, "PENDING") ||
 		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 7 {
 		t.Fatal("long task contract source pin drift")
 	}
@@ -57,7 +57,15 @@ func TestLongTaskSchemas(t *testing.T) {
 			`{"kind":"k","title":"T","target":{"mode":"template","template":"tpl"},"sources":[{"kind":"text","text":"x"}]}`,
 			`{"kind":"k","title":"T","target":{"mode":"scratch"},"sources":[{"kind":"text","text":"x"}]}`,
 			`{"kind":"k","title":"T","target":{"mode":"none"},"sources":[{"kind":"text","text":"x"}]}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"url","url":"https://github.com/o/r"}],"params":{"branch":"main","scope":["structure","people"],"history":false}}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{}}`,
 		}, []string{
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":"branch=main"}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"depth":3}}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"scope":["people","people"]}}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"scope":[1]}}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"target":"layer"}}`,
+			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"params":{"":"x"}}`,
 			`{}`, `{"kind":"k","title":"T"}`, `{"kind":"","title":"T","sources":[{"kind":"text","text":"x"}]}`,
 			`{"kind":"k","title":"","sources":[{"kind":"text","text":"x"}]}`, `{"kind":"k","title":"T","sources":[]}`,
 			`{"kind":"k","title":"T","sources":[{"kind":"file","text":"x"}]}`,
@@ -148,6 +156,12 @@ func TestLongTaskSchemasRefuseDrift(t *testing.T) {
           "required": true,
           "schema": {
             "type": "integer"`},
+		{`"name": "params",
+          "schema": {
+            "type": "object"`, `"name": "params",
+          "schema": {
+            "type": "string"`},
+		{`"name": "params",`, `"name": "answers",`},
 	} {
 		if !strings.Contains(string(saved), edit.from) {
 			t.Fatalf("projection lacks %s", edit.from)

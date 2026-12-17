@@ -7,7 +7,7 @@ Use the installed `simulator-ai` catalog. In `console`: `smart_form_create`,
 `smart_form_components`, `smart_form_reference_grep`, `smart_form_reference_read`, `smart_form_data_form_create`, `smart_form_files_get`,
 `smart_form_files_create`, `smart_form_files_update`, `smart_form_page_patch`, `smart_form_release`,
 `smart_form_release_get`, and `corezoid_project_create` / `corezoid_project_get` for its
-business logic. The `smart-forms` desktop profile has its own receipt-based tools
+business logic; in `console-full` also the resources, release archive and install tools (below). The `smart-forms` desktop profile has its own receipt-based tools
 (last section). Related skills: `simulator-ai-styles` (the look), `simulator-ai-smart-forms-logic`
 (a Corezoid backend), `simulator-ai-smart-forms-runtime` (filling in an existing form),
 `simulator-ai-app-generator` (a whole app from Corezoid processes).
@@ -27,6 +27,7 @@ only a release changes. Its develop tree:
 | `viewModel`, `locale`, `config` (root) | app-wide data and texts; `config` `{startPage}` (default `index`) |
 | `definitions/<name>` | a subtree reused by `{"$ref": "#/definitions/<name>"}` |
 | `theme` (root) | palette and fonts (`simulator-ai-styles`) |
+| `resources` (root, optional) | what the form uses from outside itself: templates, graphs, other Smart Forms (below) |
 
 All files are `application/json`. A `styles/` stylesheet is legacy: v2 pages ignore it.
 
@@ -34,7 +35,7 @@ All files are `application/json`. A `styles/` stylesheet is legacy: v2 pages ign
 `type` and `props` come only from `smart_form_components`; unknown ones are refused on save,
 naming the closest. Read data in a prop as a JSONata expression in `{{ }}`: `{{ vm.order.total
 }}` (view model), `{{ $locale.title }}` (texts of the viewer's language), `$query`, `$route`,
-`$user`, `$now`. A string that is exactly one `{{ … }}` keeps its type. `if`, `visibility` and
+`$user`, `$now`, `$resources.<key>` (a member of the `resources` file, below). A string that is exactly one `{{ … }}` keeps its type. `if`, `visibility` and
 `for.items` are expressions already. `for {items, as}` repeats a node per array item.
 `actions` maps an event (`onClick`, ...) to a chain of client actions: `state`, `simapi.call`,
 `form.validate`, `form.submit`, `form.reset`, `navigate.local` (another page),
@@ -381,6 +382,68 @@ status, ready, marker}`: `ready: true` means production serves it. `smart_form_r
   `smart_form_page_submit {ref, envTitle, page, formId: <Form node id>, formData}` runs a submit
   and whatever its process writes: only test data, and only when the user asked for a test.
 
+## Resources, release archives and installs (`console-full`)
+
+**The `resources` file** is the form's composition: what it uses from outside itself. Shape,
+rules and the `$resources` grammar in full: [references/resources.md](references/resources.md).
+In short, `{"accounts"?: "structure"|"balances"|"transactions", "members": [{key, role, ref, res,
+include?, actorRefs?, onInstall?}]}`: `key` matches `^[A-Za-z_][A-Za-z0-9_]{0,63}$` (no hyphen),
+`role` is `accountTemplate` (an account template, `res: {"type": "form", "value": <id>}`) or
+`actors`: a template's actors (`res` a form, as above) or one actor (`res: {"type": "actor",
+"value": "<uuid>"}`) — a graph, another CDU v2 Smart Form or any other actor (that one actor
+travels, no linked actors). What a single actor is follows its `formId` (the Graphs or Scripts
+system form), not the role: `smart_form_resources_check` reports it as `kind` (`graph`,
+`smartForm`, `actor`). `ref` is the ref the entity carries, `onInstall` `reuse` (default) or `copy`.
+
+- Create it with `smart_form_files_create` in the root folder (`folderId`: the id of the `/`
+  entry of `smart_form_files_get`; title `resources`, type
+  `application/json`) and change it like any file; the server stores it **canonical** (sorted keys,
+  compact), so take the returned `sourceHash`. It cannot be deleted or renamed: remove members.
+- Pages read a member as a whole prop value: `{{ $resources.deal }}` (its id: a number for a
+  template, a string for an actor), `{{ $resources.deal.ref }}`, `{{ $resources.pipe.layers.<ref> }}`
+  (a layer, when the member's actor is a graph), `{{ $resources.deal.actors.<ref> }}` (an actor of a template member).
+  Anything that does not resolve is `null`; text around the expression is not substituted. Prefer a
+  member key to a literal template id in a page: the form then survives an install elsewhere.
+- **Check before a release:** `smart_form_resources_check {actorId: <appId>}`. `staleId`: the entity
+  was found by ref under `resolvedId`; write that id into the file. `missing`: offer
+  `smart_form_resources_recreate {actorId, releaseId, keys}` from a release in `recreatableFrom`
+  (an import task, `task_get`), then write the new ids. `noAccess` / `wrongKind`: tell the user.
+  `unlisted` and `numericIds` are what pages use by literal id: offer to make them members.
+  `smart_form_resources_resolve {actorId, paths}` shows the ids a page would get.
+
+**Release archive.** Each release of a CDU v2 form also builds a `.graph` archive of what it
+released (the form, its members, nested Smart Forms): `smart_form_release` answers `archive.state:
+building`. `smart_form_release_archive_get {actorId, releaseId}` reads it; when `ready` it gives
+`fileName` and `downloadUrl`. The link works without signing in: give it only to the user who
+asked, never write it into a page, comment or file. `failed`: `smart_form_release_archive_retry`.
+Name a release with `smart_form_release {appId, title: "1.3.0", description}` when the user gives
+a version or says what changed.
+
+**Install from an archive.** The user gives you the archive (another workspace's release archive):
+`graph_file_upload {content, fileName: "<name>.graph"}`, then `smart_form_install_preview
+{fileName}` and show them the root form, its release, what it needs (`requires.corezoid`) and each
+item that already exists here (`existing`) with its default strategy. Strategies per existing item
+(`members: [{type, id or ref, strategy}]`): `reuse` keeps the one here ("Use existing"), `replace`
+installs a copy under a new ref ("Install a copy"), `error` refuses the install if it exists. Left
+out, an item takes its member's `onInstall` (`copy` → `replace`, otherwise `reuse`); the root form is
+always created anew. Several roots answer
+`candidates`: ask which, and pass its `rootRef`. Then `smart_form_install {fileName, ref, title,
+members?, authorize?, sharedWith?}` with the user's choices; it queues an import task (`task_get`).
+`authorize` lets the listed forms' Corezoid processes call the API with the installer's session:
+leave it empty unless the user explicitly agrees for each form. A form from a template rather
+than an archive is `smart_form_create`.
+
+**Upgrade (provisional, sim-api P5: its parameters may still change).** To bring a newer archive of
+an installed form: `smart_form_install_preview {fileName, actorId}` (check `rootMatches`), then
+`smart_form_upgrade {actorId, fileName, dataPolicy, members}` with `strategy: "update"` for each
+existing item, as the editor's "Update from file…" does — left out, an item marked `onInstall: copy`
+is installed as a new, empty copy on every upgrade. It syncs the archive into
+**develop** (production is untouched until you release it); ask the user for `dataPolicy` (`keep`
+or `overwrite` the data of the actors of `actors` members on `update`). Get their yes first.
+
+**Corezoid admin.** `corezoid_project_get` answers `embeddable`: when it is false
+(`embedBlockedBy`), give the user the admin link to open rather than embedding it.
+
 ## `smart-forms` desktop profile
 
 Tools: `application_create`, `application_environments_list`, `application_snapshot_get`,
@@ -396,7 +459,8 @@ the receipts `application_operation_get`, `application_folders_operation_get`,
   `operationResultExpired` mean reconcile, not recreate.
 - Updates carry the file's `sourceHash` as `ifMatchHash` and `environmentPreconditions`;
   `appEnvironmentChanged` / `appFileSourceMismatch` mean read again and resolve, never overwrite.
-- `application_release_create` takes both environments' snapshot hashes. Report a release as
+- `application_release_create` takes both environments' snapshot hashes (and optional `title`,
+  `description`); its result and `application_release_get` carry the archive's `state`. Report a release as
   current only when it is active and its id equals `activeReleaseId` from
   `application_route_key_get`; the returned `appKey` is the `/sf/{appKey}` address, not access.
 - A display-only starter page: [references/cdu-v2.md](references/cdu-v2.md).

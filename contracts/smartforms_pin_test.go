@@ -21,6 +21,12 @@ type smartFormsSource struct {
 		Document string   `json:"documentSha256"`
 		Methods  []string `json:"methods"`
 	} `json:"integrations"`
+	ReleaseArchive struct {
+		Source   string   `json:"source"`
+		Revision string   `json:"revision"`
+		Document string   `json:"documentSha256"`
+		Methods  []string `json:"methods"`
+	} `json:"releaseArchive"`
 }
 
 func readSmartFormsSource(t *testing.T) smartFormsSource {
@@ -135,5 +141,58 @@ func TestSmartFormsEnvironmentResultsCarryIntegrations(t *testing.T) {
 		} else if !reflect.DeepEqual(pinned, schema) {
 			t.Fatalf("%s: envs[].integrations differs from the other results'", name)
 		}
+	}
+}
+
+// release/create takes a title and a description, and it and release/get report the release's
+// archive, from the baseline the releaseArchive record names; the receipt params stay pinned.
+func TestSmartFormsReleaseArchivePin(t *testing.T) {
+	record := readSmartFormsSource(t).ReleaseArchive
+	if record.Source == "" || !gitRevision.MatchString(record.Revision) || !sha256Hex.MatchString(record.Document) ||
+		fmt.Sprint(record.Methods) != "[release/create release/get]" {
+		t.Fatalf("release archive record: %+v", record)
+	}
+	var document struct {
+		Methods []struct {
+			Name   string `json:"name"`
+			Params []struct {
+				Name string `json:"name"`
+			} `json:"params"`
+			Result struct {
+				Schema struct {
+					Properties map[string]struct {
+						Properties map[string]json.RawMessage `json:"properties"`
+					} `json:"properties"`
+				} `json:"schema"`
+			} `json:"result"`
+		} `json:"methods"`
+	}
+	if err := json.Unmarshal(SmartForms, &document); err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, m := range document.Methods {
+		if m.Name != "release/create" && m.Name != "release/get" {
+			continue
+		}
+		found++
+		if fmt.Sprint(len(m.Result.Schema.Properties["archive"].Properties)) != "5" || m.Result.Schema.Properties["archive"].Properties["state"] == nil {
+			t.Errorf("%s result has no archive {state, taskId, size, error, archiveReleaseId}", m.Name)
+		}
+		if m.Name != "release/create" {
+			continue
+		}
+		params := map[string]bool{}
+		for _, p := range m.Params {
+			params[p.Name] = true
+		}
+		for _, name := range []string{"title", "description", "operationId", "expectedSourceEnvironmentHash", "expectedTargetEnvironmentHash"} {
+			if !params[name] {
+				t.Errorf("release/create lost param %s", name)
+			}
+		}
+	}
+	if found != 2 {
+		t.Fatalf("found %d of release/create and release/get", found)
 	}
 }

@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
 // PairRef names an account pair by its account name and currency ("Default", "USD") or by their ids.
@@ -27,6 +30,18 @@ type AccountOpenInput struct {
 	CounterType string   `json:"counterType,omitempty"`
 	MinLimit    *float64 `json:"minLimit,omitempty"`
 	MaxLimit    *float64 `json:"maxLimit,omitempty"`
+	// Tags are the titles of the tags (folders of accounts) to file the pair under, as
+	// account/tags/create does: an existing tag of the same camel-cased name is reused.
+	Tags []string `json:"tags,omitempty"`
+}
+
+// maxOpenTags bounds the tags one account_create files the pair under.
+const maxOpenTags = 10
+
+// AccountTag is a tag (a folder of accounts) the opened pair is filed under.
+type AccountTag struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 // OpenedAccount is one opened pair: its credit and debit row ids, the accountId of transactions.
@@ -45,6 +60,8 @@ type AccountsOpened struct {
 	Accounts   []OpenedAccount `json:"accounts"`
 	// PostingSide is how other actors post one-sided transactions of this pair (fact/plan only).
 	PostingSide *PostingSide `json:"postingSide,omitempty"`
+	// Tags are the tags the pair was filed under by this call (in the order asked).
+	Tags []AccountTag `json:"tags,omitempty"`
 }
 
 type accountRows struct {
@@ -72,7 +89,8 @@ func (c *Client) resolvePair(ctx context.Context, p PairRef) (AccountPair, error
 
 // OpenAccount is ui-kit's create-account save: one atomic batch that registers the pair
 // (account/create, idempotent), opens it on the actor and, with plan, its planned twin. A pair the
-// actor already has is answered as it is (existed).
+// actor already has is answered as it is (existed). With tags the same batch files the pair under
+// each tag (account/tags/create): the account is opened only if every tag is filed too.
 func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (AccountsOpened, error) {
 	if e := consoleOnly(c); e != nil {
 		return AccountsOpened{}, e
@@ -86,6 +104,10 @@ func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (Accounts
 	}
 	if in.Plan && kind != "fact" {
 		return AccountsOpened{}, errors.New("plan opens the planned twin of a fact account: leave accountType fact")
+	}
+	tags, err := openTags(in.Tags)
+	if err != nil {
+		return AccountsOpened{}, err
 	}
 	pair, err := c.resolvePair(ctx, in.PairRef)
 	if err != nil {
@@ -113,12 +135,19 @@ func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (Accounts
 	if in.Plan {
 		items = append(items, atomicItem{Method: "account_actor/create", Params: open("plan", false)}) // legacy's twin has no limits
 	}
+	accountItems := len(items)
+	for _, title := range tags {
+		items = append(items, atomicItem{Method: "account/tags/create", Params: map[string]any{"accId": ws, "nameId": pair.NameID, "currencyId": pair.CurrencyID, "title": title}})
+	}
 	results, err := c.atomicItems(ctx, items)
+	if item := (*atomicItemError)(nil); errors.As(err, &item) && item.Index >= accountItems && item.Index < len(items) {
+		return AccountsOpened{}, fmt.Errorf("tag %q refused, so the account was not opened either (one atomic batch): %w; open it without tags, then file it with account_tag_add", tags[item.Index-accountItems], item.Cause)
+	}
 	if err != nil {
 		return AccountsOpened{}, err
 	}
 	out := AccountsOpened{ActorID: in.ActorID, NameID: pair.NameID, CurrencyID: pair.CurrencyID, Registered: pair.Registered}
-	for i, r := range results[1:] {
+	for i, r := range results[1:accountItems] {
 		accountType := kind
 		if i == 1 {
 			accountType = "plan"
@@ -129,10 +158,60 @@ func (c *Client) OpenAccount(ctx context.Context, in AccountOpenInput) (Accounts
 		}
 		out.Accounts = append(out.Accounts, opened)
 	}
+	for _, r := range results[accountItems:] {
+		var tag AccountTag
+		if json.Unmarshal(r, &tag) != nil || tag.ID == "" {
+			return AccountsOpened{}, errors.New("account/tags/create committed but returned no tag; read account_tags_list before retrying")
+		}
+		out.Tags = append(out.Tags, tag)
+	}
 	if kind == "fact" || kind == "plan" {
 		out.PostingSide, _ = c.PostingSideOf(ctx, pair, kind, in.ActorID) // a hint: a failed read leaves it out
 	}
 	return out, nil
+}
+
+// openTags checks the tag titles of account_create: trimmed, at most maxOpenTags, each naming a tag
+// (tagRef not empty), a title repeated by its canonical name sent once.
+func openTags(titles []string) ([]string, error) {
+	if len(titles) > maxOpenTags {
+		return nil, fmt.Errorf("at most %d tags", maxOpenTags)
+	}
+	out, seen := make([]string, 0, len(titles)), map[string]bool{}
+	for _, t := range titles {
+		t = strings.TrimSpace(t)
+		ref := tagRef(t)
+		if ref == "" || utf8.RuneCountInString(t) > 255 {
+			return nil, fmt.Errorf("tag %q: a title of 1..255 characters with a letter or digit required", t)
+		}
+		if !seen[ref] {
+			seen[ref] = true
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// tagRef is the canonical name sim-api files a tag under (util.ToCamelCase): lower-cased, spaces and
+// underscores dropped, the letter after one upper-cased. "my tag" and "My_Tag" are one tag.
+func tagRef(title string) string {
+	var b strings.Builder
+	upper, first := false, true
+	for _, r := range title {
+		switch {
+		case r == '_' || unicode.IsSpace(r):
+			upper = true
+		case first: // as ToCamelCase: the first letter is lower, a pending capital waits for the next
+			b.WriteRune(unicode.ToLower(r))
+			first = false
+		case upper:
+			b.WriteRune(unicode.ToUpper(r))
+			upper = false
+		default:
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
 }
 
 func openedRows(raw json.RawMessage, accountType string) (OpenedAccount, error) {

@@ -59,7 +59,10 @@ var consoleGroups = map[string][]string{
 	"finance": {"account_create", "accounts_list", "account_get", "account_by_id_get", "account_pair_create",
 		"currencies_list", "account_names_list", "transfer_create", "transfer_get", "transfer_by_ref_get", "transfers_filter",
 		"transaction_create", "transaction_get", "transaction_by_ref_get", "transactions_list", "account_transactions_list",
-		"transactions_filter", "actor_system_get"},
+		"transactions_filter", "actor_system_get",
+		// Tags are the folders of accounts: "open an account in folder X" is account_create with tags,
+		// "put it in folder X" account_tag_add (CE-16501).
+		"account_tag_add"},
 	"finance_setup": {"accounts_count", "account_update", "account_status_update", "account_delete", "account_by_ref_create",
 		"account_by_ref_get", "accounts_by_ref_list", "account_pair_unregister", "account_amount_set", "account_formula_get",
 		"account_formula_preview", "account_formula_set", "currency_get", "currency_create", "currency_update",
@@ -67,9 +70,20 @@ var consoleGroups = map[string][]string{
 		"transactions_filter_count", "transaction_children_list", "atom_transaction_create", "transfers_filter_count",
 		"counter_get", "counter_by_period_get", "counter_increment", "counter_set",
 		"account_tags_list", "account_tag_add", "account_tags_set", "account_actor_tags_list", "account_actor_tags_count",
+		// The binding sets stay here as well while a router or relay without the triggers group sends
+		// trigger requests to finance_setup.
 		"account_triggers_list", "account_triggers_set", "account_actor_triggers_list", "account_actor_triggers_set",
 		"actor_field_triggers_list", "actor_field_triggers_set", "form_accounts_list", "form_account_create",
 		"transfer_form_fields_create"},
+	// triggers makes a trigger, binds it to an account pair, one actor's account or a field, reads
+	// what it called and re-sends a call. A trigger calls only the API users that can see it, so the
+	// group shares it (access_rules_*) and reads which Corezoid processes an actor reaches
+	// (actor_corezoid_processes_list); accounts_list and account_get find the pair to watch.
+	"triggers": {"trigger_create", "trigger_update", "trigger_bind", "trigger_unbind",
+		"trigger_calls_list", "trigger_calls_count", "trigger_call_resend",
+		"account_triggers_list", "account_triggers_set", "account_actor_triggers_list", "account_actor_triggers_set",
+		"actor_field_triggers_list", "actor_field_triggers_set",
+		"accounts_list", "account_get", "access_rules_get", "access_rules_save", "actor_corezoid_processes_list"},
 	"people": {"access_rules_get", "access_rules_save", "access_requests_list", "access_request_create", "access_request_confirm",
 		"access_request_cancel", "user_get", "workspaces_list", "search_all", "actor_system_get", "chat_open", "actor_attach",
 		"reaction_update", "reaction_delete", "reactions_count", "reactions_mark_read", "agents_find", "agent_get", "bbcode_tags_get",
@@ -80,7 +94,13 @@ var consoleGroups = map[string][]string{
 	"files": {"attachment_upload", "attachment_attach", "attachment_detach", "attachment_update", "attachments_list",
 		"attachments_by_actor_list", "actor_picture_upload", "actor_picture_set_from_url"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},
-	"jobs":     {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get"},
+	// jobs also holds what a Smart Form brings in or takes out as an archive: its resources file
+	// (check, resolve, recreate by import), its release archives, and an install or upgrade from one.
+	// smart_forms keeps within its schema budget (TestSmartFormSchemaBudgets) without them.
+	"jobs": {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get",
+		"smart_form_resources_check", "smart_form_resources_resolve", "smart_form_resources_recreate",
+		"smart_form_release_archive_get", "smart_form_release_archive_retry", "smart_form_install_preview", "smart_form_install",
+		"smart_form_upgrade"},
 	// A chart plots accounts: their nameId and currencyId come from the finance reads; chart_data_get
 	// reads what a chart shows over a period.
 	"charts": {"chart_create", "chart_update", "chart_data_get", "accounts_list", "account_names_list", "currencies_list",
@@ -124,7 +144,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {

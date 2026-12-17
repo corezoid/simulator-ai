@@ -1,6 +1,6 @@
 {
   "source": "sim-api develop public OpenRPC (go run ./cmd/api-contract -public on a clean archive of the revision), projected by cmd/gen-graph-contract -profile long-tasks",
-  "revision": "f232b9340bd843514db3aecbbb800dedd516f967",
-  "projectionSha256": "bf77cf2ddae174a795675bd0a7bc254508a33af509e4172af25f14cb6799701c",
+  "revision": "e66a7f58341cb5dae3d5c6775ba409a6135c2050",
+  "projectionSha256": "0ec6838145319dc7292f62f2e8b3f5b1a26f333c5bdfd84222555b66b313e8a1",
   "methods": 7
 }

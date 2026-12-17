@@ -1,0 +1,1348 @@
+{
+  "methods": [
+    {
+      "name": "application/resources/check",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form actor id (the root)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "env",
+          "schema": {
+            "type": "string",
+            "description": "Env to check: develop (default) or production",
+            "default": "develop",
+            "enum": [
+              "develop",
+              "production"
+            ],
+            "x-validation-rules": [
+              "oneof=develop production"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "Draft text of the resources file to check instead of the stored one (the editor's unsaved draft); validated like a write, never stored"
+          }
+        },
+        {
+          "name": "sources",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What to scan for usage: pages (default); forms, layers and processes are accepted and reserved (not scanned yet)",
+            "x-validation-rules": [
+              "dive",
+              "oneof=pages forms layers processes"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "expressions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "partialExpression (text around the expression, or a function of it) | invalidExpression | unknownKey (no member has the key) | unresolved (the member or the sub-entity is not found)"
+                  },
+                  "expression": {
+                    "type": "string",
+                    "description": "The string as written"
+                  },
+                  "pointer": {
+                    "type": "string",
+                    "description": "JSON pointer of the string inside the file"
+                  },
+                  "where": {
+                    "type": "string",
+                    "description": "File path (pages/\u003cid\u003e/config or definitions/\u003ctitle\u003e)"
+                  }
+                }
+              },
+              "description": "$resources usages in pages that do not resolve; at most 200"
+            },
+            "fileError": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "Validation code, as a file write would refuse it"
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "What is wrong"
+                },
+                "pointer": {
+                  "type": "string",
+                  "description": "JSON pointer into the file"
+                }
+              },
+              "description": "The stored resources file does not validate (edited outside the editor, or written under an older rule): members are empty and the pages are checked as without a file, as page/render resolves them"
+            },
+            "hasFile": {
+              "type": "boolean",
+              "description": "The env has a root resources file (or a draft was sent)"
+            },
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "counts": {
+                    "type": "object",
+                    "properties": {
+                      "actors": {
+                        "type": "integer",
+                        "description": "Actors of a form member's template (not deleted), at most 99"
+                      },
+                      "actorsCapped": {
+                        "type": "boolean",
+                        "description": "True when the template has more than 99 actors: show actors as 99+"
+                      },
+                      "layers": {
+                        "type": "integer",
+                        "description": "Layers of a member whose actor is a graph"
+                      }
+                    },
+                    "description": "Actors of a form member, layers of a graph actor"
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "Member key: pages use it as {{ $resources.\u003ckey\u003e }}"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "What the resolved entity is: form (a template); for an actor its formId against this workspace's system forms: graph (Graphs), smartForm (Scripts, CDU v2) or actor (any other); absent when unresolved"
+                  },
+                  "recreatableFrom": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "releaseId": {
+                          "type": "integer",
+                          "description": "Release id"
+                        },
+                        "releaseNumber": {
+                          "type": "integer",
+                          "description": "Release number within its env"
+                        }
+                      }
+                    },
+                    "description": "missing only: releases of this Smart Form whose archive is ready and lists this ref, newest first (at most 5): application/resources/recreate can bring the member back"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Ref the entity carries; install and the resolver find it again by it"
+                  },
+                  "res": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "form (an account template: value is its numeric id) or actor (value is the actor uuid)"
+                      },
+                      "value": {
+                        "description": "Entity id: a number for a form, a string for an actor"
+                      }
+                    },
+                    "description": "The entity as the file stores it"
+                  },
+                  "resolvedId": {
+                    "description": "The id the member resolves to (ok, staleId, noAccess): a number for a form, a string for an actor"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "accountTemplate (an account template, res.type form) | actors (a template's actors, res.type form; or one actor, res.type actor: a graph, another CDU v2 Smart Form or any other actor - what it is follows its template, see kind in application/resources/check)"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "ok | staleId (found by ref under resolvedId; the file holds an old id) | missing | noAccess (exists, the caller cannot view it) | wrongKind (the id names an entity of another kind)"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title of the entity, only when the caller can view it"
+                  },
+                  "usedBy": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "page | form | layer | process"
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "description": "JSON pointer inside the file"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Title of the place, only when the caller can view it"
+                        },
+                        "where": {
+                          "type": "string",
+                          "description": "page: the file's path (pages/\u003cid\u003e/config or definitions/\u003ctitle\u003e)"
+                        }
+                      }
+                    },
+                    "description": "Where pages use the member, at most 50"
+                  }
+                }
+              },
+              "description": "Members of the file, in file order"
+            },
+            "numericIds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entity": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "form (an account template: value is its numeric id) or actor (value is the actor uuid)"
+                      },
+                      "value": {
+                        "description": "Entity id: a number for a form, a string for an actor"
+                      }
+                    },
+                    "description": "The literal id"
+                  },
+                  "memberKey": {
+                    "type": "string",
+                    "description": "Set when a member already points at it: the page can use {{ $resources.\u003cmemberKey\u003e }} instead"
+                  },
+                  "pointer": {
+                    "type": "string",
+                    "description": "JSON pointer of the literal id"
+                  },
+                  "prop": {
+                    "type": "string",
+                    "description": "Prop name (formId, actorId, layerId, graphId)"
+                  },
+                  "where": {
+                    "type": "string",
+                    "description": "File path"
+                  }
+                }
+              },
+              "description": "Literal ids in page props that a member key could replace; at most 200"
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "One of the lists hit its cap"
+            },
+            "unlisted": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entity": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "description": "form (an account template: value is its numeric id) or actor (value is the actor uuid)"
+                      },
+                      "value": {
+                        "description": "Entity id: a number for a form, a string for an actor"
+                      }
+                    },
+                    "description": "The used entity"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "form | graph | smartForm | actor"
+                  },
+                  "noAccess": {
+                    "type": "boolean",
+                    "description": "It exists but the caller cannot view it: only its id is given"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Its ref, only when the caller can view it"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Its title, only when the caller can view it"
+                  },
+                  "usedBy": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "description": "page | form | layer | process"
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "description": "JSON pointer inside the file"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "Title of the place, only when the caller can view it"
+                        },
+                        "where": {
+                          "type": "string",
+                          "description": "page: the file's path (pages/\u003cid\u003e/config or definitions/\u003ctitle\u003e)"
+                        }
+                      }
+                    },
+                    "description": "Where it is used, at most 20"
+                  }
+                }
+              },
+              "description": "Entities the pages use that are not members; at most 200"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "application/resources/resolve",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form actor id (the root)",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "env",
+          "schema": {
+            "type": "string",
+            "description": "Env whose resources file to read: develop (default) or production",
+            "default": "develop",
+            "enum": [
+              "develop",
+              "production"
+            ],
+            "x-validation-rules": [
+              "oneof=develop production"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "Draft text of the resources file to resolve instead of the stored one (the editor's unsaved draft); validated like a write, never stored"
+          }
+        },
+        {
+          "name": "paths",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Canonical $resources paths the drafts use (key, key.ref, key.layers.\u003cref\u003e, key.actors.\u003cref\u003e), at most 500; member keys and key.ref are always resolved",
+            "x-validation-rules": [
+              "max=500"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Member keys of the file, in file order (empty without a file)"
+            },
+            "values": {
+              "type": "object",
+              "description": "path -\u003e id (number for a form, string for an actor), ref string, or null when unresolved: every member key, every key.ref, and each requested path"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "application/resources/recreate",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form actor id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "releaseId",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "description": "Release of this Smart Form whose archive to take the members from (application/resources/check recreatableFrom)",
+            "minimum": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "keys",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Member keys, as the release's resources file names them; templates and graphs only",
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=20",
+              "dive",
+              "min=1",
+              "max=64"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Task id: wait on it with task/get or the asyncTask realtime frame"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Always import"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "created"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task title"
+                }
+              },
+              "description": "The import task that creates the Smart Form; its details.actor is the new Smart Form actor once completed"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "release/archive/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form actor id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "releaseId",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "description": "Release id (release/list); a rollback release resolves to the archive of the release it restored",
+            "minimum": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "archiveReleaseId": {
+              "type": "integer",
+              "description": "Rollback only: the release whose archive this one uses (the release it restored)"
+            },
+            "downloadUrl": {
+              "type": "string",
+              "description": "ready only: /api/1.0/download/\u003cfileName\u003e?origin=1 on this sim-api (served as an attachment)"
+            },
+            "error": {
+              "type": "string",
+              "description": "failed only: why, e.g. enqueueFailed, taskFailed or the worker's errCode and message"
+            },
+            "fileName": {
+              "type": "string",
+              "description": "ready only: the archive's storage key. It is the download capability (the download route asks for no session), so only this method, with Modify, returns it"
+            },
+            "releaseId": {
+              "type": "integer",
+              "description": "The release asked about"
+            },
+            "size": {
+              "type": "integer",
+              "description": "Archive size in bytes; ready only"
+            },
+            "state": {
+              "type": "string",
+              "description": "none (no archive: CDU v1, a remote deploy, or a release older than archives), building, ready, failed or pruned (dropped with the snapshot by retention)"
+            },
+            "taskId": {
+              "type": "integer",
+              "description": "The export task building or that built the archive (task/get, asyncTask realtime frames)"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "release/archive/retry",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form actor id",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "releaseId",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "description": "Release id (release/list); a rollback release resolves to the archive of the release it restored",
+            "minimum": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "archiveReleaseId": {
+              "type": "integer",
+              "description": "Rollback only: the release whose archive this one uses (the release it restored)"
+            },
+            "downloadUrl": {
+              "type": "string",
+              "description": "ready only: /api/1.0/download/\u003cfileName\u003e?origin=1 on this sim-api (served as an attachment)"
+            },
+            "error": {
+              "type": "string",
+              "description": "failed only: why, e.g. enqueueFailed, taskFailed or the worker's errCode and message"
+            },
+            "fileName": {
+              "type": "string",
+              "description": "ready only: the archive's storage key. It is the download capability (the download route asks for no session), so only this method, with Modify, returns it"
+            },
+            "releaseId": {
+              "type": "integer",
+              "description": "The release asked about"
+            },
+            "size": {
+              "type": "integer",
+              "description": "Archive size in bytes; ready only"
+            },
+            "state": {
+              "type": "string",
+              "description": "none (no archive: CDU v1, a remote deploy, or a release older than archives), building, ready, failed or pruned (dropped with the snapshot by retention)"
+            },
+            "taskId": {
+              "type": "integer",
+              "description": "The export task building or that built the archive (task/get, asyncTask realtime frames)"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "application/install/preview",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "fileName",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "An uploaded .graph archive of this workspace: the storage key from POST /api/2.0/rest/upload",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "rootRef",
+          "schema": {
+            "type": "string",
+            "description": "Ref (in the archive) of the Smart Form to install when the archive holds several roots",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "schema": {
+            "type": "string",
+            "description": "An installed Smart Form to upgrade (application/upgrade): the result then says whether the archive's root has its ref",
+            "maxLength": 36,
+            "x-validation-rules": [
+              "max=36"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "accounts": {
+              "type": "string",
+              "description": "What the archive carries of accounts: structure, balances or transactions"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "cduVersion": {
+                    "type": "integer",
+                    "description": "1 or 2; only 2 installs from an archive"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Ref in the archive"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title in the archive"
+                  }
+                }
+              },
+              "description": "Several roots: pass one as rootRef; nothing else is filled"
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "integer",
+                  "description": "Actors in the archive"
+                },
+                "graphs": {
+                  "type": "integer",
+                  "description": "Graphs in the archive"
+                },
+                "layers": {
+                  "type": "integer",
+                  "description": "Layers in the archive"
+                },
+                "processes": {
+                  "type": "integer",
+                  "description": "Corezoid projects in the archive"
+                },
+                "smartForms": {
+                  "type": "integer",
+                  "description": "Smart Forms in the archive"
+                },
+                "templates": {
+                  "type": "integer",
+                  "description": "Account templates in the archive"
+                }
+              },
+              "description": "What the archive holds"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "defaultStrategy": {
+                    "type": "string",
+                    "description": "What an install does by default when it exists here: reuse, replace or error"
+                  },
+                  "existing": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Id of the entity of the same ref here"
+                      },
+                      "noAccess": {
+                        "type": "boolean",
+                        "description": "It exists here but the caller cannot view it"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Its title; absent without View on it"
+                      }
+                    },
+                    "description": "The entity of the same ref in this workspace, if any"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Id inside the archive"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "form, graph, smartForm or actor: an actor's formId against the archive's Graphs and Scripts system forms (actor also when a member's actor is not in the archive)"
+                  },
+                  "memberKey": {
+                    "type": "string",
+                    "description": "Member key in the root's resources file"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Ref inside the archive"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "Member role in the root's resources file: accountTemplate or actors (what an actor is, is kind); absent for a Smart Form nested deeper"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title inside the archive"
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "form or actor"
+                  }
+                }
+              },
+              "description": "Members and nested Smart Forms, at most 500"
+            },
+            "release": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "The release's description (what changed)"
+                },
+                "releaseNumber": {
+                  "type": "integer",
+                  "description": "Number of the release the archive was built from"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The release's title (its version label)"
+                }
+              },
+              "description": "The release the archive was built from (a release archive only)"
+            },
+            "requires": {
+              "type": "object",
+              "properties": {
+                "corezoid": {
+                  "type": "boolean",
+                  "description": "A Smart Form of the archive runs Corezoid processes: the install creates projects for them"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "description": "Currency id inside the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Currency name"
+                      }
+                    }
+                  },
+                  "description": "Account currencies the archive carries; the install creates the ones this workspace lacks, by name"
+                }
+              },
+              "description": "What the install needs"
+            },
+            "root": {
+              "type": "object",
+              "properties": {
+                "cduVersion": {
+                  "type": "integer",
+                  "description": "1 or 2; only 2 installs from an archive"
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref in the archive"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Title in the archive"
+                }
+              },
+              "description": "The Smart Form an install creates (empty when candidates is set)"
+            },
+            "rootMatches": {
+              "type": "boolean",
+              "description": "With actorId: the archive's root is that Smart Form - the archive was built from it (same actor id), or its root carries that form's ref. An install gives the form a ref of its own, so a form installed under another ref does not match. False also when the form is missing or not viewable"
+            },
+            "size": {
+              "type": "integer",
+              "description": "Archive size in bytes"
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "items stopped at 500"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "application/install",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "template",
+          "schema": {
+            "type": "string",
+            "description": "Template id, from application/template/list. Exactly one of template and fileName"
+          }
+        },
+        {
+          "name": "fileName",
+          "schema": {
+            "type": "string",
+            "description": "An uploaded .graph archive of this workspace (a release archive, or any Smart Form export): the storage key from POST /api/2.0/rest/upload. Exactly one of template and fileName",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "rootRef",
+          "schema": {
+            "type": "string",
+            "description": "fileName only: ref (in the archive) of the Smart Form to install when the archive holds several roots (application/install/preview lists them)",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Id inside the archive",
+                  "maxLength": 64,
+                  "x-validation-rules": [
+                    "max=64"
+                  ]
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref inside the archive",
+                  "maxLength": 255,
+                  "x-validation-rules": [
+                    "max=255"
+                  ]
+                },
+                "strategy": {
+                  "type": "string",
+                  "description": "reuse keeps the entity found here by ref (created when missing), replace imports a copy with a new ref, error fails the install when the ref is taken",
+                  "enum": [
+                    "reuse",
+                    "replace",
+                    "error"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=reuse replace error"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "form or actor",
+                  "enum": [
+                    "form",
+                    "actor"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=form actor"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "strategy"
+              ]
+            },
+            "description": "fileName only: strategy per entity of the archive that exists here by ref; absent entries take the member's onInstall (reuse, or copy → replace), other entities are copies",
+            "x-validation-rules": [
+              "max=500",
+              "dive"
+            ]
+          }
+        },
+        {
+          "name": "authorize",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "fileName only: refs (in the archive) of the Smart Forms whose Corezoid processes receive the installer's session JWT; empty: none (never implied for an uploaded archive)",
+            "x-validation-rules": [
+              "max=50",
+              "dive",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "ref",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Smart Form short name, unique among the workspace's Smart Forms: ^[0-9a-zA-Z_-]{5,255}$. Also names the new Corezoid project",
+            "minLength": 5,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=5",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Title; also names the new Corezoid project",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "description",
+          "schema": {
+            "type": "string",
+            "description": "Description"
+          }
+        },
+        {
+          "name": "picture",
+          "schema": {
+            "type": "string",
+            "description": "Avatar: a storage file name from POST /api/2.0/rest/upload",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "color",
+          "schema": {
+            "type": "string",
+            "description": "Actor color",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        },
+        {
+          "name": "sharedWith",
+          "schema": {
+            "type": "string",
+            "description": "Who may open the new Smart Form (default userList: its access list)",
+            "enum": [
+              "userList",
+              "allWorkspaceUsers",
+              "allRegisteredUsers",
+              "anyone"
+            ],
+            "x-validation-rules": [
+              "oneof=userList allWorkspaceUsers allRegisteredUsers anyone"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Task id: wait on it with task/get or the asyncTask realtime frame"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Always import"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "created"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task title"
+                }
+              },
+              "description": "The import task that creates the Smart Form; its details.actor is the new Smart Form actor once completed"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "application/upgrade",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "The installed Smart Form",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "fileName",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "An uploaded .graph archive of this workspace: the storage key from POST /api/2.0/rest/upload",
+            "minLength": 1,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "rootRef",
+          "schema": {
+            "type": "string",
+            "description": "Ref (in the archive) of the Smart Form to take when the archive holds several roots",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Id inside the archive",
+                  "maxLength": 64,
+                  "x-validation-rules": [
+                    "max=64"
+                  ]
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref inside the archive",
+                  "maxLength": 255,
+                  "x-validation-rules": [
+                    "max=255"
+                  ]
+                },
+                "strategy": {
+                  "type": "string",
+                  "description": "reuse, replace, error, or update (overwrite a reused template's fields; with dataPolicy overwrite also the data of reference actors)",
+                  "enum": [
+                    "reuse",
+                    "replace",
+                    "error",
+                    "update"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=reuse replace error update"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "form or actor",
+                  "enum": [
+                    "form",
+                    "actor"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=form actor"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "strategy"
+              ]
+            },
+            "description": "Strategy per entity of the archive; absent entries are reused by ref",
+            "x-validation-rules": [
+              "max=500",
+              "dive"
+            ]
+          }
+        },
+        {
+          "name": "dataPolicy",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "keep or overwrite: what update does to the data of reference actors (no default)",
+            "enum": [
+              "keep",
+              "overwrite"
+            ],
+            "x-validation-rules": [
+              "required",
+              "oneof=keep overwrite"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Task id: wait on it with task/get or the asyncTask realtime frame"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Always import"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "created"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task title"
+                }
+              },
+              "description": "The import task that creates the Smart Form; its details.actor is the new Smart Form actor once completed"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    }
+  ]
+}

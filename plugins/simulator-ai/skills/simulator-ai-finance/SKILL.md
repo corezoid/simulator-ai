@@ -64,6 +64,13 @@ With ids, step by step:
 - `accounts_list {actorId, ...filters}`: an actor's `fact` rows unless `accountType` or
   `accountTypes` asks for others, 20 per page; `from` and `to` (Unix ms) together give the
   turnover of a window; `accounts_count` counts.
+- A balance on a date: `accounts_list {actorId, nameId, currencyId, to}` or, for one row,
+  `account_by_id_get {accountId, to}`: `to` alone is the balance at that moment, so send the end
+  of that day in the user's (workspace) time zone, converted to ms (31.03.2026 in Kyiv, UTC+3:
+  `1774990799999`); with `from` it is the window's turnover.
+- The `from`/`to` windows of the ledger, history, reaction and chart reads are Unix ms; one sent in
+  seconds is converted, but send ms. Send a posting's `originalDate` in ms; a value in seconds is
+  also accepted. Other tools differ: check each param's description.
 - What a chart (dashboard) shows for a period, its per-bucket values and their total:
   `chart_data_get` (see the charts skill), not a rebuild from `accounts_list`.
 - `transactions_list {actorId, nameId, currencyId}` explains a balance; `account_transactions_list
@@ -193,7 +200,8 @@ does not show in its balance. `ignoreIfExist: true` answers a pair the actor alr
 ## By account id
 
 `account_by_id_get {accountId}` reads one row when you hold its id (from a transaction, a formula
-source, a trigger); `from`/`to` (Unix ms) as in `accounts_list`.
+source, a trigger); `to` alone gives the balance at that moment, `from` and `to` (Unix ms) the
+turnover of the window.
 
 ## Set a balance
 
@@ -219,20 +227,22 @@ sources and current value.
 in `transaction_create`, with its own `ref`): any refusal stores none. Confirm with the user
 first.
 
-## Tags and triggers
+## Tags
 
+- A tag is a **folder of accounts**: "open an account in folder X" (or "with tag X") is
+  `account_create {..., tags: ["X"]}`, which opens it and files the pair under X in one atomic
+  batch (an existing tag of that name is reused, else created); "move / add the account to
+  folder X" is `account_tag_add` with title X.
 - Tags file a pair: `account_tag_add {nameId, currencyId, title}` adds one by title;
   `account_tags_list` reads them; `account_tags_set` replaces the whole set. An actor's folders:
   `account_actor_tags_list` (a folder's `actorId` is the `tag` filter of `accounts_list`).
-- Triggers are actors of the AccountTriggers template: pair-level (`account_triggers_list` /
-  `_set`), one actor's own account (`account_actor_triggers_list` / `_set`), or a data field of
-  an actor (`actor_field_triggers_list` / `_set`, data kind).
-- Every `_set` REPLACES the whole set, others' bindings included: read the list first and send
+- `account_tags_set` REPLACES the whole set, others' tags included: read the list first and send
   every id to keep.
+- Triggers (notify when a balance crosses a threshold, their history and re-sending) have their
+  own skill: `simulator-ai-triggers`.
 
 ## Not available
 
 Child actors' accounts (legacy getChildAccounts) are not carried over: account trees were removed
 from the platform. To total a subtree, walk it (`graph_list` with type children) and read each
-child's accounts (`accounts_list`). Triggers by template field (for every actor of a template)
-are out of scope.
+child's accounts (`accounts_list`).

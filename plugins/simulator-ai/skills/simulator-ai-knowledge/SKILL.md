@@ -33,10 +33,19 @@ Prefer it to a chain of `actor_get` + `graph_get` + `accounts_list` + `reactions
 ## Where is it mentioned
 
 `actor_backlinks_get {actorId}`: `incoming` edges by type, and `mentions` — actors and comments
-whose text names it (`[actor=<id>]`), each with a `snippet`; a comment also names the actor it
+that link it as a chip (`[actor=<id>]`), each with a `snippet`; a comment also names the actor it
 stands under (`rootActorId`, `rootTitle`): that is where it was said. Page with
-`mentionsOffset: mentionsNextOffset`. Answer with the actor (or the comment's actor) and the
-snippet; do not walk `reactions_list` actor by actor to find mentions.
+`mentionsOffset: mentionsNextOffset`.
+
+A name typed as plain text is not a chip, so also search the text: `search_all {query: "<name>",
+filters: ["actors"], fields: ["id", "title", "description"]}` (or `actors_search` with `searchType:
+"text"` and the same `fields`: its default semantic search may leave comments out). A comment comes
+back titled `Event reaction: <actor id> #…` with its text in `description`; that id is the actor it
+stands under (`actor_get` names it). The text search matches word starts and may miss other word
+forms: search the stem («Дельт» finds «Дельта» and «Дельти»). Say "not mentioned" only after both.
+
+Answer with the actor (or the comment's actor) and the snippet; do not walk `reactions_list` actor
+by actor to find mentions.
 
 **AI Console dialogs** (Events actors of the console's own conversations) mention everything the
 person talked about. The searches, the card, the mentions and the walks leave them out (on a
@@ -69,7 +78,7 @@ number.
 - A whole layer for a person (structure, key records, balances, money between its actors):
   `layer_digest {layerId}` in one call, before anything else.
 - What is on a layer, how many: `layer_stats_get` counts its nodes and edges; `layer_actors_search`
-  finds one by title (`simulator-ai-graph`).
+  finds one by title or description (`simulator-ai-graph`).
 
 ## What changed, what it was on a date
 
@@ -79,7 +88,12 @@ the whole history: `from: 0`, `to`: now in ms): changes newest first with `prevV
 the stored `data.<id>`, named in `fieldKey`), or a column (`title`, `links`, `account`); without
 `field` link and access rows come too, so page with `offset` or narrow by the field. The value on a date is the
 `nextValue` of the last change before it (or the `prevValue` of the first change after it).
-A balance on a date: `account_by_id_get {id, to}` (the row id from `accounts_list`).
+A balance on a date (finance group): `account_by_id_get {accountId, to}` (the row id from
+`accounts_list`): `to` alone is the balance at that moment, so send the end of that day in the
+user's (workspace) time zone, converted to ms (31.03.2026 in Kyiv, UTC+3: `1774990799999`); `from`
+and `to` together give the turnover of that window. All of
+an actor's rows on a date: `accounts_list {actorId, nameId?, currencyId?, to}`. These windows are
+Unix ms; one in seconds is converted.
 Payments in a month or on a date ("who paid whom in April"): `transfers_filter {from, to, dateBy:
 "originalDate"}` — the business date of the payment, not when it was entered; the count with
 `transfers_filter_count` and the same filter. sim-api refuses `dateBy: "originalDate"` with

@@ -20,4 +20,6 @@ pipeline is not evidence of a running environment or live backend authorization 
 Desktop uses the host agent and public sim-api only. No hidden Hermes/model runtime,
 private API, databases, credential logs or legacy fallback. See docs/release.md and SECURITY.md.
 
-Main accepts only same-repository develop PRs; hotfixes and release metadata go through develop.
+Main accepts only same-repository develop PRs and production hotfix/* PRs (from the prod tag: fix plus
+`chore(release): X.Y.Z+1`, then sim-deploy `github hotfix` tags, publishes and opens the back-merge PR to develop;
+docs/release.md, Production hotfix). Release metadata goes through develop. Never disable branch protection.

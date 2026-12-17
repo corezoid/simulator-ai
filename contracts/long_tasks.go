@@ -29,7 +29,7 @@ type longTaskMethod struct {
 // (ai/long_task/kinds lists them, prepare refuses any other): the plugin names none.
 var longTaskMethods = map[string]longTaskMethod{
 	"ai/long_task/kinds":      {"actors.readonly", []string{"accId"}, []string{"accId"}},
-	"ai/long_task/prepare":    {"actors.management", []string{"accId", "kind", "sources", "target", "title"}, []string{"accId", "kind", "sources", "title"}},
+	"ai/long_task/prepare":    {"actors.management", []string{"accId", "kind", "params", "sources", "target", "title"}, []string{"accId", "kind", "sources", "title"}},
 	"ai/long_task/get":        {"actors.readonly", []string{"accId", "taskId"}, []string{"accId", "taskId"}},
 	"ai/long_task/list":       {"actors.readonly", []string{"accId", "limit", "offset", "status"}, []string{"accId"}},
 	"ai/long_task/message":    {"actors.management", []string{"accId", "attachmentIds", "taskId", "text"}, []string{"accId", "taskId", "text"}},
@@ -63,7 +63,9 @@ var LongTaskTargetModes = []string{"template", "scratch", "layer", "none"}
 
 // LongTaskSchemas derives the long_task_* input schemas from the projection after checking it is
 // the reviewed contract: exactly these public methods, scopes, params and required params, and the
-// validation rules behind the bounds narrowLongTaskParam adds.
+// validation rules behind the bounds narrowLongTaskParam adds. prepare's params (CE-16514) are the
+// answers to the kind's typed clarify questions: sim-api bounds them to 8 KiB and checks them against
+// the kind's manifest, so the tool schema gives only the shape of an answer.
 func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 	var source struct {
 		Methods []struct {
@@ -142,6 +144,15 @@ func narrowLongTaskParam(name string, raw, schema map[string]any) error {
 		schema["minLength"], schema["maxLength"] = 1, 64
 	case "target":
 		return narrowLongTaskTarget(raw, schema)
+	case "params":
+		// The answers to the kind's typed clarify questions, by id: the kind's manifest says which keys
+		// (sim-api checks them); every answer is a string, a bool or distinct option ids.
+		if schema["type"] != "object" || schema["properties"] != nil {
+			return errors.New("not an open object of answers")
+		}
+		schema["propertyNames"] = map[string]any{"minLength": 1, "not": map[string]any{"enum": []string{"sources", "target"}}}
+		schema["additionalProperties"] = map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "boolean"},
+			map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "uniqueItems": true}}}
 	case "sources":
 		item, _ := schema["items"].(map[string]any)
 		itemProps, _ := item["properties"].(map[string]any)

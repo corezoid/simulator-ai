@@ -51,7 +51,8 @@ Host-bound counts never replace current receipt readback or recipient authority.
 ## Development and weekly release
 
 - Permanent branches: develop (integration/dev), main (frozen pre candidate). Feature/fix PRs
-  target develop. Only a PR from this repository's develop branch may target main. Tags vX.Y.Z identify prod.
+  target develop. Only this repository's develop or a production hotfix/* branch may target main
+  (docs/release.md, Production hotfix). Tags vX.Y.Z identify prod.
 - sim-deploy coordinates the weekly backend/plugin train. It verifies the exact candidate SHA,
   not a moving branch or an unrelated green run. Do not independently publish a stable plugin.
 - Version is minted once per release in internal/version/version.go and all three host plugin manifests.
@@ -86,7 +87,10 @@ Host-bound counts never replace current receipt readback or recipient authority.
 - `make package` requires a clean commit and ships MIT/dependency notices with per-platform build
   metadata. Use one local platform; prefer the manual Release workflow for cross-platform rehearsal.
 
-Main accepts only same-repository develop PRs; hotfixes and release metadata go through develop.
+Main accepts only same-repository develop PRs and production hotfix/* PRs: a hotfix branches from the prod tag,
+carries the fix (cherry-picks, never develop commits) plus `chore(release): X.Y.Z+1` (version files and a CHANGELOG
+section), goes to main, is tagged and published by sim-deploy `github hotfix`, and is back-merged main → develop with a
+merge commit. Never disable branch protection for it. Release metadata goes through develop.
 
 Run `make docs` after tool registration/annotation changes. `make gen-check` includes the
 generated catalog drift check. See CONTRIBUTING.md for documentation ownership.

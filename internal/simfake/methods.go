@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
+	"strings"
 )
 
 type point struct {
@@ -209,73 +211,232 @@ func (s *Server) edgeCreate(params json.RawMessage) (any, *rpcError) {
 	return map[string]any{"id": e.ID, "edgeTypeId": e.TypeID, "source": e.Source, "target": e.Target, "name": e.Name}, nil
 }
 
+// manageItem is one graph/layer/actors/manage item.
+type manageItem struct {
+	Action string `json:"action"`
+	Data   struct {
+		ID            string          `json:"id"`
+		Type          string          `json:"type"`
+		LaID          *int64          `json:"laId"`
+		Position      *point          `json:"position"`
+		LaIDSource    *int64          `json:"laIdSource"`
+		LaIDTarget    *int64          `json:"laIdTarget"`
+		LayerSettings json.RawMessage `json:"layerSettings"`
+		AreaPicture   json.RawMessage `json:"areaPicture"`
+	} `json:"data"`
+}
+
+// manage follows sim-api's ManageActorsLayer: deletes apply first, then node placements, then the
+// edge placements, whose ends are settled on the layer as the request leaves it (anchorEdges). A
+// refusal writes nothing. An edge placed again with the same pair of laIds answers the placement it
+// has.
 func (s *Server) manage(params json.RawMessage) (any, *rpcError) {
 	var p struct {
-		ActorID string `json:"actorId"`
-		Items   []struct {
-			Action string `json:"action"`
-			Data   struct {
-				ID            string          `json:"id"`
-				Type          string          `json:"type"`
-				Position      *point          `json:"position"`
-				LaIDSource    int64           `json:"laIdSource"`
-				LaIDTarget    int64           `json:"laIdTarget"`
-				LayerSettings json.RawMessage `json:"layerSettings"`
-				AreaPicture   json.RawMessage `json:"areaPicture"`
-			} `json:"data"`
-		} `json:"items"`
+		ActorID string       `json:"actorId"`
+		Items   []manageItem `json:"items"`
 	}
 	_ = json.Unmarshal(params, &p)
 	if len(p.Items) < 1 || len(p.Items) > MaxLayerItems {
 		return nil, fail("invalidParams", "items: 1-500")
 	}
-	nodes, edges := []any{}, []any{}
-	onLayer := map[int64]bool{}
-	for _, n := range s.Nodes {
-		if n.Layer == p.ActorID {
-			onLayer[n.LaID] = true
-		}
-	}
 	for _, it := range p.Items {
 		d := it.Data
 		switch {
-		case it.Action != "create":
-			return nil, fail("invalidParams", "the fake only creates")
+		case it.Action != "create" && it.Action != "delete" || d.Type != "node" && d.Type != "edge" || d.ID == "":
+			return nil, fail("invalidParams", "items: action create|delete, data.type node|edge and data.id required")
+		case it.Action == "delete":
 		case d.Type == "node":
 			if s.Actors[d.ID] == nil || d.Position == nil {
 				return nil, fail("notFound", "actor to place not found: "+d.ID)
 			}
+		case s.Edges[d.ID] == nil:
+			return nil, fail("invalidParams", "Edge not found: "+d.ID)
+		}
+	}
+	seq, oldNodes, oldPlacements := s.Seq, slices.Clone(s.Nodes), slices.Clone(s.Placements)
+	for _, it := range p.Items {
+		if it.Action == "delete" {
+			s.unplace(p.ActorID, it)
+		}
+	}
+	nodes, edges := []any{}, []any{}
+	for _, it := range p.Items {
+		d := it.Data
+		if it.Action != "create" {
+			continue
+		}
+		if d.Type == "node" {
 			s.Seq++
 			n := Node{LaID: s.Seq, Layer: p.ActorID, Actor: d.ID, X: d.Position.X, Y: d.Position.Y, LayerSettings: d.LayerSettings, AreaPicture: d.AreaPicture}
 			if len(d.AreaPicture) == 0 { // a grid placement snaps to its cell; a graphic one keeps its place
 				n.X, n.Y = cellOf(n.X), cellOf(n.Y)
 			}
-			s.Nodes, onLayer[n.LaID] = append(s.Nodes, n), true
+			s.Nodes = append(s.Nodes, n)
 			nodes = append(nodes, map[string]any{"laId": n.LaID, "actorId": n.Actor, "position": point{n.X, n.Y}})
-		default:
-			if s.Edges[d.ID] == nil || !onLayer[d.LaIDSource] || !onLayer[d.LaIDTarget] {
-				return nil, fail("notFound", "edge or its end placements not found: "+d.ID)
-			}
-			s.Seq++
-			s.Placements = append(s.Placements, Placement{LaID: s.Seq, Layer: p.ActorID, Edge: d.ID, Src: d.LaIDSource, Dst: d.LaIDTarget})
-			edges = append(edges, map[string]any{"laId": s.Seq, "edgeId": d.ID, "laIdSource": d.LaIDSource, "laIdTarget": d.LaIDTarget})
 		}
 	}
+	if err := s.anchorEdges(p.ActorID, p.Items); err != nil {
+		s.Seq, s.Nodes, s.Placements = seq, oldNodes, oldPlacements
+		return nil, err
+	}
+	for _, it := range p.Items {
+		d := it.Data
+		if it.Action != "create" || d.Type != "edge" {
+			continue
+		}
+		row := Placement{Layer: p.ActorID, Edge: d.ID, Src: *d.LaIDSource, Dst: *d.LaIDTarget}
+		for _, e := range s.Placements {
+			if e.Layer == row.Layer && e.Edge == row.Edge && e.Src == row.Src && e.Dst == row.Dst {
+				row.LaID = e.LaID
+			}
+		}
+		if row.LaID == 0 {
+			s.Seq++
+			row.LaID = s.Seq
+			s.Placements = append(s.Placements, row)
+		}
+		edges = append(edges, placementJSON(row, "edgeId"))
+	}
 	return map[string]any{"nodes": nodes, "edges": edges}, nil
+}
+
+// anchorEdges settles both ends of every edge create as sim-api's resolveEdgeAnchors does: a sent
+// laId must be a placement of the layer (not necessarily of the edge's own end); one left out is
+// taken from the end's actor when it has exactly one placement. Every refusal is named, once.
+func (s *Server) anchorEdges(layer string, items []manageItem) *rpcError {
+	onLayer, byActor, added := map[int64]bool{}, map[string][]int64{}, map[string]bool{}
+	for _, n := range s.Nodes {
+		if n.Layer == layer {
+			onLayer[n.LaID] = true
+			byActor[n.Actor] = append(byActor[n.Actor], n.LaID)
+		}
+	}
+	for _, it := range items {
+		if it.Action == "create" && it.Data.Type == "node" {
+			added[it.Data.ID] = true
+		}
+	}
+	var msgs []string
+	anchor := func(laID **int64, edge, actor, end string) {
+		msg, placed, param := "", byActor[actor], "laId"+end
+		who := fmt.Sprintf("Wrong edge %s: its %s actor %s is", edge, strings.ToLower(end), actor)
+		switch {
+		case *laID != nil && onLayer[**laID]:
+			return
+		case *laID != nil:
+			msg = fmt.Sprintf("Wrong edge %s: %s %d is not on the layer.", edge, param, **laID)
+		case len(placed) == 1:
+			*laID = &placed[0]
+			return
+		case len(placed) == 0:
+			msg = who + " not on the layer, place it first."
+		case added[actor]:
+			msg = fmt.Sprintf("%s placed on the layer %d times, counting the node this request adds: place that node in an earlier call, then send %s (the laId of one placement).", who, len(placed), param)
+		default:
+			msg = fmt.Sprintf("%s placed on the layer %d times, send %s (the laId of one placement).", who, len(placed), param)
+		}
+		if !slices.Contains(msgs, msg) {
+			msgs = append(msgs, msg)
+		}
+	}
+	for i := range items {
+		if d := &items[i].Data; items[i].Action == "create" && d.Type == "edge" {
+			anchor(&d.LaIDSource, d.ID, s.Edges[d.ID].Source, "Source")
+			anchor(&d.LaIDTarget, d.ID, s.Edges[d.ID].Target, "Target")
+		}
+	}
+	if len(msgs) > 0 {
+		return fail("invalidParams", strings.Join(msgs, " "))
+	}
+	return nil
+}
+
+// placementJSON is an edge placement as sim-api writes it: an anchor it lacks (an older
+// or legacy row) is left out.
+func placementJSON(e Placement, idKey string) map[string]any {
+	row := map[string]any{"laId": e.LaID, idKey: e.Edge}
+	if e.Src != 0 {
+		row["laIdSource"] = e.Src
+	}
+	if e.Dst != 0 {
+		row["laIdTarget"] = e.Dst
+	}
+	return row
+}
+
+// unplace applies a delete item: one placement by its laId, or every placement of the actor or edge.
+// Edge placements anchored to a removed node placement go with it (the foreign key cascades).
+func (s *Server) unplace(layer string, it manageItem) {
+	d := it.Data
+	gone := map[int64]bool{}
+	if d.Type == "node" {
+		nodes := s.Nodes[:0:0]
+		for _, n := range s.Nodes {
+			if n.Layer == layer && (d.LaID != nil && n.LaID == *d.LaID || d.LaID == nil && n.Actor == d.ID) {
+				gone[n.LaID] = true
+				continue
+			}
+			nodes = append(nodes, n)
+		}
+		s.Nodes = nodes
+	}
+	placements := s.Placements[:0:0]
+	for _, e := range s.Placements {
+		edge := d.Type == "edge" && e.Layer == layer && (d.LaID != nil && e.LaID == *d.LaID || d.LaID == nil && e.Edge == d.ID)
+		if !edge && !gone[e.Src] && !gone[e.Dst] {
+			placements = append(placements, e)
+		}
+	}
+	s.Placements = placements
 }
 
 type page struct {
 	ActorID string `json:"actorId"`
 	Limit   int    `json:"limit"`
 	Offset  int    `json:"offset"`
+	Cursor  string `json:"cursor"`
 }
 
-func window(total int, p page) (int, int, *rpcError) {
+// cut is one page of a layer list as sim-api cuts it: keys are the rows' laIds newest first; a
+// cursor (bound to its list and layer, refused beside an offset) continues after the last key read,
+// offset is the legacy skip. hasMore says rows follow; next is the cursor of the following page.
+func (p page) cut(list string, keys []int64) (from, to int, next string, err *rpcError) {
 	if p.Limit < 1 || p.Limit > 1000 {
-		return 0, 0, fail("invalidParams", "limit: 1-1000")
+		return 0, 0, "", fail("invalidParams", "limit: 1-1000")
 	}
-	return min(p.Offset, total), min(p.Offset+p.Limit, total), nil
+	from = min(p.Offset, len(keys))
+	if p.Cursor != "" {
+		var after int64
+		var l, layer string
+		if p.Offset > 0 {
+			return 0, 0, "", fail("invalidParams", "cursor cannot be combined with offset")
+		}
+		if n, _ := fmt.Sscanf(p.Cursor, "%1s:%d:%s", &l, &after, &layer); n != 3 || l != list || layer != p.ActorID {
+			return 0, 0, "", fail("invalidParams", "malformed cursor")
+		}
+		from = len(keys)
+		if i := slices.IndexFunc(keys, func(k int64) bool { return k < after }); i >= 0 {
+			from = i
+		}
+	}
+	to = min(from+p.Limit, len(keys))
+	if to < len(keys) {
+		next = fmt.Sprintf("%s:%d:%s", list, keys[to-1], p.ActorID)
+	}
+	return from, to, next, nil
 }
+
+// pageAnswer is a layer list page: hasMore always, nextCursor only before the last page.
+func pageAnswer(list []any, next string) map[string]any {
+	out := map[string]any{"list": list, "hasMore": next != ""}
+	if next != "" {
+		out["nextCursor"] = next
+	}
+	return out
+}
+
+// ghostKey keys the i-th ghost above every laId: ghosts are the newest rows and lead the first pages.
+func ghostKey(i int) int64 { return math.MaxInt64 - int64(i) }
 
 func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 	var p page
@@ -287,7 +448,14 @@ func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 		}
 	}
 	slices.Reverse(rows) // sim-api pages newest first (created_at DESC)
-	from, to, err := window(len(rows)+s.Ghosts, p)
+	keys := make([]int64, 0, s.Ghosts+len(rows))
+	for i := range s.Ghosts {
+		keys = append(keys, ghostKey(i))
+	}
+	for _, n := range rows {
+		keys = append(keys, n.LaID)
+	}
+	from, to, next, err := p.cut("a", keys)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +477,7 @@ func (s *Server) nodesList(params json.RawMessage) (any, *rpcError) {
 		}
 		list = append(list, row)
 	}
-	return map[string]any{"list": list}, nil
+	return pageAnswer(list, next), nil
 }
 
 func (s *Server) edgesList(params json.RawMessage) (any, *rpcError) {
@@ -322,19 +490,23 @@ func (s *Server) edgesList(params json.RawMessage) (any, *rpcError) {
 		}
 	}
 	slices.Reverse(rows) // newest first, as sim-api
-	from, to, err := window(len(rows), p)
+	keys := make([]int64, len(rows))
+	for i, e := range rows {
+		keys[i] = e.LaID
+	}
+	from, to, next, err := p.cut("e", keys)
 	if err != nil {
 		return nil, err
 	}
 	list := []any{}
 	for _, e := range rows[from:to] {
-		row := map[string]any{"laId": e.LaID, "id": e.Edge, "laIdSource": e.Src, "laIdTarget": e.Dst}
+		row := placementJSON(e, "id")
 		if edge := s.Edges[e.Edge]; edge != nil {
 			row["edge"] = map[string]any{"source": edge.Source, "target": edge.Target, "name": edge.Name}
 		}
 		list = append(list, row)
 	}
-	return map[string]any{"list": list}, nil
+	return pageAnswer(list, next), nil
 }
 
 // positions moves placements together; a target cell another placement keeps is refused.
