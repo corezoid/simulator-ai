@@ -12,8 +12,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
-	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -214,13 +214,15 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 	if e := consoleOnly(c); e != nil {
 		return AttachmentContent{}, e
 	}
-	if in.FileName == "" || len(in.FileName) > 255 || strings.ContainsAny(in.FileName, `/\`) || strings.Contains(in.FileName, "..") {
+	// A key pong stored in S3 is a path (accId/yyyy/m/d/<id>.ext): up to S3's 1024 bytes, 255 a segment.
+	segments := strings.Split(in.FileName, "/")
+	if len(in.FileName) > 1024 || strings.ContainsAny(in.FileName, `\%`) || slices.ContainsFunc(segments, func(s string) bool { return s == "" || s == "." || s == ".." || len(s) > 255 }) {
 		return AttachmentContent{}, errors.New("fileName: the storage key from an attachment (fileName), not a title")
 	}
 	if in.Offset < 0 {
 		return AttachmentContent{}, errors.New("offset >= 0 required: an answer's nextOffset")
 	}
-	target := strings.TrimRight(c.config.Origin, "/") + "/api/1.0/download/" + url.PathEscape(in.FileName)
+	target := strings.TrimRight(c.config.Origin, "/") + "/api/1.0/download/" + downloadPath(in.FileName)
 	for wait, tries := scanWait, 0; ; wait, tries = wait*2, tries+1 {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 		if err != nil {

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `attachment_read` reads a file pong stored in S3 under a path key (`accId/yyyy/m/d/<id>.ext`, e.g. meeting
+  transcripts): it used to refuse any `/` as "not a title". Each segment is escaped on its own; a `.` or `..`
+  segment, an empty one, `\` and now `%` are refused before sending; the limit is 1024 bytes, 255 a segment.
+
 ## [0.5.0] - 2026-12-17
 
 - `page/render` is re-pinned at sim-api develop `0325ee48` for its new `refreshCatchUp` param (record
