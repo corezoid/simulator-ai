@@ -26,7 +26,7 @@ func TestLayerPlacementsManageSendsItemsUnchanged(t *testing.T) {
 			if len(*calls) != 1 || (*calls)[0].Method != "graph/layer/actors/manage" || string((*calls)[0].Params["items"]) != items || strings.Contains(r, `"isError":true`) {
 				t.Fatalf("want the items sent unchanged: %+v\n%s", *calls, r)
 			}
-			if !strings.Contains(r, `laIdSource`) { // the anchors sim-api filled in reach the model
+			if !strings.Contains(r, `laIdSource\":11`) || !strings.Contains(r, `laIdTarget\":12`) { // the anchors sim-api filled in reach the model
 				t.Fatal(r)
 			}
 		})

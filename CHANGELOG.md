@@ -2,11 +2,12 @@
 
 ## [Unreleased]
 
-- `layer_placements_manage` no longer refuses a create-edge item that lacks `laIdSource` or `laIdTarget`: it goes
-  to sim-api. `graph/layer/actors/manage` can now fill in a missing anchor, when that end's actor is on the layer
-  exactly once (the creates and deletes of the same call counted) and returns it in `edges`, or refuses the whole
-  call with `invalidParams` naming the edge and the end. The graph skill says when an anchor may be left out and what
-  to do on each refusal. The anchor descriptions of the method are re-projected (record `edgeAnchors`).
+- A create-edge item of `layer_placements_manage` without `laIdSource` / `laIdTarget` is now anchored by sim-api:
+  `graph/layer/actors/manage` fills in a missing anchor when that end's actor is on the layer exactly once (the
+  creates and deletes of the same call counted) and returns it in `edges`, or the whole call is refused with
+  `invalidParams` naming the edge and the end (it used to be stored without anchors, counted but not drawn). The
+  graph skill says when an anchor may be left out and how to find a placement's `laId`. The anchor descriptions of
+  the method are re-projected (record `edgeAnchors`).
   - **Requires sim-api with pong/sim-api!692** in the same release train or earlier: an older backend stores such an
     edge placement without anchors, counted but not drawn.
 

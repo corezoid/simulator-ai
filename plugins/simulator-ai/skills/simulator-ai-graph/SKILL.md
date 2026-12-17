@@ -265,15 +265,10 @@ placements: `laIdSource` and `laIdTarget` are their `laId`s. Leave one or both o
 actor is on the layer exactly once, counted after the creates and deletes of the same call (a node
 placed by this call counts, a deleted placement does not): the server fills the anchor in and
 returns it in `edges`. Otherwise the whole call fails with `invalidParams`, nothing is written, and
-the message names each edge and end (`Wrong edge <id>: …`; a long list is cut and ends with `…`:
-check the other edges the same way before you resend):
-
-| Message | Do |
-| --- | --- |
-| `its source\|target actor <actorId> is not on the layer, place it first` | add a create-node item for that actor to the same call, or place it before |
-| `is placed on the layer N times, send laIdSource\|laIdTarget` | pick the copy (`layer_element_exist {actorId: <layerId>, type: "node", id: <actorId>}` lists that actor's placements; ask when it is unclear which) and send its `laId` |
-| `… counting the node this request adds` | the actor was there already, or this call places it twice: drop the extra create-node item, or, when a second copy is wanted, place it in an earlier call and send the `laId` of the copy the edge goes to |
-| `laIdSource\|laIdTarget <N> is not on the layer` | the `laId` is stale, of another layer, or deleted by this call: read the current one (`layer_element_exist`) or leave the anchor out |
+the message names each edge and end and says what to place or send (`Wrong edge <id>: …`; a long
+list is cut and ends with `…`: check the other edges the same way before you resend). To find a
+placement's `laId`, `layer_element_exist {actorId: <layerId>, type: "node", id: <actorId>}` lists
+that actor's placements; ask when it is unclear which copy the edge goes to.
 
 A sent `laId` is only checked to be on the layer, not to be that end's actor: swapped ids draw a wrong
 line. `layer_placements_create` always needs both anchors. An edge placement without them
