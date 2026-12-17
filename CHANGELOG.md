@@ -10,6 +10,12 @@
   - **Requires sim-api with pong/sim-api!692** in the same release train or earlier: an older backend stores such an
     edge placement without anchors, counted but not drawn.
 
+- Release process: a production hotfix no longer needs main's branch protection lifted. The required Develop only
+  check admits a same-repository `hotfix/*` PR into main when it starts from main or the latest tag, brings no
+  develop commit (cherry-picks pass), main carries no unreleased develop work, and its head is at the next patch
+  version with a CHANGELOG section; sim-deploy `github hotfix` then tags, publishes and opens the back-merge PR
+  (docs/release.md, Production hotfix). The non-required Branch policy no longer admits `release/*` into main.
+
 - Actor avatar from the AI Console: `actor_update` takes `picture` (the fileName of an image stored in the
   workspace, e.g. another actor's avatar; `""` removes it) and `clearPictureObject` (`actor/create`
   and `actor/update` re-pinned at sim-api develop `2e34b1c8`, pong/sim-api!695, where `picture` is described as
@@ -122,9 +128,6 @@
   with `exportTooLarge` past 20 000 objects. It does not - the worker gives it no budget, it is meant to take
   everything. The 20 000 budget is for the unbounded walks only: `ops.followExternalLinks` and an export of an actor
   that is neither a graph nor a layer.
-- Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
-  (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
-  or a toolchain download.
 - CE-16501: AI Console can file an account in a tag (a folder of accounts). `account_create` takes `tags` (up to 10
   titles): the same atomic batch that opens the account files its pair under each tag with `account/tags/create`
   (an existing tag of that canonical name is reused, else created; a title repeated by that name is sent once), so
@@ -132,6 +135,12 @@
   joins the `finance` group, so a run routed only to everyday finance ("open an account in folder X", "put it in
   folder X") has it; a refused tag is named in the error. The `account_create`, `account_tag_add`, `account_tags_list`
   descriptions and the finance skill say a tag is a folder of accounts.
+
+## [0.4.1] - 2026-12-16
+
+- Go 1.27.5 (`go.mod`) for GO-2026-7038 (`encoding/json`), GO-2026-7049 / GO-2026-7051 (`net/http`) and GO-2026-7052
+  (`net/http/internal/http2`), which made `make security` (govulncheck) fail on 1.27.4; a source build needs Go 1.27.5
+  or a toolchain download.
 
 ## [0.4.0] - 2026-12-10
 
