@@ -11621,6 +11621,14 @@
       "maxLength": 128,
       "type": "string"
      }
+    },
+    {
+     "name": "refreshCatchUp",
+     "required": false,
+     "schema": {
+      "description": "The client honors refresh.catchUpMs (re-renders on frames outside a scope at most once per catchUpMs). Only then does a Corezoid /get that declares no refreshOn get the default scope {mode: scoped, actorIds: [the Smart Form actor], catchUpMs}; without it such a page answers {mode: any}, so a client that knows nothing of catchUpMs never stops re-rendering on the frames it used to.",
+      "type": "boolean"
+     }
     }
    ],
    "summary": "Returns a CDU v2 page (tree/bindings/viewModel/locale) for the runtime"

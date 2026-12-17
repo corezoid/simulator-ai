@@ -62,6 +62,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"edgeAnchors"`
+		PageRenderRefresh struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"pageRenderRefresh"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -193,6 +197,12 @@ func TestParitySourcePin(t *testing.T) {
 	if source.EdgeAnchors.Source == "" || strings.Join(source.EdgeAnchors.Methods, ",") != "graph/layer/actors/manage" ||
 		!strings.Contains(string(contracts.Parity), "Without it the server takes the actor's placement when the actor is on the layer exactly once") {
 		t.Fatalf("edge-anchors record: %+v", source.EdgeAnchors)
+	}
+	// page/render is re-projected, deliberately and only it, for refreshCatchUp (the default refresh
+	// scope of a Corezoid /get that declares no refreshOn; smart_form_page_render does not send it).
+	if source.PageRenderRefresh.Source == "" || strings.Join(source.PageRenderRefresh.Methods, ",") != "page/render" ||
+		!strings.Contains(string(contracts.Parity), `"name": "refreshCatchUp"`) {
+		t.Fatalf("page-render-refresh record: %+v", source.PageRenderRefresh)
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
 	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)

@@ -93,6 +93,14 @@
  },
  "methods": 171,
  "note": "Each method comes from source unless a record below names it.",
+ "pageRenderRefresh": {
+  "source": "sim-api develop 0325ee48 (page/render refreshCatchUp: the default refresh scope of a Corezoid /get that declares no refreshOn), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "93d7c450fcfcb4cbb597e3c2a387fe26cc60c63c8aa663677277bf2b4e4cd7fc",
+  "methods": [
+   "page/render"
+  ],
+  "note": "Only the refreshCatchUp param is projected from this document; the next whole-projection re-pin from develop drops this record."
+ },
  "pictureFromURL": {
   "source": "sim-api develop f232b934 (actor/picture/set_from_url: the server downloads an image by URL behind an SSRF guard and sets it as the actor's picture; CE-16314), internal/server/testdata/public-openrpc.json",
   "documentSha256": "db8568d3c36c4ed1771dc89aaf94a24b341a370bbaee1634dff2761a93265ef3",

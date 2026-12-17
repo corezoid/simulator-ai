@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `page/render` is re-pinned at sim-api develop `0325ee48` for its new `refreshCatchUp` param (record
+  `pageRenderRefresh`): with it, a page whose Corezoid `/get` declares no `refreshOn` is scoped to its Smart Form
+  actor and re-rendered on other changes at most every 15 s (`refresh.catchUpMs`). `smart_form_page_render` does not
+  send it, so its answer is unchanged. The Smart Form logic skill now tells process authors to always return
+  `refreshOn` and what happens without it.
+
 - A create-edge item of `layer_placements_manage` without `laIdSource` / `laIdTarget` is now anchored by sim-api:
   `graph/layer/actors/manage` fills in a missing anchor when that end's actor is on the layer exactly once (the
   creates and deletes of the same call counted) and returns it in `edges`, or the whole call is refused with

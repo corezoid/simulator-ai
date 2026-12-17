@@ -33,8 +33,9 @@ The platform calls the bound process through the Sync API. The task carries `pat
 - Without `initViaCorezoid` the page never calls `/get` and starts from its `viewModel` file.
   A non-200 or slow (15 s) `/get` is swallowed: the page silently shows the stored view model,
   so seed every key there. `meta.vmKeys` keeps only the listed top-level keys.
-- `refreshOn` limits which realtime changes re-request the page; without it any entity change
-  the viewer receives does.
+- Always return `refreshOn` with what `/get` read (`{}` when nothing is live): only changes to
+  those actors and forms re-request the page, at once. Without it the runtime re-requests on a
+  change to the Smart Form's own actor, and on any other change at most every 15 s.
 - `/send` actions, applied in order before the submit's `onSuccess`: `navigate {to, query?}`,
   `vm.merge {patch}`, `assign {path, value}`, `patch {target: "tree"|"vm", ops}` (JSON Patch),
   `notify` (a toast), `redirect {url}`. They are applied as sent, with no expressions. With no
