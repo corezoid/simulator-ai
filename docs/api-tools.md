@@ -231,9 +231,9 @@ import, guest link create/revoke and Corezoid bind/create tools are hinted destr
 anyone with its URL and stops the one already handed out); page render is not read-only either (it runs the page's `/get`).
 
 An AI Console run's token requires backend support for run-scoped authorization on
-`rest/upload`; unsupported instances refuse it, and `attachment_upload` returns that refusal. On a stand
-serving downloads from ufs, a file under scan or in quarantine answers 404, so a read right after an upload is
-retried for about 3 seconds and then reports "no such file, or its antivirus scan has not finished". The skills `simulator-ai-access`,
+`rest/upload`; unsupported instances refuse it, and `attachment_upload` returns that refusal. sim-api and ufs 1.4+
+answer a file under scan with 425 (retried; pong too) and a quarantined one with 403; an older ufs answers both with 404, retried
+for about 3 seconds. A 404 is reported as a wrong storage key first, then a temporary file past its TTL or a scan. The skills `simulator-ai-access`,
 `simulator-ai-attachments`, `simulator-ai-chat`, `simulator-ai-tasks`, `simulator-ai-finance`, `simulator-ai-skills`,
 `simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology` and `simulator-ai-long-tasks` compose these tools.
 

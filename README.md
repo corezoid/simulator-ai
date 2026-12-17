@@ -25,8 +25,8 @@ credential; enabling a tool does not grant additional platform permissions.
 - **Use workspace tools:** Console profiles add access management, chats, files, accounts, charts and simulation.
 - **Ask the graph as a knowledge base (AI Console):** `ontology_get` says what the workspace is made of,
   `entity_context_get` answers one actor's card (data, links, balances, who paid it and how much, comments,
-  changes) in one call, `actor_backlinks_get` finds where it is mentioned, and `graph_traverse`, `graph_path_find`,
-  `graph_tree_get` and `history_list` walk links and changes. Ledger reads split periods over 366 days, and searches
+  changes) in one call, `actor_backlinks_get` finds where it is mentioned (chips; plain text via `search_all`), and
+  `graph_traverse`, `graph_path_find`, `graph_tree_get` and `history_list` walk links and changes. Ledger reads split periods over 366 days, and searches
   leave AI Console dialogs out unless asked.
 - **Write knowledge:** `ontology_apply` turns a patch of actors, links, accounts and postings into graph and ledger
   writes after a strict dry run; saved views and the person's own memory (a block of their actor's description) live on existing platform entities.

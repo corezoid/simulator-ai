@@ -161,7 +161,7 @@ func TestReadAttachment(t *testing.T) {
 	if got, err := read("picture"); err != nil || got.Kind != "binary" || got.Inline || got.Text != "" || got.Size != 8 {
 		t.Fatal(got, err)
 	}
-	for name, want := range map[string]string{"infected": "quarantined", "ufs-infected": "the file is quarantined by the antivirus", "missing": "may still be in its antivirus scan", "Q3 report.pdf": "no file under this fileName: send the storage key", "1982731": "not the file's title or id", "proxied": "a wrong storage key, or a file the antivirus quarantined", "../etc": "storage key"} {
+	for name, want := range map[string]string{"infected": "quarantined", "ufs-infected": "the file is quarantined by the antivirus", "missing": "no file under this fileName: send the storage key", "Q3 report.pdf": "no file under this fileName: send the storage key", "1982731": "not the file's title or id", "proxied": "a wrong storage key, or a file the antivirus quarantined", "../etc": "storage key"} {
 		if _, err := read(name); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", name, err)
 		}

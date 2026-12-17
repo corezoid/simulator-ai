@@ -39,7 +39,7 @@ const (
 )
 
 // scanWait is the first wait for a file ufs is still scanning; each retry doubles it: four for a
-// 425, two (about 3 s) for a 404, which is also a file that does not exist.
+// 425, two (about 3 s) for a 404, which an older ufs answers while it scans; mostly the file does not exist.
 var scanWait = time.Second
 
 // The media types of common files, so a file's type does not depend on the host's mime.types. They
@@ -201,9 +201,9 @@ type AttachmentContent struct {
 	Pages [][]byte `json:"-"` // JPEG
 }
 
-// storageKey says where the storage key of a file comes from: a title or an id sent in its place
-// finds no file.
-const storageKey = "send the storage key (the fileName in the request's Attachments, or from attachments_by_actor_list, attachments_list or attachment_upload), not the file's title or id"
+// storageKeyHint says where the storage key of a file comes from: a title or an id sent in its
+// place finds no file.
+const storageKeyHint = "send the storage key (the fileName in the request's Attachments, or from attachments_by_actor_list, attachments_list or attachment_upload), not the file's title or id"
 
 // ReadAttachment downloads a file by its storage key (fileName). A file ufs is still scanning is
 // retried with backoff: sim-api's own route and ufs 1.4+ answer 425, an older ufs 404 (also for a
@@ -247,18 +247,21 @@ func (c *Client) ReadAttachment(ctx context.Context, in AttachmentReadInput) (At
 		case http.StatusOK:
 			return readContent(in.FileName, in.Offset, resp)
 		case http.StatusNotFound:
-			return AttachmentContent{}, errors.New("no file under this fileName yet: a file uploaded a moment ago may still be in its antivirus scan (try again later); otherwise " + storageKey)
+			// sim-api and ufs 1.4+ answer a running scan with 425, so a 404 that outlived the retries is
+			// mostly a wrong key or a temporary file past its TTL; only an older ufs says 404 while it scans.
+			return AttachmentContent{}, errors.New("no file under this fileName: " + storageKeyHint + "; a temporary file is gone once its TTL ends; a file uploaded a moment ago on an older file service may still be in its antivirus scan (try again later)")
 		case http.StatusTooEarly:
 			return AttachmentContent{}, errors.New("the antivirus scan of the file has not finished; try again later")
 		case http.StatusForbidden:
-			body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			body := string(raw)
 			switch {
-			case strings.Contains(string(body), "quarantined"), strings.Contains(string(body), "infected"): // sim-api, pong; ufs 1.4+
+			case strings.Contains(body, "quarantined"), strings.Contains(body, "infected"): // sim-api, pong; ufs 1.4+
 				return AttachmentContent{}, errors.New("the file is quarantined by the antivirus and is never served")
-			case strings.Contains(string(body), "<Code>AccessDenied</Code>"):
-				return AttachmentContent{}, errors.New("no file under this fileName: " + storageKey)
+			case strings.Contains(body, "<Code>AccessDenied</Code>"):
+				return AttachmentContent{}, errors.New("no file under this fileName: " + storageKeyHint)
 			}
-			return AttachmentContent{}, errors.New("refused (http 403): a wrong storage key, or a file the antivirus quarantined; " + storageKey)
+			return AttachmentContent{}, errors.New("refused (http 403): a wrong storage key, or a file the antivirus quarantined; " + storageKeyHint)
 		}
 		return AttachmentContent{}, fmt.Errorf("download failed (http %d)", resp.StatusCode)
 	}
