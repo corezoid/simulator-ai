@@ -269,6 +269,10 @@ the message names each edge and end and says what to place or send (`Wrong edge 
 list is cut and ends with `…`: check the other edges the same way before you resend). To find a
 placement's `laId`, `layer_element_exist {actorId: <layerId>, type: "node", id: <actorId>}` lists
 that actor's placements; ask when it is unclear which copy the edge goes to.
+Two refusals need more than they say: `counting the node this request adds` means the actor is
+already on the layer (or the call places it twice), so drop that create-node item unless a second
+copy is wanted; `laIdSource|laIdTarget <N> is not on the layer` means the `laId` is stale, of another
+layer or deleted by this same call, so read the current one or leave the anchor out.
 
 A sent `laId` is only checked to be on the layer, not to be that end's actor: swapped ids draw a wrong
 line. `layer_placements_create` always needs both anchors. An edge placement without them
