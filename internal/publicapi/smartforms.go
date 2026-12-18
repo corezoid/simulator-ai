@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
-	"strings"
 
 	"github.com/corezoid/simulator-ai/contracts"
 )
@@ -24,22 +21,9 @@ func (c *Client) VerifySmartForms(ctx context.Context) error {
 	if !c.SmartFormsEnabled() {
 		return errors.New("smart forms profile is disabled")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.config.Origin, "/")+"/api/2.0/doc/public", nil)
+	b, err := c.fetchPublicContract(ctx, "smart forms", "no write sent")
 	if err != nil {
-		return errors.New("invalid public contract request")
-	}
-	// The public contract endpoint needs no credential. Never forward a key on redirects.
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return errors.New("cannot verify Smart Forms backend contract; no write sent")
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return errors.New("smart forms public contract unavailable; no write sent")
-	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
-	if err != nil || len(b) > maxResponseBytes {
-		return errors.New("invalid or oversized public contract; no write sent")
+		return err
 	}
 	return contracts.CheckCompatibility(b)
 }

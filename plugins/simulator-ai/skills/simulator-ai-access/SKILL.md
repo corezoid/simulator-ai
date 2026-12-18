@@ -38,9 +38,14 @@ say who (a user, a group or an API user, each by its `userId`) may do what (`vie
      a meeting invite (`simulator-ai-meetings`), which is meant to reach people. It does not
      cover owners: each actor the call changes whose owner is not the user your credential
      names sends that owner an "Access changed" e-mail (only the owner's notification settings
-     turn it off) and an in-app notice. A save that changes nothing sends nothing.
+     turn it off) and an in-app notice. On a server that answers dry runs, a graph or layer
+     share that cascades is summed up instead, the graph or layer itself included: one e-mail
+     per owner for the whole share once it ends, an in-app notice per actor. An older server
+     mails each changed actor. A save that changes nothing sends nothing.
    - `isRecursive` matters only for a graph (Graphs actor) or a layer: their change spreads to
      what is inside them (next section) unless `isRecursive: false`. No other actor cascades.
+   - `dryRun: true` (`objType: "actor"` only) changes nothing and answers what this exact call
+     would do (`forecast`, next section). Send the same arguments without it to make the change.
    - The workspace's Actor Bag graph and its layers ("All Actors" and one layer per template,
      `systemObjType` `actorBagGraph` / `actorBagLayer`; they turn up in actor lists and search) are
      never shared: any change to their rules fails with `notAllowed` ("You can not share that
@@ -69,7 +74,7 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
 - The copy replaces, it does not merge: on each reached actor the subject's `view`/`modify`/
   `remove` become exactly what you grant, cut down to what you hold on that actor yourself
   (the actor's owner keeps all three). A narrower grant, or one you hold less of there, lowers
-  a rule the subject was given on that actor directly, and e-mails its owner.
+  a rule the subject was given on that actor directly, and counts for its owner's e-mail.
 
 1. **Finish building first**: create and place everything, then share once.
 2. **Pick the id.** The whole graph: the Graphs actor. One layer: the layer id. The Graphs and
@@ -78,10 +83,39 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
    `layer_create` alone has none), then give the same subjects `view` on that graph with
    `isRecursive: false`, only those without a rule there (`access_rules_get`), as the web UI
    does: without it they cannot open the graph; with a cascade they would get every other layer.
-3. **Count other people's objects before the call**: the shared actor, the parent graph of
-   step 2, the layers and the placed actors. Owner = `ownerId` (the one e-mailed). Without
-   `graph_get` you cannot find the layers or the parent graph; without `layer_get` or
-   `layer_placements_list` you cannot count placed actors: say so and ask.
+3. **Preview before the call.** Send the call of step 4 with `dryRun: true`, the same rules,
+   `remove`, `mode` and `isRecursive`. Nothing is written or sent; `forecast` answers:
+   - `root.changes`: whether the named actor's own rules change; `root.ownerEmail`: whether its
+     owner hears of it by e-mail (in their summary when it cascades). `cascade`: whether the
+     change spreads inside.
+   - `changedObjects`, `changed {layers, actors, formTemplates}`: what the cascade would rewrite;
+     `unchanged`: what it reaches that is already as asked.
+   - `ownerEmails [{userId, name, actors, emailed}]`: each owner of changed objects (the named
+     graph or layer included), other than you, gets one summary e-mail for the whole share
+     (`emailed: false`: their settings or a missing address stop it) and an in-app notice per
+     actor. `isNotify` does not change this.
+   - `downgrades [{userId, name, objects}]`: subjects whose `view`/`modify`/`remove` the cascade
+     would lower on that many objects inside (the named actor's own rules are in `list`).
+   - `notCovered`: `noSharerAccess` (layers and actors you hold no rule on, skipped),
+     `actorsOnSkippedLayers`, `directChats`, `nestedContainers` (shared, their contents not),
+     `accounts`.
+   - `truncated: true`: the layers hold more than 10000 placed actors and the numbers cover only
+     the first 10000; say they are a lower bound.
+   - `nothingToChange: true` (instead of `forecast`): a `replace` that would revoke nobody; say so
+     and skip step 4.
+
+   Tell the user these numbers, owners and subjects by name. **Ask first** when `ownerEmails`
+   or `downgrades` is not empty or `root.ownerEmail` is true, and always before sharing with a
+   group. Nothing to change (`root.changes` false and `changedObjects` 0): say so and skip
+   step 4. Preview the parent graph of step 2 the same way (`isRecursive: false`: its owner
+   shows only in `root.ownerEmail`). The forecast holds for the moment it is read: if the user
+   waits long or the graph is being edited, preview again.
+
+   **Counting by hand**, only when the dry run is refused as unsupported ("no share sent": the
+   server predates it). Count other people's objects before the call: the shared actor, the
+   parent graph of step 2, the layers and the placed actors. Owner = `ownerId` (the one
+   e-mailed). Without `graph_get` you cannot find the layers or the parent graph; without
+   `layer_get` or `layer_placements_list` you cannot count placed actors: say so and ask.
    - Layers of a graph, with their owners: `graph_get {actorId: <graph id>, fields: ["id",
      "title", "formId", "ownerId", "userId"]}` (hierarchy edges to actors of the Layers
      template). It returns 200 edges by default: page with `limit`/`offset` until a page is
@@ -90,31 +124,38 @@ Graphs or Layers actor is saved on that actor at once and then copied in the bac
      ["id", "title", "ownerId", "userId"], limit: 1000}` (`console-full`; no `hasMore`, so a
      full page means read the next `offset`; an `accessDenied` stub is an actor you cannot
      share).
-   - Without it: `layer_stats_get {actorId: <layer id>}` gives a layer's number of nodes in one call, but
-     no owners. If all the layers you share hold 50 nodes or fewer **in total**,
-     read each owner with `actor_get {actorId, fields: ["id", "ownerId", "userId"]}`. Above
-     that, tell the user the total and that each actor owned by someone else e-mails its
-     owner, and ask (this counts as "could not count" below).
+   - Without it: `layer_stats_get {actorId: <layer id>}` gives a layer's number of nodes in one
+     call, but no owners. If all the layers you share hold 50 nodes or fewer **in total**, read
+     each owner with `actor_get {actorId, fields: ["id", "ownerId", "userId"]}`. Above that,
+     tell the user the total and that each actor owned by someone else e-mails its owner, and
+     ask (this counts as "could not count" below).
    - You are the user the credential names, not the person a prompt mentions. An object is
      yours when its `owner.saId` equals `user.saId` of `whoami` (credential `login`): read
      `actor_get {actorId, fields: ["id", "ownerId", "userId"], with: ["owner"]}` on one actor
      per distinct `ownerId`. `saId` and `userId` differ: never compare `ownerId` with a guessed
      userId. With an API key, no `whoami`, or any doubt, count every owner as someone else,
      the named person included.
-   - Tell the user how many layers and actors belong to other owners: each owner gets one
-     e-mail and in-app notice per changed object, `isNotify` does not stop it. **Ask first
-     whenever that count is 1 or more, or you could not count**, and always before sharing
-     with a group.
-4. **One call:** `access_rules_save {objType: "actor", objId, rules: [...]}`, no `isNotify`.
-5. **Verify; nothing reports the cascade.** Its result covers only the named actor and the
-   background task cannot be polled. After a short wait read `access_rules_get` on a few placed
-   actors (first, last, one per other owner). Report what is not covered: denied or skipped
-   actors, nested layers, accounts. If rules are still missing, read again before re-sharing.
+   - Tell the user how many layers and actors belong to other owners: such a server sends each
+     owner one e-mail and in-app notice per changed object, `isNotify` does not stop it. **Ask
+     first whenever that count is 1 or more, or you could not count**, and always before
+     sharing with a group.
+4. **One call:** the same `access_rules_save {objType: "actor", objId, rules: [...]}` without
+   `dryRun`, no `isNotify`.
+5. **Verify.** The result covers only the named actor; a cascade answers `cascadeTaskId`. With
+   `console-full` read `task_get` on it a few times, a minute or more apart, until it is
+   completed, failed or canceled, then report; still running after that, tell the user and ask
+   before reading on. A failed or canceled cascade left part of the graph unchanged: read
+   `access_rules_get` on a few placed actors and report what it reached. Without `task_get` (or
+   without a `cascadeTaskId`) read `access_rules_get` on a few placed actors (first, last, one
+   per other owner). A repeated dry run is no completion signal: it shows what differs now, and
+   actors placed since count too. Never re-share to hurry the cascade. Report what is not
+   covered (`notCovered`).
 6. **Actors added later** are not covered. Share each new actor directly (`objType: "actor"`;
-   a plain actor does not cascade); count the new ones owned by someone else and ask as in
-   step 3. A direct share gives no `view` on the actor's template: if the subject holds no rule
-   there, give `view` on it (`objType: "formTemplate"`, never `templateActors`, which opens
-   every actor of the template; it needs modify on the template, so if refused, tell the user).
+   a plain actor does not cascade, so no dry run is needed): its owner (`ownerId`, if not you)
+   gets an e-mail, so ask as in step 3. A direct share gives no `view` on the actor's template:
+   if the subject holds no rule there, give `view` on it (`objType: "formTemplate"`, never
+   `templateActors`, which opens every actor of the template; it needs modify on the template,
+   so if refused, tell the user).
    Sharing the graph or layer again instead rewrites the subject's `view`/`modify`/`remove` on
    every placed actor you hold a rule on (every one, for a workspace owner): it gives back rules
    an owner removed there and lowers rules raised there, and e-mails the owners of the actors it

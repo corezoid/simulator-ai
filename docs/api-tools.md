@@ -59,7 +59,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | Tool [legacy] | Public method |
 | --- | --- |
 | `access_rules_get` [getAccessRules, getTemplateActorsAccess, getTreeLayerAccess] (objType actor, formTemplate, templateActors, account) | `access_rule/<objType>/list` |
-| `access_rules_save` [saveAccessRules, saveTemplateActorsAccess, saveTreeLayerAccess] (`mode` merge, or replace: everyone not named is revoked except whoever may modify or remove the object, the system owner and public-link guests) | `access_rule/<objType>/share` (replace reads `…/list` first) |
+| `access_rules_save` [saveAccessRules, saveTemplateActorsAccess, saveTreeLayerAccess] (`mode` merge, or replace: everyone not named is revoked except whoever may modify or remove the object, the system owner and public-link guests; `dryRun`, actor only: the forecast, nothing written) | `access_rule/<objType>/share` (replace reads `…/list` first; `dryRun` reads `GET /api/2.0/doc/public` first and is not sent to a server without it) |
 | `access_request_create` [requestAccess] (an actor of the host workspace) · `access_requests_list` · `access_request_confirm` · `access_request_cancel` | `access_rule/actor/request/create` · `…/list` · `…/confirm` · `…/cancel` |
 | `reactions_list` [getReactions] · `reactions_count` · `reactions_mark_read` [markReactionsRead] | `reaction/list` · `reaction/count` · `reaction/read/update` |
 | `reaction_create` · `reaction_update` · `reaction_delete` [createReaction, updateReaction, deleteReaction] | `reaction/create` · `reaction/update` · `reaction/delete` |
@@ -73,10 +73,14 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 
 `access_rule/actor/share` on a Graphs or Layers actor saves its rules and, unless `isRecursive` is false, copies the
 change in the background onto a graph's layers and the actors placed on them at that moment, or a layer's actors (a
-revoke and `mode: replace` too). Every changed actor whose owner is not the caller e-mails that owner, whatever
-`isNotify` says. What the copy covers, and the procedure an agent follows (count other owners' objects and ask first),
-are in the [`simulator-ai-access` skill](../plugins/simulator-ai/skills/simulator-ai-access/SKILL.md), section "Share a
-graph or a layer with its contents".
+revoke and `mode: replace` too); it answers the background task as `cascadeTaskId` (`task_get`). On a server with
+CE-16522 every owner of the changed actors other than the caller, the graph's or layer's own owner included, gets one
+summary e-mail for the share once the cascade ends; an older server e-mails each changed actor's owner. `isNotify` does
+not change either. The agent first previews the share with `dryRun` (who would be e-mailed, whose rights it would
+lower, what it would not reach) and asks; against an older server, which refuses the dry run, it counts the other
+owners' objects by hand. The procedure is in the
+[`simulator-ai-access` skill](../plugins/simulator-ai/skills/simulator-ai-access/SKILL.md), section "Share a graph or
+a layer with its contents".
 
 ## Files
 

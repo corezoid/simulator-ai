@@ -33,6 +33,7 @@ type AccessRulesSaveInput struct {
 	IsNotify        bool         `json:"isNotify,omitempty"`
 	IsRecursive     *bool        `json:"isRecursive,omitempty"` // absent: sim-api's default (a graph or layer share cascades)
 	FilterIncorrect bool         `json:"filterIncorrect,omitempty"`
+	DryRun          bool         `json:"dryRun,omitempty"` // actor only: forecast the share, change nothing
 }
 
 type accessAction struct {
@@ -111,7 +112,8 @@ func withView(privs json.RawMessage) (json.RawMessage, error) {
 // the call does not name as they are. replace also revokes the people, groups and API users that
 // view, sign, sign legally or carry out the object; whoever may modify or remove it (the caller
 // among them), the system owner and public-link guests stay unless remove names them. A replace
-// with nothing to change returns the rules it read.
+// with nothing to change returns the rules it read. dryRun (an actor only) sends the same share as a
+// forecast that changes nothing, after checking that the server knows dryRun.
 func (c *Client) SaveAccessRules(ctx context.Context, in AccessRulesSaveInput) (json.RawMessage, error) {
 	if e := consoleOnly(c); e != nil {
 		return nil, e
@@ -119,6 +121,9 @@ func (c *Client) SaveAccessRules(ctx context.Context, in AccessRulesSaveInput) (
 	family, params, err := in.target(c.workspace())
 	if err != nil {
 		return nil, err
+	}
+	if in.DryRun && in.ObjType != "actor" {
+		return nil, errors.New("dryRun is for objType actor only")
 	}
 	if in.Mode != "" && in.Mode != "merge" && in.Mode != "replace" {
 		return nil, errors.New("mode is merge or replace")
@@ -164,11 +169,25 @@ func (c *Client) SaveAccessRules(ctx context.Context, in AccessRulesSaveInput) (
 		}
 	}
 	if len(actions) == 0 {
+		if in.DryRun {
+			return nothingToChange(read) // the dry run says so rather than answering without a forecast
+		}
 		return read, nil // replace: nobody to revoke, the rules stay as read
 	}
 	params["actions"], params["isNotify"], params["filterIncorrect"] = actions, in.IsNotify, in.FilterIncorrect
 	if in.IsRecursive != nil {
 		params["isRecursive"] = *in.IsRecursive
 	}
-	return call[map[string]any, json.RawMessage](ctx, c, family+"/share", params)
+	if !in.DryRun {
+		return call[map[string]any, json.RawMessage](ctx, c, family+"/share", params)
+	}
+	if err = c.verifyShareDryRun(ctx); err != nil {
+		return nil, err
+	}
+	params[shareDryRunParam] = true
+	result, err := call[map[string]any, json.RawMessage](ctx, c, family+"/share", params)
+	if err != nil {
+		return nil, err
+	}
+	return withForecast(result)
 }
