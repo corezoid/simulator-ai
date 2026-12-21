@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-- Graph templates Market (sim-api CE-16500 M6, `feature/CE-16500-m6-consumers`, pinned at `7588a1dc`; re-pin to
-  develop once it merges): `console-full` gains `market_access_get`, `market_categories_list`, `market_templates_list`,
+- Graph templates Market (sim-api CE-16500 M6, pinned at sim-api develop
+  `40e790aa`): `console-full` gains `market_access_get`, `market_categories_list`, `market_templates_list`,
   `market_templates_count`, `market_template_get`, `market_installed_list`, `market_install_preview`, `market_install`,
   `market_upgrade` and `market_rate` — browse the stand's catalog of Smart Form and graph templates, preview and install
   one as an import task, list the installed copies, update a Smart Form copy and rate one (its installer only). They
