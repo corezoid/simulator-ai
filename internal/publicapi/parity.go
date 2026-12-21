@@ -12,7 +12,7 @@ import (
 // tool. Its result is an explicit passthrough: the backend's own projection, shaped by the caller's
 // documented fields/with, never re-modelled here.
 type ParityMethod struct {
-	Domain string // actor, form, graph; smartform, corezoid, task, meeting, access, reaction, attachment, user, finance, knowledge (console only)
+	Domain string // actor, form, graph; smartform, corezoid, task, meeting, access, reaction, attachment, user, finance, knowledge, market (console only)
 	Write  bool
 }
 
@@ -49,6 +49,13 @@ var ParityMethods = map[string]ParityMethod{
 	"application/resources/recreate": {"smartform", true}, "release/archive/get": {"smartform", false},
 	"release/archive/retry": {"smartform", true}, "application/install/preview": {"smartform", false},
 	"application/install": {"smartform", true}, "application/upgrade": {"smartform", true},
+	// The graph templates Market, consumer side (sim-api CE-16500 M6): read the catalog, preview,
+	// install, upgrade a Smart Form copy and rate one. Publishing is not public.
+	"market/access/get": {"market", false}, "market/category/list": {"market", false},
+	"market/template/list": {"market", false}, "market/template/count": {"market", false},
+	"market/template/get": {"market", false}, "market/installed/list": {"market", false},
+	"market/template/install/preview": {"market", false}, "market/template/install": {"market", true},
+	"market/template/upgrade": {"market", true}, "market/template/rate": {"market", true},
 	"corezoid/project/list": {"corezoid", false}, "corezoid/project/get": {"corezoid", false}, "corezoid/project/create": {"corezoid", true},
 	"corezoid/project/bind": {"corezoid", true}, "corezoid/stage/list": {"corezoid", false}, "corezoid/process/list": {"corezoid", false},
 	"graph/layer/edge_settings/save": {"graph", true},

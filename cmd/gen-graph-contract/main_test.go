@@ -112,3 +112,21 @@ func TestResourcesProfileReproducesTheProjection(t *testing.T) {
 		t.Fatalf("profile %v, reviewed %v", resourcesNames, want)
 	}
 }
+
+// The market profile projects exactly the methods contracts.MarketInputSchema reviews.
+func TestMarketProfileReproducesTheProjection(t *testing.T) {
+	committed, err := os.ReadFile("../../contracts/market-openrpc.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := projectNames(committed, marketNames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(append(got, '\n')) != string(committed) {
+		t.Fatal("the market profile does not reproduce contracts/market-openrpc.json")
+	}
+	if want := contracts.MarketMethods(); !slices.Equal(slices.Sorted(slices.Values(marketNames)), want) {
+		t.Fatalf("profile %v, reviewed %v", marketNames, want)
+	}
+}

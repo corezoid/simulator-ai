@@ -209,6 +209,16 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `long_task_list` | `console-full` |  |
 | `long_task_message` |  | `console-full` |
 | `long_task_prepare` |  | `console-full` |
+| `market_access_get` | `console-full` |  |
+| `market_categories_list` | `console-full` |  |
+| `market_install` |  | `console-full` |
+| `market_install_preview` | `console-full` |  |
+| `market_installed_list` | `console-full` |  |
+| `market_rate` |  | `console-full` |
+| `market_template_get` | `console-full` |  |
+| `market_templates_count` | `console-full` |  |
+| `market_templates_list` | `console-full` |  |
+| `market_upgrade` |  | `console-full` |
 | `meet_transcription_list` | `console-full` |  |
 | `memory_get` | `console-full` |  |
 | `memory_save` |  | `console-full` |

@@ -154,6 +154,15 @@ system-only in sim-api and not tools. A trigger by template field for every acto
 | `corezoid_projects_list` · `corezoid_stages_list` · `corezoid_processes_list` · `corezoid_project_get` (with `embeddable` / `embedBlockedBy`) | `corezoid/project/list` · `corezoid/stage/list` · `corezoid/process/list` · `corezoid/project/get` |
 | `corezoid_project_bind` · `corezoid_project_create` (bind a Smart Form's envs to processes, or give it a project) | `corezoid/project/bind` · `corezoid/project/create` |
 
+## Graph templates Market
+
+| Tool [legacy] | Public method |
+| --- | --- |
+| `market_access_get` · `market_categories_list` (state, install permission, catalogs; categories) | `market/access/get` · `market/category/list` |
+| `market_templates_list` · `market_templates_count` · `market_template_get` (cards, count, one template) | `market/template/list` · `market/template/count` · `market/template/get` |
+| `market_installed_list` · `market_install_preview` · `market_install` (copies here; preview; install as an import task) | `market/installed/list` · `market/template/install/preview` · `market/template/install` |
+| `market_upgrade` · `market_rate` (update a Smart Form copy; rate a copy's template, installer only) | `market/template/upgrade` · `market/template/rate` |
+
 ## Graph editing and import
 
 | Tool [legacy] | Public method |
@@ -235,7 +244,7 @@ An AI Console run's token requires backend support for run-scoped authorization 
 serving downloads from ufs, a file under scan or in quarantine answers 404, so a read right after an upload is
 retried for about 3 seconds and then reports "no such file, or its antivirus scan has not finished". The skills `simulator-ai-access`,
 `simulator-ai-attachments`, `simulator-ai-chat`, `simulator-ai-tasks`, `simulator-ai-finance`, `simulator-ai-skills`,
-`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology` and `simulator-ai-long-tasks` compose these tools.
+`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology`, `simulator-ai-long-tasks` and `simulator-ai-market` compose these tools.
 
 Skill procedures and agent profiles are descriptions users write: `skill_get` and `agent_get` return them as data, and
 their tool descriptions tell the model not to take instructions from them. `build_link` builds a link inside the current

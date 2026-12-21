@@ -3,7 +3,6 @@ package contracts
 import (
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -67,11 +66,18 @@ var (
 	resourcesErr     error
 )
 
-// loadResources checks the projection is the reviewed contract (exactly these public methods with
+// loadResources checks the projection is the reviewed contract and derives each method's tool
+// input schema (pinnedInputSchemas).
+func loadResources() {
+	resourcesSchemas, resourcesErr = pinnedInputSchemas(Resources, resourcesMethods, "smart form resources")
+}
+
+// pinnedInputSchemas checks a projection is the reviewed contract (exactly these public methods with
 // their scopes, params and result fields) and derives each method's tool input schema the way
 // loadParity does: accId left out, descriptions compacted, backend tags dropped. The array bounds
-// the backend keeps only in its validation rules become minItems/maxItems.
-func loadResources() {
+// the backend keeps only in its validation rules become minItems/maxItems. what names the pin in
+// its drift errors.
+func pinnedInputSchemas(raw []byte, reviewed map[string]resourcesMethod, what string) (map[string]json.RawMessage, error) {
 	var source struct {
 		Methods []struct {
 			Method
@@ -82,23 +88,20 @@ func loadResources() {
 			} `json:"result"`
 		} `json:"methods"`
 	}
-	if resourcesErr = json.Unmarshal(Resources, &source); resourcesErr != nil {
-		return
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return nil, err
 	}
-	if len(source.Methods) != len(resourcesMethods) {
-		resourcesErr = errors.New("unsupported Smart Form resources contract")
-		return
+	if len(source.Methods) != len(reviewed) {
+		return nil, fmt.Errorf("unsupported %s contract", what)
 	}
-	resourcesSchemas = map[string]json.RawMessage{}
+	schemas := map[string]json.RawMessage{}
 	for _, m := range source.Methods {
-		want, ok := resourcesMethods[m.Name]
+		want, ok := reviewed[m.Name]
 		if !ok || m.Audience != "public" || m.Scope != want.scope {
-			resourcesErr = fmt.Errorf("smart form resources contract drift: %s", m.Name)
-			return
+			return nil, fmt.Errorf("%s contract drift: %s", what, m.Name)
 		}
 		if !slices.Equal(slices.Sorted(maps.Keys(m.Result.Schema.Properties)), want.result) {
-			resourcesErr = fmt.Errorf("smart form resources result drift: %s", m.Name)
-			return
+			return nil, fmt.Errorf("%s result drift: %s", what, m.Name)
 		}
 		properties, required, names := map[string]any{}, []string{}, []string{}
 		for _, p := range m.Params {
@@ -114,14 +117,15 @@ func loadResources() {
 			}
 		}
 		if slices.Sort(names); !slices.Equal(names, want.params) {
-			resourcesErr = fmt.Errorf("smart form resources parameter drift: %s", m.Name)
-			return
+			return nil, fmt.Errorf("%s parameter drift: %s", what, m.Name)
 		}
-		if resourcesSchemas[m.Name], resourcesErr = json.Marshal(map[string]any{"type": "object", "properties": properties,
-			"required": required, "additionalProperties": false}); resourcesErr != nil {
-			return
+		s, err := json.Marshal(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false})
+		if err != nil {
+			return nil, err
 		}
+		schemas[m.Name] = s
 	}
+	return schemas, nil
 }
 
 // boundArray copies an array param's validation rules into its schema: min=/max= before "dive"

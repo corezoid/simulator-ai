@@ -27,7 +27,7 @@ Groups include knowledge (the knowledge-base reads below, with `graph_get`, `act
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
 engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
 the sharing tools a trigger's delivery needs), people, files, meetings,
-jobs (with the Smart Form resources, release archive and install tools), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
+jobs (with the Smart Form resources, release archive and install tools and the Market's `market_*`), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
@@ -575,6 +575,29 @@ The archive is uploaded with `graph_file_upload` (its `fileName` is the storage 
 is followed with `task_get`. `corezoid_project_get` and `corezoid_project_bind` also answer `embeddable` and, when it is
 false, `embedBlockedBy` (`xFrameOptions`, `frameAncestors` or `unreachable`): whether the Corezoid admin may be shown in
 an iframe on the stand. The release list and rollback answer each release's `archive` as the backend writes it.
+
+## Graph templates Market
+
+The Market is the stand's catalog of ready-made Smart Forms and graphs (sim-api CE-16500), browsed from the
+workspace in the *Market* section of the platform. Its consumer side is public: these console-full tools (group `jobs`) are one
+public method each, pinned by `contracts/market-openrpc.json` (`gen-graph-contract -profile market`;
+`market-source.json` names the sim-api revision). Publishing a template stays in the platform and has no tool.
+
+| Tool | Public method | Kind |
+| --- | --- | --- |
+| `market_access_get` | `market/access/get` | read: `state` (`notConfigured`: no Market, every other tool is refused with `marketNotConfigured`), `canInstall`, the browsable `sources` |
+| `market_categories_list` | `market/category/list` | read: categories with the number of visible templates |
+| `market_templates_list` | `market/template/list` | read: one page of template cards (filters `categoryId`, `kind`, `contains`, `query`; `sort`; `cursor`) |
+| `market_templates_count` | `market/template/count` | read: the count for the same filter, capped by `cap` |
+| `market_template_get` | `market/template/get` | read: one template with its versions, contents, requirements and statistics |
+| `market_installed_list` | `market/installed/list` | read: the copies installed in the workspace, with their template, version and rating |
+| `market_install_preview` | `market/template/install/preview` | read: what an install (or, with `actorId`, an update) would create and what exists already |
+| `market_install` | `market/template/install` | write: an import task creating a new root Smart Form or graph (`appRef`, `title`); `members` per existing item, `authorize` never implied |
+| `market_upgrade` | `market/template/upgrade` | write, destructive: an import task replacing a Smart Form copy's pages by another version (`dataPolicy` required); graph copies are refused |
+| `market_rate` | `market/template/rate` | write, idempotent: 1-5 stars, by the person who installed the copy only |
+
+Installs and updates are followed with `task_get`. Ratings and install counts are kept by the Market itself; the
+tools only pass them through. Skill: `simulator-ai-market`.
 
 ## Flowchart workflow
 
