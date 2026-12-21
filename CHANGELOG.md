@@ -10,7 +10,9 @@
   are in the `jobs` group and pinned by their own projection, `contracts/market-openrpc.json`
   (`gen-graph-contract -profile market`); publishing is not public and has no tool. New skill `simulator-ai-market`.
   - **Requires sim-api with CE-16500 M6** (the `market/*` consumer methods public): an older backend answers them as
-    not found for public credentials.
+    not found for public credentials. The same sim-api routes AI Console requests about the Market to `jobs`.
+  - The tools say that `authorize` takes archive refs (`root.ref`, `kind: smartForm` items; never `appRef`), how a
+    preview item's `kind` becomes a member's `type`, and that an API key reads an empty Market (person-only).
 
 - `long_task_prepare` and the long-tasks skill say what a task's `title` is: what the task is about in the person's
   language and words (the subject and its main source, when there is one), never a product, project or code name of

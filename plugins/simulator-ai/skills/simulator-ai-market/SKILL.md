@@ -25,6 +25,9 @@ platform's *Market* section by Market publishers and has no tool here.
   is needed before you offer an install.
 - `sources` — the catalogs the person may browse: `local` first, then linked environments. Pass
   an `id` as `source` to the reads; leave it out for `local`.
+- Empty `sources` with `state: ready` — this credential reads nothing: only a signed-in person uses
+  the Market, and an API key (`whoami`: `apiKey`) sees empty lists and is refused installs
+  (`marketPersonsOnly`). Say a person's login is needed; never report it as an empty Market.
 
 ## Find a template
 
@@ -48,11 +51,15 @@ platform's *Market* section by Market publishers and has no tool here.
 2. For each existing item ask, in plain words, whether to **reuse** the existing one (its fields and
    data stay; new fields of the template are not added), make a **copy** beside it (`replace`) or
    stop (`error`). Items the person does not care about keep their `defaultStrategy`: leave them out.
+   A member is `{type, id, ref, strategy}` with the item's `id` and `ref`; `type` is `form` for an
+   item of `kind: form` and `actor` for every other kind.
 3. Ask for the new root's `title` and propose an `appRef` (5-255 of `0-9a-zA-Z_-`, unique among the
    workspace's Smart Forms); `sharedWith` stays the default (its access list) unless the person
    wants it wider.
 4. `authorize`: only if the template runs Corezoid processes and the person explicitly agrees that
-   its Smart Forms may call the API with **their** session; name which. Never fill it on your own.
+   its Smart Forms may call the API with **their** session; name which. It takes refs **in the
+   archive**: the preview's `root.ref` and the `ref` of each item of `kind: smartForm` — never the
+   new `appRef` (sim-api refuses a ref the archive does not hold). Never fill it on your own.
 5. Get a clear yes, then `market_install {ref, appRef, title, members?, authorize?}`. It answers an
    import task: follow it with `task_get` until `completed` (or `failed`: tell the person the error),
    then give the copy by `title` (`actor_by_ref_get {ref: appRef}` or `market_installed_list`) and

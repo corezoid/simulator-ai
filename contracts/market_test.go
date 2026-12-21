@@ -53,7 +53,7 @@ func TestMarketInputSchemas(t *testing.T) {
 		{"market/template/get", []string{`{"ref":"smart-form-basic","version":"1.0.2"}`}, []string{`{}`, `{"ref":"abc"}`}},
 		{"market/template/install/preview", []string{`{"ref":"crm-pipeline"}`, `{"ref":"crm-pipeline","actorId":"a","source":"sim-prod"}`},
 			[]string{`{"actorId":"a"}`}},
-		{"market/template/install", []string{`{"ref":"crm-pipeline","appRef":"my-crm","title":"My CRM","sharedWith":"allWorkspaceUsers","members":[{"ref":"crm.deal","type":"form","strategy":"reuse"}],"authorize":["my-crm"]}`},
+		{"market/template/install", []string{`{"ref":"crm-pipeline","appRef":"my-crm","title":"My CRM","sharedWith":"allWorkspaceUsers","members":[{"ref":"crm.deal","type":"form","strategy":"reuse"}],"authorize":["tpl-crm"]}`},
 			[]string{`{"ref":"crm-pipeline","title":"T"}`, `{"ref":"crm-pipeline","appRef":"abcd","title":"T"}`,
 				`{"ref":"crm-pipeline","appRef":"abcde","title":"T","members":[{"ref":"r","type":"form","strategy":"update"}]}`,
 				`{"ref":"crm-pipeline","appRef":"abcde","title":"T","fileName":"x.graph"}`}},

@@ -8,7 +8,9 @@ var marketTools = []parityTool{
 	{Name: "market_access_get", Method: "market/access/get", Description: "Ask first: whether this environment has a graph templates Market and what the caller may do there. " +
 		"state notConfigured (no Market: every other market_* tool is refused with marketNotConfigured; say so and stop), settingUp (lists answer empty), ready, " +
 		"or ledgerOff (no statistics, rating refused). canInstall: the import permission market_install needs. sources: the catalogs the caller may browse, " +
-		"local first, then linked environments; pass an id as source to the reads (default local)."},
+		"local first, then linked environments; pass an id as source to the reads (default local). Only a signed-in person reads the Market: with an API key " +
+		"(whoami credential apiKey) sources is empty, every list answers empty and installs are refused (marketPersonsOnly), so never report that as an empty " +
+		"catalog: say this credential cannot use the Market and a person's login is needed."},
 	{Name: "market_categories_list", Method: "market/category/list", Description: "List the categories of a Market catalog in the Market's order, " +
 		"each with how many templates the caller can see (empty ones left out; at most 100, not paged). Pass an id as categoryId to market_templates_list / market_templates_count."},
 	{Name: "market_templates_list", Method: "market/template/list", Description: "List Market templates, one page at a time: cards {ref, title, summary, kind smartForm|graph, publisher, version, " +
@@ -25,17 +27,19 @@ var marketTools = []parityTool{
 		"(at most 500): {actorId (the copy's root Smart Form or graph), kind, title, source, templateRef, version, installedAt, installedBy, rating}. A version older than " +
 		"the template's current one can be updated (market_upgrade, Smart Form copies only); actorId is what market_rate and market_upgrade take."},
 	{Name: "market_install_preview", Method: "market/template/install/preview", Description: "Say what market_install of a template would create here, changing nothing: kind, " +
-		"template {ref, version}, root (the new Smart Form or graph), requires.corezoid, counts and items [{type, id, ref, title, defaultStrategy, existing}] (at most 500): " +
-		"existing is the account template or actor of that ref already in this workspace. With actorId (an installed copy) it previews that copy's update. Run it before " +
-		"market_install or market_upgrade and show the user what it holds and what exists here."},
+		"template {ref, version}, root {ref, title} (the new Smart Form or graph; ref is its ref in the archive), requires.corezoid, counts and items [{kind form|graph|smartForm|actor, " +
+		"id, ref, title, defaultStrategy, existing}] (at most 500): existing is the entity of that ref already in this workspace. A member of market_install or " +
+		"market_upgrade takes the item's id and ref with type form for kind form and type actor for every other kind. With actorId (an installed copy) it previews " +
+		"that copy's update. Run it before market_install or market_upgrade and show the user what it holds and what exists here."},
 	{Name: "market_install", Method: "market/template/install", Params: []string{"ref", "version", "source", "appRef", "title", "description", "sharedWith", "members", "authorize"},
-		Describe: map[string]string{"members": "Per item of market_install_preview that exists here: {type form|actor, id, ref, strategy reuse (keep the existing one)|replace (a copy beside it)|error}; " +
-			"absent items take their defaultStrategy"},
+		Describe: map[string]string{"members": "Per item of market_install_preview that exists here: {type form (kind form) or actor (any other kind), id, ref, " +
+			"strategy reuse (keep the existing one)|replace (a copy beside it)|error}; absent items take their defaultStrategy"},
 		Description: "Install a Market template into this workspace as one background import task; follow it with task_get until completed, then find the copy by ref " +
 			"(actor_by_ref_get) or in market_installed_list. Always creates a new root Smart Form or graph named by appRef (unique among the workspace's Smart Forms) and " +
 			"title; account templates and actors that exist here follow members (ask the user; else each item's defaultStrategy). A template that runs Corezoid gets a " +
-			"Corezoid project of its own; none of its Smart Forms may call the API with the installer's session unless its ref is in authorize: only with the user's explicit " +
-			"yes. Run market_install_preview first. Needs canInstall (market_access_get). Confirm with the user first."},
+			"Corezoid project of its own; none of its Smart Forms may call the API with the installer's session unless its archive ref is in authorize: root.ref and " +
+			"the ref of each item of kind smartForm from market_install_preview, never appRef, and only with the user's explicit yes. Run market_install_preview " +
+			"first. Needs canInstall (market_access_get). Confirm with the user first."},
 	{Name: "market_upgrade", Method: "market/template/upgrade", Destructive: true, Description: "Update an installed copy of a Smart Form template (actorId from " +
 		"market_installed_list) to another version of its template (default the current one) as one import task: follow it with task_get. The copy's pages and files are " +
 		"replaced by the version's: the user's own edits of its pages are lost and files not in the version are deleted; title and ref stay. dataPolicy keep or overwrite " +

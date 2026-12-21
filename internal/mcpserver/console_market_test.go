@@ -47,6 +47,18 @@ func TestMarketToolsCatalog(t *testing.T) {
 		strings.Join(install.Required, ",") != "ref,appRef,title" {
 		t.Fatalf("install schema: %v required %v", install.Properties, install.Required)
 	}
+	// What the model needs to fill the install right and to read an empty answer right.
+	for name, hints := range map[string][]string{
+		"market_access_get":      {"API key", "marketPersonsOnly", "never report that as an empty catalog"},
+		"market_install_preview": {"kind form|graph|smartForm|actor", "type form for kind form", "ref is its ref in the archive"},
+		"market_install":         {"archive ref is in authorize", "root.ref", "never appRef"},
+	} {
+		for _, hint := range hints {
+			if !strings.Contains(tools[name].Tool.Description, hint) {
+				t.Errorf("%s does not say %q", name, hint)
+			}
+		}
+	}
 	for name := range want {
 		if consoleTools(t, "console").ListTools()[name] != nil {
 			t.Fatalf("the plain console catalog got %s", name)
