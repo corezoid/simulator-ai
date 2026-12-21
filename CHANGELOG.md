@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `long_task_prepare` and the long-tasks skill say what a task's `title` is: what the task is about in the person's
+  language and words (the subject and its source), never a product, project or code name of the agent's own nor the
+  kind's title — the console card is now headed by the kind's title with the task's title under it (simulator-ui-kit
+  develop `164e60ff8`). An agent named an extraction task «Fabric Migration: …», a name nothing in the stand holds.
+
 ## [0.5.0] - 2026-12-17
 
 - `page/render` is re-pinned at sim-api develop `0325ee48` for its new `refreshCatchUp` param (record
