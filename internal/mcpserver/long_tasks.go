@@ -42,9 +42,10 @@ var longTaskDescriptions = map[string]string{
 		"its targets (a new layer from a template, a new empty layer) is a long task whatever the size of its sources — prepare it, " +
 		"never do that work in the turn. Skill simulator-ai-long-tasks.",
 	"long_task_prepare": "Prepare a long task for the person to start: kind (an id of long_task_kinds whose description fits the " +
-		"request), title (a short name of what the task is about, in the person's language and words: the subject and its source, " +
-		"e.g. \"Order processing — monobank.ua\"; never a product, project or code name of your own, nor the kind's title: the " +
-		"card is headed by the kind's title and the title goes under it), target — one of the kind's targets: {mode: template, template: a ref of its templates} | " +
+		"request), title (a short name of what the task is about, in the person's language and words: the subject and its main " +
+		"source — a site or a file name — when there is one, e.g. \"Order processing — shop.example\"; never a product, project or " +
+		"code name of your own, nor just the kind's title: the card is headed by the kind's title and this title goes under it), " +
+		"target — one of the kind's targets: {mode: template, template: a ref of its templates} | " +
 		"{mode: scratch} | {mode: layer, layerId: an existing layer the person named (check it with layer_get)} | {mode: none}; " +
 		"leave target out when the person did not choose: the kind's defaultTarget — and sources (1..50; a task has at most 50 in all): " +
 		"{kind: url, url} | {kind: text, text} (≤ 200000 bytes; all sources of a call together under ~900 KiB: ask the person to attach a long " +
