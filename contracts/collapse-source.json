@@ -1,6 +1,6 @@
 {
   "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline), projected by cmd/gen-graph-contract -profile collapse",
-  "revision": "d3271bbb35f7716aa856aead3525e4a2bd64b806",
+  "revision": "30104176e5f095ef56fa177eba3efe3effab7756",
   "projectionSha256": "d1033535615ff0b1cc9bddc33095508d0a35c5a087b4432c0f498920d50373e0",
   "methods": 5
 }

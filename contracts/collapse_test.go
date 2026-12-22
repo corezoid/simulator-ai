@@ -22,7 +22,7 @@ func TestCollapseSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "d3271bbb35f7716aa856aead3525e4a2bd64b806" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(CollapseSource)) || source.Methods != len(collapseParams) {
+	if source.Revision != "30104176e5f095ef56fa177eba3efe3effab7756" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(CollapseSource)) || source.Methods != len(collapseParams) {
 		t.Fatal("collapse contract source pin drift")
 	}
 }
