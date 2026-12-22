@@ -11,7 +11,8 @@ The **Market** is the stand's catalog of templates: ready-made Smart Forms (`kin
 graphs (`kind: graph`), each with versions. Installing one imports its archive into this workspace
 as a **copy** that belongs to the workspace: later versions reach it only through an update. The
 Market keeps installs and ratings itself; you only read them. Publishing a template is done in the
-platform's *Market* section by Market publishers and has no tool here.
+platform by Market publishers and has no tool here; getting a Smart Form or graph ready for it
+(checks, release, card texts) is `simulator-ai-market-prepare`.
 
 ## Start with access
 

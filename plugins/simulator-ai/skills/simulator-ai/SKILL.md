@@ -137,6 +137,7 @@ descriptions.
 | Smart Form theme | `simulator-ai-styles` |
 | A whole app from existing Corezoid processes | `simulator-ai-app-generator` |
 | Find, install, update or rate a ready-made Smart Form or graph template of the stand's Market | `simulator-ai-market` |
+| Prepare a Smart Form or graph for publishing as a Market template: check, release, card texts | `simulator-ai-market-prepare` |
 | Run or save a workspace playbook (skill) | `simulator-ai-skills` |
 | Consult or delegate to an agent | `simulator-ai-agents` |
 | Work for hours in the AI Console, of a kind the stand runs (`long_task_kinds`): sites, files and text the work needs; the task's status, sources, messages, cancel | `simulator-ai-long-tasks` |

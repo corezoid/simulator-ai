@@ -606,7 +606,9 @@ Installs and updates are followed with `task_get`. Ratings and install counts ar
 tools only pass them through. `authorize` takes Smart Form refs in the archive (the preview's `root.ref` and its
 `kind: smartForm` items), never the new `appRef`. Only a signed-in person uses the Market: with an API key
 `market_access_get` answers empty `sources`, the lists answer empty and installs are refused (`marketPersonsOnly`).
-In the AI Console the router selects `jobs` for a Market request from sim-api CE-16500 M6 on. Skill: `simulator-ai-market`.
+In the AI Console the router selects `jobs` for a Market request from sim-api CE-16500 M6 on. Skills: `simulator-ai-market`
+(find, install, update, rate) and `simulator-ai-market-prepare` (for publishers: check a Smart Form or graph, release it and
+write the card's texts; the person publishes in the platform).
 
 ## Flowchart workflow
 
