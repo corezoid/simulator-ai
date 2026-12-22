@@ -28,8 +28,9 @@ template, use `simulator-ai-market` instead.
 - New template or new version? `market_templates_list {query, kind}` with words of its title, and
   again with `status: "draft"` (publishers see drafts only that way). For one that looks the same,
   `market_template_get {ref}`: `manage.source.actorId` equal to this Smart Form or graph means it
-  is this template. Otherwise ask: a **new version** of it, or a separate template. A new version
-  starts from that card: change only what the changes require.
+  is this template. Otherwise ask: a **new version** of it, or a separate template. A deprecated
+  template is in neither list: if the person remembers one, open it by `ref`. A new version starts
+  from that card: change only what the changes require.
 
 ## 2. Check the source
 
@@ -37,7 +38,9 @@ Read before you write a word about it: the texts may name only what is there.
 
 **Smart Form.** First ask whether to publish a **new release** of develop or one that already
 exists. `smart_form_files_get` reads develop; for an existing release check and render
-`production`, and say that you read develop's files, which may differ.
+`production`, and say that you read develop's files, which may differ. `production` is the release
+served now (`smart_form_release_get {appId}`): when the person picks an older one, say your checks
+do not cover it.
 
 - `smart_form_resources_check {actorId, env?}`. `fileError`: the `resources` file is invalid and
   its members would not travel, a must-fix. Every member must be `ok`, with nothing `unlisted`, in
@@ -61,7 +64,8 @@ layers and the actors placed on them, and more than it seems:
 - a graph placed on a layer comes with its own layers: check them too;
 - a Smart Form placed on a layer comes with **all** its environments, the unreleased develop
   included, and its Corezoid identifiers, but without the processes: say in the description what
-  has to be connected;
+  has to be connected. What its `resources` file lists comes only when it is on the graph too: run
+  `smart_form_resources_check` on that form and compare, or offer to publish it as its own template;
 - actors named in a template's filters or select options, and actors whose account feeds a formula
   inside, come too.
 
@@ -99,13 +103,15 @@ straight to its archive. A new release replaces what users of this form see now:
 and get a yes, then `smart_form_release {appId, title, description}`.
 
 `smart_form_release_archive_get {actorId, releaseId}`: wait while it is `building`; `ready` is the
-goal, and its `size` must be at most 25 MB, the Market's limit. `failed`:
+goal, and its `size` (bytes) must be at most 26214400, the Market's limit of 25 MB. `failed`:
 `smart_form_release_archive_retry` once, then report the error. `none` (a CDU v1 form, or a release
 made before archives) or `pruned`: this release cannot be published; explain, and offer a new
-release where that helps. Never show its `downloadUrl`: the link opens without signing in.
+release where that helps. When the release you just made answers `none`, do not release again:
+report it. Never show its `downloadUrl`: the link opens without signing in.
 
 A graph needs no release: the publish dialog exports it, for which the person needs the
-`import_export:management` permission and access to everything on it.
+`import_export:management` permission and access to everything on it. The 25 MB limit holds here too
+and shows only when publishing: warn when the graph has many or large attachments.
 
 ## 4. The card
 
@@ -130,8 +136,9 @@ Write in the language the Market's other templates use (`market_templates_list` 
 when they are mixed.
 
 For **What changed** of a Smart Form: `manage.source.release` of `market_template_get` is the
-**number** of the release behind the current version. Find that `releaseNumber` in
-`smart_form_releases_list` and pass the two releases' ids to `smart_form_release_diff {actorId,
+**number** of the production release behind the current version. Numbers are counted per
+environment: find that `releaseNumber` in `smart_form_releases_list {actorId, envId}` with the
+`productionEnvId` of `smart_form_files_get`, and pass the two releases' ids to `smart_form_release_diff {actorId,
 releaseId: <published>, vs: <new>}`. Without `manage`, for a graph, or when the old snapshot is gone
 (an env keeps its newest few), ask the person what changed. A diff lists files: translate it into
 what a person will notice, and never paste file names.
@@ -144,9 +151,10 @@ menu, *Publish to Market…*, then the release (Smart Form) and these texts. *Sa
 a good default for a new template; it goes live with *Publish* in the template's *Publishing* block
 in the Market.
 
-The person chooses **who sees it**; name the choice, do not make it. The dialog starts at *everyone
-in this environment*; *selected workspaces* narrows it, and *available to linked environments* also
-offers it to other stands.
+The person chooses **who sees it**; name the choice, do not make it. A new template starts at
+*everyone in this environment*; *selected workspaces* narrows it. *Available to linked environments*
+also offers it to other stands and works only together with *everyone*. A new version keeps the
+template's current choice, linked environments included, so it reaches those people at once.
 
 After they say it is published, `market_template_get {ref}` confirms the version and what is inside.
 Compare `counts` with what you meant to publish; the lists in `contents` are partial (processes are
