@@ -164,6 +164,31 @@
           }
         },
         {
+          "name": "formId",
+          "schema": {
+            "type": "integer",
+            "description": "For an actor layer folded per template (graph/layer/collapse/resolve with fanByForm): lists the folded neighbors of this account template; laId is the layer's own actor. Needs maxVisibleChildren",
+            "minimum": 1,
+            "x-validation-rules": [
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "side",
+          "schema": {
+            "type": "string",
+            "description": "With formId: child (the default) or parent neighbors",
+            "enum": [
+              "child",
+              "parent"
+            ],
+            "x-validation-rules": [
+              "oneof=child parent"
+            ]
+          }
+        },
+        {
           "name": "exclude",
           "schema": {
             "type": "array",
@@ -658,6 +683,54 @@
               "dive"
             ]
           }
+        },
+        {
+          "name": "fanByForm",
+          "schema": {
+            "type": "boolean",
+            "description": "On an actor layer (a layer that places its own actor), fold that actor's neighbors per account template and side - children and parents alike - instead of as one wide fan; the answer is in formFan. On any other layer it changes nothing. Needs maxVisibleChildren"
+          }
+        },
+        {
+          "name": "fanOpenForms",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "formId": {
+                  "type": "integer",
+                  "description": "Account template (form) identifier of the neighbors",
+                  "minimum": 1,
+                  "x-validation-rules": [
+                    "required",
+                    "min=1"
+                  ]
+                },
+                "side": {
+                  "type": "string",
+                  "description": "child: the actors the layer's own actor links to; parent: the actors that link to it",
+                  "enum": [
+                    "child",
+                    "parent"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=child parent"
+                  ]
+                }
+              },
+              "required": [
+                "formId",
+                "side"
+              ]
+            },
+            "description": "With fanByForm: the groups the viewer opened whole; they show every neighbor",
+            "x-validation-rules": [
+              "max=500",
+              "dive"
+            ]
+          }
         }
       ],
       "result": {
@@ -702,6 +775,62 @@
                 }
               },
               "description": "The wide fans the zone touches, ordered by laId; empty without maxVisibleChildren"
+            },
+            "formFan": {
+              "type": "object",
+              "properties": {
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "description": "Neighbors in the group, shown and folded"
+                      },
+                      "formId": {
+                        "type": "integer",
+                        "description": "Account template (form) identifier of the neighbors"
+                      },
+                      "next": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "description": "Horizontal position in graph units"
+                          },
+                          "y": {
+                            "type": "number",
+                            "description": "Vertical position in graph units"
+                          }
+                        },
+                        "description": "Position of the first folded neighbor, in graph units; absent when nothing folds"
+                      },
+                      "shown": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        },
+                        "description": "The neighbors that stay on screen: every one linked besides this actor plus bare leaves up to maxVisibleChildren in all; every neighbor of an opened group"
+                      },
+                      "side": {
+                        "type": "string",
+                        "description": "child or parent"
+                      }
+                    }
+                  },
+                  "description": "Every group of neighbors, folded or not: a neighbor in no shown list is folded"
+                },
+                "laId": {
+                  "type": "integer",
+                  "description": "Placement identifier (laId) of the layer's own actor"
+                },
+                "maxLaId": {
+                  "type": "integer",
+                  "description": "The newest neighbor placement (laId) this answer covers; a newer one was placed since. Absent when the layer has more links than one read holds"
+                }
+              },
+              "description": "With fanByForm on an actor layer: how its own actor's neighbors fold per template. They are not listed in hidden"
             },
             "hidden": {
               "type": "array",
@@ -1052,6 +1181,34 @@
               },
               "description": "Children the caller showed one by one, per fan parent, ordered by laId; [] when none"
             },
+            "formFans": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "formId": {
+                    "type": "integer",
+                    "description": "Account template (form) identifier of the neighbors"
+                  },
+                  "open": {
+                    "type": "boolean",
+                    "description": "True when the caller opened the group whole: it folds nothing"
+                  },
+                  "shown": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Neighbors (laId) the caller showed one by one; [] when none"
+                  },
+                  "side": {
+                    "type": "string",
+                    "description": "child: the actors the layer's own actor links to; parent: the actors that link to it"
+                  }
+                }
+              },
+              "description": "On an actor layer: the groups of its form fan (graph/layer/collapse/resolve, fanByForm) the caller opened, whole or neighbor by neighbor, ordered by template and side; [] when none"
+            },
             "maxVisibleChildren": {
               "type": "integer",
               "description": "The layer's own limit of direct children shown per actor (data.maxVisibleChildren, shared by every viewer): a whole number 1..200; 0 when wide fans do not fold"
@@ -1240,7 +1397,7 @@
           "name": "fanReset",
           "schema": {
             "type": "boolean",
-            "description": "Close every opened fan first, the children shown one by one included"
+            "description": "Close every opened fan first, the children shown one by one and the groups of an actor layer's form fan included"
           }
         },
         {
@@ -1517,6 +1674,34 @@
                 }
               },
               "description": "Children the caller showed one by one, per fan parent, ordered by laId; [] when none"
+            },
+            "formFans": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "formId": {
+                    "type": "integer",
+                    "description": "Account template (form) identifier of the neighbors"
+                  },
+                  "open": {
+                    "type": "boolean",
+                    "description": "True when the caller opened the group whole: it folds nothing"
+                  },
+                  "shown": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Neighbors (laId) the caller showed one by one; [] when none"
+                  },
+                  "side": {
+                    "type": "string",
+                    "description": "child: the actors the layer's own actor links to; parent: the actors that link to it"
+                  }
+                }
+              },
+              "description": "On an actor layer: the groups of its form fan (graph/layer/collapse/resolve, fanByForm) the caller opened, whole or neighbor by neighbor, ordered by template and side; [] when none"
             },
             "maxVisibleChildren": {
               "type": "integer",

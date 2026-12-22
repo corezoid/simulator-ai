@@ -163,7 +163,10 @@ is this; "згорни вузол" of an opened multi-layer node is that. The to
   `maxVisibleChildren`: their bare leaves past it fold into "+K", a child linked elsewhere never
   does; `hiddenCount`, `opened`), `fanOpen` (every fan the user opened), `hiddenTotal`. Add `laId` of a fold or a
   fan for `under`: one page of what hides there (`limit`, `offset`; `q` searches a fan's children
-  by title). Answer "what is collapsed / what hangs under X" from this, not from `layer_get`.
+  by title). On an actor's own layer (`layerId` = the actor's id) its actor's neighbors fold per
+  template and side instead: `formFan` `{laId, groups: [{formId, side: child|parent, count, hiddenCount, opened}]}`;
+  list one group with `laId` = `formFan.laId`, `formId`, `side`. The user opens a group in the editor
+  ("+K more"); `fanReset` closes every opened one. Answer "what is collapsed / what hangs under X" from this, not from `layer_get`.
 - `layer_collapse_update {layerId, …}` — change it: `collapse: [laId]` folds whole;
   `conditional: [{laId, condition, summary?}]` folds only the direct children the condition
   matches (each with its subtree; the rest stay); `expand: [laId]` / `expandAll: true` unfolds;
