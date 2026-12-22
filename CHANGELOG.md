@@ -4,9 +4,8 @@
 
 - `layer_collapse_get` on an actor's own layer: `formFan` says how its actor's neighbors fold per template and side
   (`groups`: `formId`, `side`, `count`, `hiddenCount`, `opened`), and `laId` + `formId` + `side` lists what one group
-  hides. A `layer_collapse_update` no longer drops the groups the user opened in the editor (sim-api
-  `feature/ego-layer-form-fans`; **re-pin `contracts/collapse-source.json` to the develop merge**). An older sim-api
-  answers without `formFans`, and the tool keeps reporting one wide fan.
+  hides. A `layer_collapse_update` no longer drops the groups the user opened in the editor (pinned from sim-api
+  develop `30104176`). An older sim-api answers without `formFans`, and the tool keeps reporting one wide fan.
 
 - Ledger routing by account name (sim-api CE-16610, pinned from sim-api `feature/ledger-name-routing` `06922df7`,
   record `ledgerNameRouting`; **re-pin to the sim-api develop merge before release** — `TestParitySourcePin` fails
