@@ -298,11 +298,15 @@ func (c *Client) GetLayerCollapse(ctx context.Context, in CollapseGetInput) (Col
 
 // addFormFan reports the form fan of an actor layer. sim-api names what stays on screen, not what
 // hides, so a group's hidden neighbors are the rest of it, less the ones the person showed.
+//
+// A group folds whether or not its actor is collapsed itself; `hidden` then holds the actor's children
+// already, so the total takes only the folded children it does not.
 func (v *CollapseView) addFormFan(resolved *collapseResolved, opened []collapseFormFanState) {
 	if resolved.FormFan == nil {
 		return
 	}
 	fan := &CollapseFormFan{LaID: resolved.FormFan.LaID, Groups: []CollapseFormFanGroup{}}
+	children, onScreen := 0, map[int64]bool{}
 	for _, g := range resolved.FormFan.Groups {
 		own := formFanState(opened, g.CollapseFormGroup)
 		hidden := g.Count - len(g.Shown)
@@ -312,9 +316,33 @@ func (v *CollapseView) addFormFan(resolved *collapseResolved, opened []collapseF
 			}
 		}
 		fan.Groups = append(fan.Groups, CollapseFormFanGroup{CollapseFormGroup: g.CollapseFormGroup, Count: g.Count, HiddenCount: hidden, Opened: own.Open})
-		v.HiddenTotal += hidden
+		if g.Side == "parent" {
+			v.HiddenTotal += hidden
+			continue
+		}
+		children += hidden
+		for _, laID := range slices.Concat(g.Shown, own.Shown) {
+			onScreen[laID] = true
+		}
 	}
+	v.HiddenTotal += max(0, children-resolved.foldedChildren(fan.LaID, onScreen))
 	v.FormFan = fan
+}
+
+// foldedChildren counts the actor's children `hidden` holds because a collapse folds them - its own, or
+// one it hides under - leaving out the ones its groups keep on screen.
+func (r *collapseResolved) foldedChildren(actor int64, onScreen map[int64]bool) int {
+	under := false
+	for _, h := range r.Hidden {
+		under = under || h.LaID == actor
+	}
+	n := 0
+	for _, h := range r.Hidden {
+		if !h.Fan && h.LaID != actor && (under || h.Root == actor) && !onScreen[h.LaID] {
+			n++
+		}
+	}
+	return n
 }
 
 func formFanState(states []collapseFormFanState, group CollapseFormGroup) collapseFormFanState {

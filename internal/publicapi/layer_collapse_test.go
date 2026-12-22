@@ -226,3 +226,37 @@ func TestGetLayerCollapseFoldsAnActorLayerPerTemplate(t *testing.T) {
 		}
 	}
 }
+
+// The actor collapsed as well: its children are in `hidden` and in their group, and count once.
+func TestGetLayerCollapseCountsACollapsedActorsChildrenOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		hidden, roots string
+		total         int
+	}{
+		"whole":             {`{"laId":2,"root":1},{"laId":3,"root":1},{"laId":4,"root":1},{"laId":5,"root":1}`, `{"laId":1,"visible":true}`, 4 + 3},
+		"by condition":      {`{"laId":2,"root":1},{"laId":4,"root":1}`, `{"laId":1,"visible":true,"conditional":true}`, 2 + 1 + 3},
+		"under another one": {`{"laId":1,"root":9},{"laId":2,"root":9},{"laId":3,"root":9},{"laId":4,"root":9},{"laId":5,"root":9}`, `{"laId":9,"visible":true}`, 5 + 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := rpcBackend(t, func(method string) string {
+				switch method {
+				case "graph/layer/collapse/state/get":
+					return `{"roots":[1],"conditional":[],"fanOpen":[],"fanShown":[],"maxVisibleChildren":2,"formFans":[]}`
+				case "graph/layer/extent/get":
+					return `{"extent":{"x1":0,"y1":0,"x2":10,"y2":10}}`
+				case "graph/layer/collapse/resolve":
+					return `{"hidden":[` + tc.hidden + `],"roots":[` + tc.roots + `],"unknownRoots":[],"fans":[],"truncated":false,"formFan":{"laId":1,"groups":[` +
+						`{"formId":5,"side":"child","count":4,"shown":[2,3]},{"formId":5,"side":"parent","count":5,"shown":[20,21]}]}}`
+				}
+				return `{}`
+			})
+			view, err := c.GetLayerCollapse(context.Background(), CollapseGetInput{LayerID: "L"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.HiddenTotal != tc.total || view.FormFan.Groups[0].HiddenCount != 2 {
+				t.Fatalf("hiddenTotal %d, want %d; %+v", view.HiddenTotal, tc.total, view.FormFan)
+			}
+		})
+	}
+}
