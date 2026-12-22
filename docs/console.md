@@ -171,8 +171,9 @@ refs `gb:<operationId>:<index>` and a repeated call answers the same actors (`ac
 actors), `actor/search/list` (same title) and `actor/filter/list` (`queryData {"$or": [{"aliases": {"$all":
 [name]}}]}`), `account_name/list`, `account_currency/list`, `account_actor/get`, `account_form/list`, and — when the
 patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode `simapi|legacy|mixed` (a stand without it
-answers `unknown`; `mixed`: each account name is posted by its own API, its `ledgerBackend`, and the dry run warns that a
-name on the legacy API stops the postings);
+answers `unknown`; `mixed`: each account name is posted by its own API, its `ledgerBackend` from `account_name/list`
+(platform names left out), and the dry run marks `skipped` what a name on the legacy API stops — every transaction (one
+atom) when a transaction has one, else the first transfer with one and those after it — with the name in its `detail`);
 with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:** with a layer, `graph/layer/actors/list` once; one atomic
 `batch` of `actor/create` (ref `gb:<operationId>:<key>`), `graph/layer/actors/manage` (nodes, then edges by
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
@@ -187,13 +188,15 @@ its own takes the hold's (the date a posted hold keeps, told in `detail` when th
 an earlier posted hold's legs are not read back; else the patch's); without it sim-api dates the leg at posting time. A posting found by its ref keeps the date it was posted with (`transaction/by-ref/get`'s
 `originalDate`, `transfer/by-ref/get` `with: ["legs"]`, its own legs by ref): the answer shows the kept one when a date
 was set, and a repeat asking another date says so in `detail`. With a layer
-and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its
+and transfers (not on a legacy ledger; after a refusal in a mixed one, only the transfers posted or found posted
+before it), one `actor/update` of the layer adds the transfers' account pairs to its
 `data.accounts` after the ones it has (as `layer_settings_update` writes them, the old `accountName`/`currency` keys
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.
 
 **Result:** `done`, `actors [{key, status create|created|exists|existing, actorId, candidates}]`, `edges`, `accounts`,
 `postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|mixed|unknown`
-(an apply says `mixed` when a name of the patch was refused with `ledgerWrongAPI` in a mixed workspace),
+(an apply says `mixed` when a posting of the patch was refused with `ledgerWrongAPI` or `ledgerMixedBackends` in a mixed
+workspace: phase b stops there, the rest `skipped`),
 `layerAccounts` (the pairs added to the layer, or on a dry run to add),
 `bulk`, `warnings`, `summary`. Problems (all of them) come back as one error before any write. The data key
 `aliases` (a list of strings) holds an actor's other names; it is not a template field and not in full-text search.

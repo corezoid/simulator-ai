@@ -46,7 +46,7 @@ func TestAccountNameBackendUpdateCatalog(t *testing.T) {
 	// The reads and the posting tools say where a name's postings go and what a refusal means.
 	tools := consoleTools(t, "console-full").ListTools()
 	for name, hint := range map[string]string{"account_name_get": "ledgerSwitchable", "account_names_list": "ledgerBackend",
-		"transaction_create": "ledgerWrongAPI", "transfer_create": "ledgerMixedBackends"} {
+		"transaction_create": "ledgerWrongAPI", "transfer_create": "ledgerMixedBackends", "atom_transaction_create": "ledgerMixedBackends"} {
 		if !strings.Contains(tools[name].Tool.Description, hint) {
 			t.Errorf("%s does not say %q", name, hint)
 		}

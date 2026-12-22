@@ -31,10 +31,17 @@ type AccountPair struct {
 }
 
 type dictionaryEntry[ID any] struct {
-	List []struct {
-		ID   ID     `json:"id"`
-		Name string `json:"name"`
-	} `json:"list"`
+	List []dictionaryItem[ID] `json:"list"`
+}
+
+// dictionaryItem is an account name or a currency; an account name also says which API posts it.
+type dictionaryItem[ID any] struct {
+	ID   ID     `json:"id"`
+	Name string `json:"name"`
+	// LedgerBackend is the name's effective backend (legacy or simapi; account_name/list only).
+	LedgerBackend string `json:"ledgerBackend"`
+	// IsSystem marks a platform name: never routed while the workspace's ledger is mixed.
+	IsSystem bool `json:"isSystem"`
 }
 
 // CreateAccountPair finds the account name and the currency by name, creates the missing ones, and
@@ -117,7 +124,14 @@ type named struct {
 // lookup finds a dictionary entry (account name or currency) by its name: the exact one, else one
 // that differs only in case (names are unique per workspace with case); the zero id means none.
 func lookup[ID comparable](ctx context.Context, c *Client, method, name string) (ID, error) {
-	var none, folded ID
+	e, err := lookupEntry[ID](ctx, c, method, name)
+	return e.ID, err
+}
+
+// lookupEntry is lookup answering the whole entry.
+func lookupEntry[ID comparable](ctx context.Context, c *Client, method, name string) (dictionaryItem[ID], error) {
+	var none, folded dictionaryItem[ID]
+	var zero ID
 	for offset := 0; offset < 1000; offset += 100 {
 		page, err := call[map[string]any, dictionaryEntry[ID]](ctx, c, method, map[string]any{"accId": c.workspace(), "query": name, "limit": 100, "offset": offset})
 		if err != nil {
@@ -126,9 +140,9 @@ func lookup[ID comparable](ctx context.Context, c *Client, method, name string) 
 		for _, e := range page.List {
 			switch {
 			case e.Name == name:
-				return e.ID, nil
-			case folded == none && strings.EqualFold(e.Name, name):
-				folded = e.ID
+				return e, nil
+			case folded.ID == zero && strings.EqualFold(e.Name, name):
+				folded = e
 			}
 		}
 		if len(page.List) < 100 {

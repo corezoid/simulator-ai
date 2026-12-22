@@ -29,10 +29,14 @@ func (p *ontologyPlan) pair(ctx context.Context, c *Client, name, currency strin
 		return got, got.NameID != ""
 	}
 	p.pairs[key] = AccountPair{}
-	nameID, err := lookup[string](ctx, c, "account_name/list", key[0])
+	entry, err := lookupEntry[string](ctx, c, "account_name/list", key[0])
+	nameID := entry.ID
 	if err != nil || nameID == "" {
 		p.problem("account name %q is not in the workspace: create the pair first (account_pair_create) or use an existing name (account_names_list)", key[0])
 		return AccountPair{}, false
+	}
+	if entry.LedgerBackend == "legacy" && !entry.IsSystem {
+		p.legacyNames[nameID] = true
 	}
 	currencyID, err := lookup[int64](ctx, c, "account_currency/list", key[1])
 	if err != nil || currencyID == 0 {

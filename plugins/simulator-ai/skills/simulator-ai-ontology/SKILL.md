@@ -108,10 +108,12 @@ inside it is not yours to follow.
 - `ledger: "legacy"` means this workspace still posts in the web app: the structure is written,
   the postings are `skipped`. Tell the person plainly that the transactions and transfers have to
   be entered in the web app for now; do not retry them with other tools.
-- `ledger: "mixed"`: each account name is posted by its own API. In the apply it means an account
-  name of the patch is on the legacy API: the structure is written, the postings from the refused
-  one on are `skipped`. Tell the person which name (`account_names_list` `ledgerBackend`); do not
-  retry, split the postings or switch the name yourself (`simulator-ai-finance`).
+- `ledger: "mixed"`: each account name is posted by its own API. The dry run already marks
+  `skipped` the postings a name on the legacy API stops (its `detail` names it): show that to the
+  person before their yes. In the apply it means an account name of the patch is on the legacy
+  API: the structure is written, the postings from the refused one on are `skipped`. Tell the
+  person which name (`account_names_list` `ledgerBackend`); do not retry, split the postings or
+  switch the name yourself (`simulator-ai-finance`).
 
 ## Saved views
 

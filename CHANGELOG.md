@@ -10,11 +10,12 @@
   refusal means (`ledgerWorkspaceNotMixed`, `ledgerSystemAccount`, `ledgerNotReady`, `ledgerGroupIncomplete`,
   `ledgerBusy`). Those reasons and `ledgerMixedBackends` now reach the model as sent, with `reasonParams`.
   - `account_names_list` / `account_name_get` describe `ledgerBackend`, `ledgerBackendSince` and `ledgerSwitchable`;
-    `transaction_create` and `transfer_create` say to tell the person about `ledgerWrongAPI` /
-    `ledgerMixedBackends` and never retry, split or switch.
-  - `ontology_apply` understands `ontology/get` `ledgerWrite: mixed`: the dry run plans the postings and warns that a
-    name on the legacy API stops them; an apply that meets one answers `ledger: mixed` (before: `unknown`, or `legacy`
-    with a web-app sentence that is wrong for a mixed workspace).
+    `transaction_create`, `transfer_create` and `atom_transaction_create` say to tell the person about
+    `ledgerWrongAPI` / `ledgerMixedBackends` and never retry, split or switch.
+  - `ontology_apply` understands `ontology/get` `ledgerWrite: mixed`: the dry run reads each account name's
+    `ledgerBackend` and marks `skipped` the postings a name on the legacy API stops, and warns; an apply that meets
+    `ledgerWrongAPI` or `ledgerMixedBackends` stops there, answers `ledger: mixed` (before: `unknown`, or `legacy` with a
+    web-app sentence that is wrong for a mixed workspace) and still shows on the layer the transfers posted before it.
   - **Requires sim-api with CE-16610**; an older backend answers `account_name/backend/update` as not found.
 
 - Graph templates Market (sim-api CE-16500 M6, pinned at sim-api develop

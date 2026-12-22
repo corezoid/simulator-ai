@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -67,8 +68,8 @@ func (c *Client) ApplyOntology(ctx context.Context, in OntologyInput, layout Ont
 			}
 		}
 		out.Postings = p.plannedPostings(out.Ledger)
-		if b != nil && out.Ledger != "legacy" {
-			if out.LayerAccounts, err = c.showTransfers(ctx, p, b.LayerID, true); err != nil {
+		if planned := transfersWith(out.Postings, "plan"); b != nil && len(planned) > 0 {
+			if out.LayerAccounts, err = c.showTransfers(ctx, p, b.LayerID, planned, true); err != nil {
 				out.Warnings = append(out.Warnings, "layer accounts: "+err.Error())
 			}
 		}
@@ -93,9 +94,14 @@ func (c *Client) ApplyOntology(ctx context.Context, in OntologyInput, layout Ont
 		if err != nil {
 			out.Warnings = append(out.Warnings, err.Error())
 		}
-		if b != nil && !legacy {
+		// After a refusal (a mixed ledger) the transfers posted before it are shown, only they.
+		var only map[string]bool
+		if legacy {
+			only = transfersWith(out.Postings, "posted", "exists")
+		}
+		if b != nil && (!legacy || len(only) > 0) {
 			var shown error
-			if out.LayerAccounts, shown = c.showTransfers(ctx, p, b.LayerID, false); shown != nil {
+			if out.LayerAccounts, shown = c.showTransfers(ctx, p, b.LayerID, only, false); shown != nil {
 				out.Warnings = append(out.Warnings, "layer accounts: "+shown.Error())
 			}
 		}
@@ -173,6 +179,17 @@ func (p *ontologyPlan) actorsOut() []OntologyActorOut {
 	return out
 }
 
+// transfersWith are the keys of the transfers among postings in one of statuses.
+func transfersWith(postings []OntologyPostingOut, statuses ...string) map[string]bool {
+	out := map[string]bool{}
+	for _, o := range postings {
+		if o.Kind == "transfer" && slices.Contains(statuses, o.Status) {
+			out[o.Key] = true
+		}
+	}
+	return out
+}
+
 // plannedPostings is the dry run's view of phase b.
 func (p *ontologyPlan) plannedPostings(ledger string) []OntologyPostingOut {
 	status := "plan"
@@ -192,7 +209,51 @@ func (p *ontologyPlan) plannedPostings(ledger string) []OntologyPostingOut {
 		}
 		out = append(out, o)
 	}
+	if ledger == "mixed" {
+		p.skipRefused(out)
+	}
 	return out
+}
+
+// skipRefused marks, in a mixed ledger, what the apply will not post: phase b stops at the first
+// posting on a name the legacy API posts (ledgerWrongAPI, or ledgerMixedBackends beside a name of
+// this API), and the transactions go in one atom, so one such name skips all of them.
+func (p *ontologyPlan) skipRefused(out []OntologyPostingOut) {
+	at, from, name := -1, -1, ""
+	for i, t := range p.in.Transactions {
+		if name = p.legacyName(t.OntologyLeg); name != "" {
+			at, from = i, 0
+			break
+		}
+	}
+	for i, t := range p.in.Transfers {
+		if at >= 0 {
+			break
+		}
+		f, to := p.legsOf(t)
+		for _, l := range append(append([]OntologyLeg{}, f...), to...) {
+			if name = p.legacyName(l); name != "" {
+				at, from = len(p.in.Transactions)+i, len(p.in.Transactions)+i
+				break
+			}
+		}
+	}
+	if at < 0 {
+		return
+	}
+	for i := from; i < len(out); i++ {
+		out[i].Status = "skipped"
+	}
+	out[at].Detail = strings.TrimPrefix(out[at].Detail+"; ", "; ") +
+		fmt.Sprintf("refused: account name %q is posted by the legacy API (ledgerBackend), so the apply stops here", name)
+}
+
+// legacyName is the leg's account name when the legacy API posts it; "" otherwise.
+func (p *ontologyPlan) legacyName(l OntologyLeg) string {
+	if pair := p.pairs[[2]string{trimmed(l.Account), trimmed(l.Currency)}]; p.legacyNames[pair.NameID] {
+		return trimmed(l.Account)
+	}
+	return ""
 }
 
 // dateOf is a transfer's business date: its own, or, closing a hold of this patch without one, the

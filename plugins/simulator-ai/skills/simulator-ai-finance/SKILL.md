@@ -149,10 +149,11 @@ own API). `account_names_list` / `account_name_get` and an account's `meta` answ
 and, only when the name can be moved, `ledgerSwitchable: true`. Reading balances and history works
 everywhere.
 
-- A posting on a name the legacy API posts is refused with `ledgerWrongAPI`; a transfer whose
-  legs are on names of both APIs with `ledgerMixedBackends` (`names` lists each with its
-  `backend`). Tell the person which names, plainly. Do not retry, do not split the transfer to
-  get round it, do not move a name to make it pass.
+- A posting (transaction, atom, transfer, `account_amount_set`) on a name the legacy API posts is
+  refused with `ledgerWrongAPI`; a transfer or atom whose legs are on names of both APIs with
+  `ledgerMixedBackends` (`names` lists each with its `backend`). Tell the person which names,
+  plainly. Do not retry, do not split the transfer or atom to get round it (whatever the error
+  message suggests: one half would post alone), do not move a name to make it pass.
 - **Switching a name** (`console-full`): `account_name_backend_update {id, backend: "simapi" |
   "legacy"}` — only when the person asks for it, after you have told them what changes (the
   name's postings move to the other API, so clients still posting it on the old one are refused;
