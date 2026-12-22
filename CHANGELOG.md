@@ -6,6 +6,8 @@
   template. It checks what the template would carry (resources, literal ids, balances, personal data and secrets, links
   leaving the graph), releases a Smart Form after a yes and writes the card's texts within the Market's limits.
   Publishing stays the person's step in the platform: no new tool, no contract change.
+  In the AI Console a request to prepare or publish a template brings its tools from sim-api with the matching router
+  rule; on an older one the skill asks to name the Smart Form or graph.
 
 - `layer_collapse_get` on an actor's own layer: `formFan` says how its actor's neighbors fold per template and side
   (`groups`: `formId`, `side`, `count`, `hiddenCount`, `opened`), and `laId` + `formId` + `side` lists what one group
