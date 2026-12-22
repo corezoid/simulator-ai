@@ -170,7 +170,9 @@ refs `gb:<operationId>:<index>` and a repeated call answers the same actors (`ac
 (existing actors and sources), `edge_type/get`, non-atomic `batch`es of `actor/by-ref/get` (the operation's own
 actors), `actor/search/list` (same title) and `actor/filter/list` (`queryData {"$or": [{"aliases": {"$all":
 [name]}}]}`), `account_name/list`, `account_currency/list`, `account_actor/get`, `account_form/list`, and — when the
-patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode (a stand without it answers `unknown`);
+patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode `simapi|legacy|mixed` (a stand without it
+answers `unknown`; `mixed`: each account name is posted by its own API, its `ledgerBackend`, and the dry run warns that a
+name on the legacy API stops the postings);
 with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:** with a layer, `graph/layer/actors/list` once; one atomic
 `batch` of `actor/create` (ref `gb:<operationId>:<key>`), `graph/layer/actors/manage` (nodes, then edges by
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
@@ -190,7 +192,8 @@ and transfers (not on a legacy ledger), one `actor/update` of the layer adds the
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.
 
 **Result:** `done`, `actors [{key, status create|created|exists|existing, actorId, candidates}]`, `edges`, `accounts`,
-`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|unknown`,
+`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|mixed|unknown`
+(an apply says `mixed` when a name of the patch was refused with `ledgerWrongAPI` in a mixed workspace),
 `layerAccounts` (the pairs added to the layer, or on a dry run to add),
 `bulk`, `warnings`, `summary`. Problems (all of them) come back as one error before any write. The data key
 `aliases` (a list of strings) holds an actor's other names; it is not a template field and not in full-text search.

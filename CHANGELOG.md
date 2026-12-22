@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- Ledger routing by account name (sim-api CE-16610, pinned from sim-api `feature/ledger-name-routing` `06922df7`,
+  record `ledgerNameRouting`; **re-pin to the sim-api develop merge before release** — `TestParitySourcePin` fails
+  until then): `console-full` gains `account_name_backend_update` (`finance_setup`), which switches the API that posts
+  one account name's transactions and transfers (`simapi` or `legacy`) in a workspace whose ledger is `mixed`. It does
+  not offer `force` (sim-api refuses it to an AI agent) and tells the agent to ask the person first and what each
+  refusal means (`ledgerWorkspaceNotMixed`, `ledgerSystemAccount`, `ledgerNotReady`, `ledgerGroupIncomplete`,
+  `ledgerBusy`). Those reasons and `ledgerMixedBackends` now reach the model as sent, with `reasonParams`.
+  - `account_names_list` / `account_name_get` describe `ledgerBackend`, `ledgerBackendSince` and `ledgerSwitchable`;
+    `transaction_create` and `transfer_create` say to tell the person about `ledgerWrongAPI` /
+    `ledgerMixedBackends` and never retry, split or switch.
+  - `ontology_apply` understands `ontology/get` `ledgerWrite: mixed`: the dry run plans the postings and warns that a
+    name on the legacy API stops them; an apply that meets one answers `ledger: mixed` (before: `unknown`, or `legacy`
+    with a web-app sentence that is wrong for a mixed workspace).
+  - **Requires sim-api with CE-16610**; an older backend answers `account_name/backend/update` as not found.
+
 - Graph templates Market (sim-api CE-16500 M6, pinned at sim-api develop
   `40e790aa`): `console-full` gains `market_access_get`, `market_categories_list`, `market_templates_list`,
   `market_templates_count`, `market_template_get`, `market_installed_list`, `market_install_preview`, `market_install`,

@@ -26,6 +26,9 @@ type KB struct {
 	SystemForms map[string]int64
 	// LegacyLedger refuses every ledger write as sim-api does for a workspace not in ledger_workspaces.
 	LegacyLedger bool
+	// MixedLedger answers ontology/get ledgerWrite mixed (each account name has its own backend);
+	// with LegacyLedger the names of the writes are on the legacy one.
+	MixedLedger bool
 	// NoTransferLegs answers transfer/by-ref/get without legs even when asked (a backend that
 	// does not know with: ["legs"]).
 	NoTransferLegs bool
@@ -161,7 +164,10 @@ var kbMethods = map[string]func(*Server, json.RawMessage) (any, *rpcError){
 	"access_rule/actor/list":   (*Server).twinRules,
 	"ontology/get": func(s *Server, _ json.RawMessage) (any, *rpcError) {
 		ledger := "simapi"
-		if s.LegacyLedger() {
+		switch {
+		case s.KB.MixedLedger:
+			ledger = "mixed"
+		case s.LegacyLedger():
 			ledger = "legacy"
 		}
 		return map[string]any{"version": "v1", "ledgerWrite": ledger, "hasMore": false}, nil

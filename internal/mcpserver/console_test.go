@@ -118,7 +118,7 @@ func TestConsoleCatalog(t *testing.T) {
 	// attachment, finance, registry, chart, simulation, Corezoid, graph export/import, Smart Form archive, guest link and transcript tool.
 	want := "access_request_cancel,access_request_confirm,access_request_create,access_requests_list,access_rules_get,access_rules_save,account_actor_tags_count," +
 		"account_actor_tags_list,account_actor_triggers_list,account_actor_triggers_set,account_amount_set,account_by_id_get,account_by_ref_create," +
-		"account_by_ref_get,account_create,account_delete,account_formula_get,account_formula_preview,account_formula_set,account_get,account_name_create," +
+		"account_by_ref_get,account_create,account_delete,account_formula_get,account_formula_preview,account_formula_set,account_get,account_name_backend_update,account_name_create," +
 		"account_name_get,account_name_update,account_names_list,account_pair_create,account_pair_unregister,account_status_update,account_tag_add," +
 		"account_tags_list,account_tags_set,account_transactions_list,account_triggers_list,account_triggers_set,account_update,accounts_by_ref_list," +
 		"accounts_count,accounts_list,actor_attach,actor_backlinks_get,actor_by_ref_get,actor_corezoid_processes_list,actor_create,actor_delete," +
@@ -148,7 +148,7 @@ func TestConsoleCatalog(t *testing.T) {
 		"transfers_filter_count,trigger_bind,trigger_call_resend,trigger_calls_count,trigger_calls_list,trigger_create,trigger_unbind,trigger_update," +
 		"user_get,users_search,workspaces_list"
 	sort.Strings(names)
-	if got := strings.Join(names, ","); got != want || len(names) != 254 {
+	if got := strings.Join(names, ","); got != want || len(names) != 255 {
 		t.Fatalf("console catalog has %d tools:\n%s", len(names), got)
 	}
 	for _, name := range []string{"actor_get", "smart_form_components", "flowchart_blocks_list", "flowchart_layout", "layer_get", "smart_form_files_get", "smart_form_release_get", "access_rules_get", "attachment_read", "reactions_list", "users_search", "skills_find", "skill_get", "agents_find", "agent_get", "build_link", "bbcode_tags_get", "simulation_check", "simulation_run", "simulation_snapshot_get", "smart_form_reference_grep", "smart_form_reference_read", "chart_data_get"} {

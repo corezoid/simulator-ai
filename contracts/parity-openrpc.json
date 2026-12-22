@@ -8029,6 +8029,48 @@
    ],
    "summary": "Updates an existing account name definition"
   },
+ {
+  "name": "account_name/backend/update",
+  "params": [
+   {
+    "name": "id",
+    "required": true,
+    "schema": {
+     "description": "Account name identifier",
+     "type": "string"
+    }
+   },
+   {
+    "name": "accId",
+    "required": true,
+    "schema": {
+     "description": "Workspace identifier",
+     "type": "string"
+    }
+   },
+   {
+    "name": "backend",
+    "required": true,
+    "schema": {
+     "description": "The API that will post this name's transactions and transfers: simapi — this API; legacy — the legacy API. The same value as now is a no-op",
+     "enum": [
+      "legacy",
+      "simapi"
+     ],
+     "type": "string"
+    }
+   },
+   {
+    "name": "force",
+    "required": false,
+    "schema": {
+     "description": "Switch although legacy clients posted to this name in the last 7 days (ledgerNotReady) or names posted together with it stay on the other API (ledgerGroupIncomplete); those clients then get refusals. Not available to AI agents",
+     "type": "boolean"
+    }
+   }
+  ],
+  "summary": "Switches which API posts the transactions and transfers of one account name (ledger routing; workspace mode mixed only)"
+ },
   {
    "name": "counter/get",
    "params": [

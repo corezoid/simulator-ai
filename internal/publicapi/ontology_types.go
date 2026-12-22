@@ -172,8 +172,9 @@ type OntologyResult struct {
 	Edges    int                  `json:"edges"`
 	Accounts int                  `json:"accounts"`
 	Postings []OntologyPostingOut `json:"postings,omitempty"`
-	// Ledger is where postings go: simapi, legacy (this workspace posts in the web app for now) or
-	// unknown; empty when the patch has none.
+	// Ledger is where postings go: simapi, legacy (this workspace posts in the web app for now),
+	// mixed (each account name has its own API; the apply says mixed only when a name of the patch
+	// was on the legacy one) or unknown; empty when the patch has none.
 	Ledger  string `json:"ledger,omitempty"`
 	LayerID string `json:"layerId,omitempty"`
 	// LayerAccounts are the account pairs added to (dry run: to add to) the layer's settings so

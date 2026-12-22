@@ -204,8 +204,9 @@ func (c *Client) templateAccounts(ctx context.Context, formID int64) map[account
 	return out
 }
 
-// ledgerMode reads who writes this workspace's ledger from ontology/get (ledgerWrite: simapi, or
-// legacy while the workspace is still on the previous backend), writing nothing. A stand without
+// ledgerMode reads who writes this workspace's ledger from ontology/get (ledgerWrite: simapi; legacy
+// while the workspace is still on the previous backend; mixed when each account name has its own,
+// its ledgerBackend), writing nothing. A stand without
 // ontology/get answers unknown: the apply then learns it from the first posting (ledgerWrongAPI).
 func (c *Client) ledgerMode(ctx context.Context) (string, string) {
 	got, err := call[map[string]any, struct {
@@ -214,7 +215,7 @@ func (c *Client) ledgerMode(ctx context.Context) (string, string) {
 	switch {
 	case err != nil:
 		return "unknown", "ontology/get: " + err.Error()
-	case got.LedgerWrite == "simapi" || got.LedgerWrite == "legacy":
+	case got.LedgerWrite == "simapi" || got.LedgerWrite == "legacy" || got.LedgerWrite == "mixed":
 		return got.LedgerWrite, ""
 	}
 	return "unknown", "ontology/get did not name the ledger"

@@ -35,6 +35,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `account_formula_preview` | `console-full` |  |
 | `account_formula_set` |  | `console-full` |
 | `account_get` | `console-full` |  |
+| `account_name_backend_update` |  | `console-full` |
 | `account_name_create` |  | `console-full` |
 | `account_name_get` | `console-full` |  |
 | `account_name_update` |  | `console-full` |

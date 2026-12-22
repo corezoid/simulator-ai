@@ -66,6 +66,10 @@ func TestParitySourcePin(t *testing.T) {
 			Source  string   `json:"source"`
 			Methods []string `json:"methods"`
 		} `json:"pageRenderRefresh"`
+		LedgerNameRouting struct {
+			Source  string   `json:"source"`
+			Methods []string `json:"methods"`
+		} `json:"ledgerNameRouting"`
 	}
 	if err := json.Unmarshal(contracts.ParitySource, &source); err != nil {
 		t.Fatal(err)
@@ -74,7 +78,7 @@ func TestParitySourcePin(t *testing.T) {
 	for _, m := range doc.Methods {
 		pinned[m.Name] = true
 	}
-	if len(doc.Methods) != 171 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
+	if len(doc.Methods) != 172 || source.Methods != len(doc.Methods) || len(pinned) != len(doc.Methods) {
 		t.Fatalf("pinned %d methods (%d distinct), source says %d", len(doc.Methods), len(pinned), source.Methods)
 	}
 	// The group layout methods have their own pin (contracts/layout-source.json, typed client and
@@ -217,6 +221,19 @@ func TestParitySourcePin(t *testing.T) {
 	if source.PageRenderRefresh.Source == "" || strings.Join(source.PageRenderRefresh.Methods, ",") != "page/render" ||
 		!strings.Contains(string(contracts.Parity), `"name": "refreshCatchUp"`) {
 		t.Fatalf("page-render-refresh record: %+v", source.PageRenderRefresh)
+	}
+	// account_name/backend/update is pinned, deliberately and only it, for ledger routing by account
+	// name (CE-16610); its tool sends no force (sim-api refuses it to an AI agent).
+	var backend struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	schema, err = contracts.ParityInputSchema("account_name/backend/update")
+	if err == nil {
+		err = json.Unmarshal(schema, &backend)
+	}
+	if source.LedgerNameRouting.Source == "" || strings.Join(source.LedgerNameRouting.Methods, ",") != "account_name/backend/update" ||
+		err != nil || backend.Properties["backend"] == nil || ParityMethods["account_name/backend/update"] != (ParityMethod{"finance", true}) {
+		t.Fatalf("ledger-name-routing record: %+v (schema: %v)", source.LedgerNameRouting, err)
 	}
 	// Only develop ships: every record names a sim-api develop commit, never a feature branch.
 	developPin := regexp.MustCompile(`^sim-api develop [0-9a-f]{8,40} `)

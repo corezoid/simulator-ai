@@ -120,6 +120,22 @@ func TestOntologyApplyLegacyLedger(t *testing.T) {
 	}
 }
 
+// On a mixed workspace (each account name has its own API) the dry run plans the postings and warns
+// that a name on the legacy API stops them; an apply that meets one says mixed, not legacy.
+func TestOntologyApplyMixedLedger(t *testing.T) {
+	c, f, project := kbClient(t)
+	f.Set(func(s *simfake.Server) { s.KB.MixedLedger, s.KB.LegacyLedger = true, true })
+	dry := mustApply(t, c, scenario("kb-test-mixed", project, true, ""))
+	if dry.Ledger != "mixed" || !strings.Contains(dry.Summary, "ledgerMixedBackends") || strings.Contains(postingStatuses(dry), "skipped") {
+		t.Fatalf("dry run: %s ledger %q: %s", postingStatuses(dry), dry.Ledger, dry.Summary)
+	}
+	out := mustApply(t, c, scenario("kb-test-mixed", project, false, ""))
+	if out.Ledger != "mixed" || !out.Done || !strings.Contains(out.Summary, "posted by the legacy API") || strings.Contains(out.Summary, "web app") ||
+		postingStatuses(out) != "project=existing acme=created c1=created delivery=created plan=skipped pay1=skipped" {
+		t.Fatalf("apply: %s ledger %q: %s", postingStatuses(out), out.Ledger, out.Summary)
+	}
+}
+
 // An actor that may exist already (same title, or the name among another actor's aliases) is a
 // candidate in the dry run and refused by the apply until the patch names it existing or new.
 func TestOntologyApplyRecognition(t *testing.T) {

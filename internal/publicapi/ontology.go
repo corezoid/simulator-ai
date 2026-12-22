@@ -13,6 +13,9 @@ func asAPI(err error, target **APIError) bool { return errors.As(err, target) }
 const (
 	legacyLedgerNote    = "postings in this workspace are still made in the web app (its ledger is on the legacy API): the structure is written, the transactions and transfers are not"
 	legacyLedgerDryNote = "postings in this workspace are still made in the web app (its ledger is on the legacy API): the apply will write the structure, not the transactions and transfers"
+	// The mixed notes: each account name is posted by its own API (ledgerBackend).
+	mixedLedgerNote    = "an account name of the patch is posted by the legacy API (this workspace's ledger is mixed: see ledgerBackend in account_names_list): the structure is written, the postings from the refused one on are not; tell the person, do not retry or split them"
+	mixedLedgerDryNote = "this workspace's ledger is mixed: each account name is posted by its own API (ledgerBackend in account_names_list); a posting on a name the legacy API posts is refused (ledgerWrongAPI), as is a transfer across names of both (ledgerMixedBackends), and the apply stops there with the structure written"
 )
 
 // ApplyOntology checks the patch against the workspace and, unless dryRun, writes it: the structure
@@ -83,6 +86,9 @@ func (c *Client) ApplyOntology(ctx context.Context, in OntologyInput, layout Ont
 		out.Ledger = "simapi"
 		if legacy {
 			out.Ledger = "legacy"
+			if mode, _ := c.ledgerMode(ctx); mode == "mixed" {
+				out.Ledger = "mixed"
+			}
 		}
 		if err != nil {
 			out.Warnings = append(out.Warnings, err.Error())
@@ -244,6 +250,10 @@ func (p *ontologyPlan) summary(out OntologyResult, dry bool) string {
 		parts = append(parts, legacyLedgerDryNote)
 	case out.Ledger == "legacy":
 		parts = append(parts, legacyLedgerNote)
+	case out.Ledger == "mixed" && dry:
+		parts = append(parts, mixedLedgerDryNote)
+	case out.Ledger == "mixed":
+		parts = append(parts, mixedLedgerNote)
 	}
 	if dry {
 		parts = append(parts, "nothing was written: show this diff to the person and apply the same patch with dryRun false after their yes")

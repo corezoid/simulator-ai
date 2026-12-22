@@ -66,7 +66,7 @@ var consoleGroups = map[string][]string{
 	"finance_setup": {"accounts_count", "account_update", "account_status_update", "account_delete", "account_by_ref_create",
 		"account_by_ref_get", "accounts_by_ref_list", "account_pair_unregister", "account_amount_set", "account_formula_get",
 		"account_formula_preview", "account_formula_set", "currency_get", "currency_create", "currency_update",
-		"account_name_get", "account_name_create", "account_name_update", "transaction_by_actor_ref_create",
+		"account_name_get", "account_name_create", "account_name_update", "account_name_backend_update", "transaction_by_actor_ref_create",
 		"transactions_filter_count", "transaction_children_list", "atom_transaction_create", "transfers_filter_count",
 		"counter_get", "counter_by_period_get", "counter_increment", "counter_set",
 		"account_tags_list", "account_tag_add", "account_tags_set", "account_actor_tags_list", "account_actor_tags_count",
