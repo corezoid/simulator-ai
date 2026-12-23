@@ -333,8 +333,7 @@ the block's own: `containerId`, `containerEl`, `onComplete`, `onError`, `onUserE
 - **No workspace list.** The SDK loads from Onfido's own host only, so there is nothing for an
   admin to allow. `loadFailed` on a site with its own Content Security Policy means that site
   must allow Onfido's hosts: tell the user, the page is fine. A whole page:
-  `smart_form_reference_read {doc: "examples/E40-onfido"}`. Its text may still say that a new
-  token reaches the running flow: it starts the flow again. It shows the page side only: its view
+  `smart_form_reference_read {doc: "examples/E40-onfido"}`. It shows the page side only: its view
   model starts with an empty `kyc.token`, so a real page also sets `meta: {initViaCorezoid: true}`
   in its config and needs a Corezoid `/get` that fills `kyc` (`simulator-ai-smart-forms-logic`);
   without both the token stays empty and the block reports `invalidConfig`.

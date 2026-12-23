@@ -6,7 +6,8 @@
   It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
   `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
   callback options are ignored, `sdkVersion` names a release of v14 or later, and any change of the config, a fresh
-  token too, starts the flow again. Skill text only.
+  token too, starts the flow again. The `E40-onfido` example of the CDU v2 reference, regenerated from the current UI
+  kit, now says the same, so the skill no longer warns about its text. No tool or contract changes.
 
 - CDU v2 reference regenerated from the current sim-api and UI kit contracts. `AvatarGroup` takes a `Tooltip` around an
   `Avatar`, the `CreateSmartForm` example preselects the Market template `smart-form-basic` (the default stays
