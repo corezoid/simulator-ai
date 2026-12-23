@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- The Smart Forms skill's Onfido advice matches the `IntegrationWidget` contract for the Onfido Web SDK v14 and later.
+  It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
+  `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
+  callback options are ignored, `sdkVersion` names a release of v14 or later, and any change of the config, a fresh
+  token too, starts the flow again. Skill text only.
+
 - CDU v2 reference regenerated from the current sim-api and UI kit contracts. `AvatarGroup` takes a `Tooltip` around an
   `Avatar`, the `CreateSmartForm` example preselects the Market template `smart-form-basic` (the default stays
   `empty`), and the `Market` block has a purpose line. The protocol document now covers `$language` and `$env`, and

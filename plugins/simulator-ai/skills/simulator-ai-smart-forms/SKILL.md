@@ -289,9 +289,14 @@ an expression such as `{{ vm.lead.phone }}`, never a number you made up) and opt
 
 **Onfido.** `config` takes `initOptions`, the options of the Onfido Web SDK's `Onfido.init`
 (`token` required; for example `workflowRunId` of an Onfido Studio workflow, `steps`, `language`,
-`useModal`), and optional `sdkVersion`, a release name such as `v14`, `v14.91` or `v14.91.1`
-(leave it out for the release the platform was tested with; a value that is not a release name
-leaves the block `blocked`).
+`region`, `customUI`, `userDetails`), and optional `sdkVersion`, a release name of v14 or later
+such as `v14`, `v14.91` or `v14.91.1` (leave it out for the release the platform was tested with;
+any other value is refused on save or, when a view-model binding resolves to it, leaves the block
+`blocked`).
+The flow always shows in the block. The SDK has no modal since v14: never write `useModal` or
+`isModalOpen`, they stop the flow with `unsupported_feature`. The container and the callbacks are
+the block's own: `containerId`, `containerEl`, `onComplete`, `onError`, `onUserExit` and
+`onModalRequestClose` in `initOptions` are ignored.
 
 ```json
 {"id":"kyc","type":"IntegrationWidget","props":{"provider":"onfido",
@@ -305,19 +310,26 @@ leaves the block `blocked`).
   at render. No tool here issues one: never ask the user for a token, and never repeat one you
   see.
 - **Outcome:** `changed` carries `{outcome: "complete", data}` (`data`: the captures' ids and
-  kinds, never the images), `{outcome: "error", type, message}` or `{outcome: "exit", code}`, with
-  `detail` naming the outcome; `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or
-  `sdkError`. Only the backend has a fresh token: after `expiredToken` it hands one back, for
+  kinds, never the images), `{outcome: "error", type, message}` (`type` is the SDK's own error
+  type) or `{outcome: "exit", code}` (`user_consent_denied`: the person declined the consent),
+  with `detail` naming the outcome; `failed` reports `invalidConfig`, `loadFailed`, `expiredToken`
+  or `sdkError`. Only the backend has a fresh token: after `expiredToken` it hands one back, for
   example by patching `kyc.token` in its answer to the submitted outcome, and the flow starts
-  again with it, so the person repeats the captures. Only while the flow runs without an error
-  does a new token reach it in place.
-  `complete` means the person finished the captures, not that they passed: the verdict reaches
-  the backend from Onfido, so submit the outcome and let the backend decide what comes next.
-- **Commands:** `restart`, and `open` / `close` of the SDK's modal (with `initOptions.useModal`).
+  again with it.
+- **A change starts the flow again.** The SDK takes no option once it runs: any change of the
+  config, a fresh token too, starts the flow from the beginning and the person repeats the
+  captures. Leave the bound values alone while the flow runs. After `complete` a change starts
+  nothing.
+- **`complete` is not a verdict:** the person finished the captures, not that they passed. The
+  verdict reaches the backend from Onfido, so submit the outcome and let the backend decide what
+  comes next.
+- **Commands:** only `restart`, which starts the flow again with the options as they are now, so
+  after `expiredToken` it needs a fresh token first.
 - **No workspace list.** The SDK loads from Onfido's own host only, so there is nothing for an
   admin to allow. `loadFailed` on a site with its own Content Security Policy means that site
   must allow Onfido's hosts: tell the user, the page is fine. A whole page:
-  `smart_form_reference_read {doc: "examples/E40-onfido"}`. It shows the page side only: its view
+  `smart_form_reference_read {doc: "examples/E40-onfido"}`. Its text may still say that a new
+  token reaches the running flow: it starts the flow again. It shows the page side only: its view
   model starts with an empty `kyc.token`, so a real page also sets `meta: {initViaCorezoid: true}`
   in its config and needs a Corezoid `/get` that fills `kyc` (`simulator-ai-smart-forms-logic`);
   without both the token stays empty and the block reports `invalidConfig`.
