@@ -186,6 +186,45 @@ Two instances in the page tree (one row, then one per item of `vm.fields`):
 
 The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 
+## Event lists and the actors a list opens
+
+`EventsList.rowStyle`, `detailTabs` (on `EventsList` and `ActorList`) and the `events` tab kind
+exist only where `smart_form_components` lists them; if it does not, the stand does not have
+them yet: say so. Their reference lines are cut short. What the lines leave out:
+
+**Row colours** (`EventsList`). `eventActor` is the row's event, `cardActor` the actor shown as
+its card. Colours: `violet`, `blue`, `sky`, `emerald`, `lime`, `amber`, `orange`, `red`, `rose`,
+`slate`; a row no rule matches stays ordinary.
+
+- One field: `{"colorBy": "cardActor.data.<field>", "colors": {"<value>": "orange"}}`. `<field>`
+  is the field's `id` in that actor's template (`form_get`) and `<value>` an option's stored
+  value, not their titles. The path takes no `$`, and a select needs no `.value`.
+- A condition: `{"color": "$cardActor.data.<field>.value = 'high' ? 'orange'"}`, JSONata
+  **without** `{{ }}`, over `$eventActor` and `$cardActor`; it wins over `colorBy`. In braces the
+  page saves and no row is coloured: braces are computed once for the page, where there is no row.
+- The chat list and the calendar are not painted, and a card the viewer may not see leaves its
+  row ordinary. A rule that fails colours nothing and says why only in the browser console: when
+  rows stay plain, recheck the field id and the stored values first.
+
+**Tabs of the actor a list opens.** `detailTabs` replaces the standard tabs after Details, it
+does not add to them: to add one, list every tab to keep. The standard set is `agenda`,
+`meeting`, `forms`, `attachments`, `accounts`, `graph`; `events` (the events linked to the
+actor: a row opens its event, a new event is linked to the actor) is not in it. `[]` leaves
+Details alone, a chat keeps its own tabs, and a kind that does not fit the opened actor is not
+shown.
+
+```json
+{"detailTabs": [
+  {"id": "forms", "kind": "forms", "title": "Forms"},
+  {"id": "events", "kind": "events", "title": "Events"},
+  {"id": "attachments", "kind": "attachments", "title": "Attachments"}
+]}
+```
+
+An entry is `{id, kind, title}` only: `props` and the `custom` kind belong to `ActorView.tabs`,
+which takes `events` too. Ids are unique and never `details`, `context`, `access` or
+`relations`; a repeated or taken id saves, and the opened actor then shows an error instead.
+
 ## Integrations (product analytics)
 
 Only when the user asks for it. A page hands its views and events to the services enabled for its

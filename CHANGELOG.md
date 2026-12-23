@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- The Smart Forms skill teaches row colours of an events list and the tabs of an actor a list opens (sim-api
+  CE-16541: `EventsList.rowStyle`, `detailTabs` on `EventsList` and `ActorList`, the `events` tab kind). The
+  components reference reads these props from the stand's own catalog, so no tool changes; the skill adds what a
+  one-line prop cannot say: `rowStyle.color` is JSONata without `{{ }}` (in braces the page saves and colours
+  nothing), the colour names, and that `detailTabs` replaces the standard tabs instead of adding to them. Skill
+  text only.
+
 - The Smart Forms skill's Onfido advice matches the `IntegrationWidget` contract for the Onfido Web SDK v14 and later.
   It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
   `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
