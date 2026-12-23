@@ -313,8 +313,9 @@ the block's own: `containerId`, `containerEl`, `onComplete`, `onError`, `onUserE
   kinds, never the images), `{outcome: "error", type, message}` (`type` is the SDK's own error
   type, such as `expired_token` or `exception`) or `{outcome: "exit", code}`
   (`user_consent_denied`: the person declined the consent), with `detail` naming the outcome.
-  `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or `sdkError`; a flow that never
-  started reports only `failed`, with no `changed`.
+  `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or `sdkError`; `invalidConfig`,
+  `loadFailed` and an SDK that fails to start come with no `changed`. `blocked`, `ignored` and
+  `disabled` raise no event: they show only in the block's status.
 - **An expired token.** Only the backend has a fresh one: when the submitted outcome has
   `type: "expired_token"` (`failed` says `expiredToken`), it hands one back, for example by
   patching `kyc.token` in its answer, and the flow starts again with it by itself.
