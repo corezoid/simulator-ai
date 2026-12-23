@@ -3,9 +3,9 @@
 ## [Unreleased]
 
 - CDU v2 reference regenerated from the current sim-api and UI kit contracts. `AvatarGroup` takes a `Tooltip` around an
-  `Avatar`, `CreateSmartForm` starts from the Market template `smart-form-basic`, and the `Market` block has a purpose
-  line. The protocol document now covers `$language` and `$env`, and says how `$locale` picks a language (`?lang=`,
-  the English fallback). No tool or skill changes.
+  `Avatar`, the `CreateSmartForm` example preselects the Market template `smart-form-basic` (the default stays
+  `empty`), and the `Market` block has a purpose line. The protocol document now covers `$language` and `$env`, and
+  says how `$locale` picks a language (`?lang=`, the English fallback). No tool or skill changes.
 
 - New skill `simulator-ai-market-prepare` (CE-16500): gets a Smart Form or graph ready to be published as a Market
   template. It checks what the template would carry (resources, literal ids, balances, personal data and secrets, links
