@@ -74,7 +74,8 @@ All are actors of the Events form; roles (executor, approver, signer) are access
 | `moderator` | `[{"value": <SuperAdmin user id>, "title", "type": "user"}]` | Meeting hosts (SA ids, not workspace user ids) |
 | `recurrence` | `{"freq": "daily"|"weekly"|"monthly"|"yearly", "interval", "byDay", "byMonthDay", "bySetPos", "byDayOfWeek", "until", "count", "timezone"}` | Repeat rule; sim-api expands it and fills `timezone` |
 | `agenda` | `{"list": [{"id", "title", "description", "users": [...]}], "planTime"}` | Meeting agenda (`meet/agenda/*`) |
-| `channel`, `smartTags`, `disableCallbackSoundUsers`, `autoCollapseOnEntry` | form fields | Channel, smart tags, users whose call sound is muted, collapse on entry |
+| `channel`, `smartTags`, `autoCollapseOnEntry` | form fields | Channel, smart tags, collapse on entry |
+| `disableCallbackSoundUsers` | `[<userId>, …]`, plain numbers | People and groups whose notifications of a scheduled meeting (`scheduleMeeting`) are off: the reminder, "meeting started", the auto-call and a call to several people; a call to one person still goes through. Ids are the `userId` of access rules (`id` in `users_search` and `groups_list`), not SuperAdmin ids. A group in the list only stops reaching its members: one who also has their own rule, or is in another group with access, is still notified. Do not write the usual `select` shape: an entry with `"type": "workspaceMembers"` is skipped |
 
 Disagreements: the form types `recurrence` and `agenda` as text, every writer stores objects; a
 ui-kit comment calls `recurrence` inert while sim-api expands it. `allDay` is not stored.
