@@ -94,7 +94,14 @@ func allLayerPages[T any](ctx context.Context, c *Client, method, kind string, q
 		}
 		q.Cursor = next
 	}
-	return nil, fmt.Errorf("layer has more than %d %s placements", maxLayerPages*layerPage, kind)
+	return nil, layerTooLargeError{kind}
+}
+
+// layerTooLargeError tells that a layer has more placements of a kind than a whole-layer read takes.
+type layerTooLargeError struct{ kind string }
+
+func (e layerTooLargeError) Error() string {
+	return fmt.Sprintf("layer has more than %d %s placements", maxLayerPages*layerPage, e.kind)
 }
 
 // listWire is a public method's {list: [...]} page.

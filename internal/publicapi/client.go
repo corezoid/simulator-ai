@@ -238,6 +238,14 @@ var keptReasons = map[string]bool{
 	"methodNotFound":         true,
 	"formEditConflict":       true,
 	"ledgerWrongAPI":         true,
+	// Ledger routing by account name (CE-16610): a transfer across names on different backends, and
+	// account_name/backend/update's refusals (reasonParams says which names, writers or how long).
+	"ledgerMixedBackends":     true,
+	"ledgerWorkspaceNotMixed": true,
+	"ledgerSystemAccount":     true,
+	"ledgerNotReady":          true,
+	"ledgerGroupIncomplete":   true,
+	"ledgerBusy":              true,
 	// A group layout's plan is stale (the layer changed: nothing written), or another layout of the
 	// layer is being written (retry).
 	"layoutPlanConflict": true,

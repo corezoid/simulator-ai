@@ -35,6 +35,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `account_formula_preview` | `console-full` |  |
 | `account_formula_set` |  | `console-full` |
 | `account_get` | `console-full` |  |
+| `account_name_backend_update` |  | `console-full` |
 | `account_name_create` |  | `console-full` |
 | `account_name_get` | `console-full` |  |
 | `account_name_update` |  | `console-full` |
@@ -128,6 +129,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `entity_context_get` | `console-full` |  |
 | `flowchart_blocks_list` | `console`, `console-full` |  |
 | `flowchart_blocks_search` | `graph-read`, `graph-create` |  |
+| `flowchart_check` | `console-full` |  |
 | `flowchart_layout` | `console`, `console-full` |  |
 | `form_account_create` |  | `console`, `console-full` |
 | `form_account_delete` |  | `console-full` |
@@ -209,6 +211,16 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `long_task_list` | `console-full` |  |
 | `long_task_message` |  | `console-full` |
 | `long_task_prepare` |  | `console-full` |
+| `market_access_get` | `console-full` |  |
+| `market_categories_list` | `console-full` |  |
+| `market_install` |  | `console-full` |
+| `market_install_preview` | `console-full` |  |
+| `market_installed_list` | `console-full` |  |
+| `market_rate` |  | `console-full` |
+| `market_template_get` | `console-full` |  |
+| `market_templates_count` | `console-full` |  |
+| `market_templates_list` | `console-full` |  |
+| `market_upgrade` |  | `console-full` |
 | `meet_transcription_list` | `console-full` |  |
 | `memory_get` | `console-full` |  |
 | `memory_save` |  | `console-full` |

@@ -25,9 +25,9 @@ answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` 
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
+engines, the group layout `layer_layout` / `layer_layout_revert`), flowchart (`flowchart_check` and the layer reads it goes with), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
 the sharing tools a trigger's delivery needs), people, files, meetings,
-jobs (with the Smart Form resources, release archive and install tools), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
+jobs (with the Smart Form resources, release archive and install tools and the Market's `market_*`), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
 `ontology_apply` is in graph (the plain catalog's budget has no room for it), saved views in forms (and charts),
 the person's memory (`memory_get`, `memory_save`) in core. The knowledge-base reads are in knowledge, and
@@ -67,6 +67,9 @@ them on the hierarchy and other links first, so an outgoing money group it cut (
 again alone (`edgeTypeIds: [that type]`, in the same kind of batches, at most 300 such reads). A full answer
 stays within 256 KiB: past it the deepest actors, then the smallest transfers, then the deepest balances are left out,
 each with a note.
+
+`flowchart_check` reads every placement and edge of a layer (at most 20000 of each) and, for block ids that are not the
+platform's own, their titles in the workspace's catalog, then judges them in the plugin ([the rules and the answer](flowchart-check.md)).
 
 Money edges are refused by every edge write (`edge_create`, `edges_create`, `graph_build` by type name;
 `edge_endpoints_update`, and `edge_update` with `linkedActorId` or `hole`, by the edge's type through `ontology/get`).
@@ -170,7 +173,10 @@ refs `gb:<operationId>:<index>` and a repeated call answers the same actors (`ac
 (existing actors and sources), `edge_type/get`, non-atomic `batch`es of `actor/by-ref/get` (the operation's own
 actors), `actor/search/list` (same title) and `actor/filter/list` (`queryData {"$or": [{"aliases": {"$all":
 [name]}}]}`), `account_name/list`, `account_currency/list`, `account_actor/get`, `account_form/list`, and — when the
-patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode (a stand without it answers `unknown`);
+patch posts — `ontology/get {fields: ["ledgerWrite"]}` for the ledger mode `simapi|legacy|mixed` (a stand without it
+answers `unknown`; `mixed`: each account name is posted by its own API, its `ledgerBackend` from `account_name/list`
+(platform names left out), and the dry run marks `skipped` what a name on the legacy API stops — every transaction (one
+atom) when a transaction has one, else the first transfer with one and those after it — with the name in its `detail`);
 with a layer and transfers, `actor/get` of the layer's `data.accounts`. **Apply:** with a layer, `graph/layer/actors/list` once; one atomic
 `batch` of `actor/create` (ref `gb:<operationId>:<key>`), `graph/layer/actors/manage` (nodes, then edges by
 `$<item>.nodes.<n>.laId`), `edge/create` (`forceDirection`) and `account_actor/create` (`ignoreIfExist`), at most 100
@@ -185,12 +191,15 @@ its own takes the hold's (the date a posted hold keeps, told in `detail` when th
 an earlier posted hold's legs are not read back; else the patch's); without it sim-api dates the leg at posting time. A posting found by its ref keeps the date it was posted with (`transaction/by-ref/get`'s
 `originalDate`, `transfer/by-ref/get` `with: ["legs"]`, its own legs by ref): the answer shows the kept one when a date
 was set, and a repeat asking another date says so in `detail`. With a layer
-and transfers (not on a legacy ledger), one `actor/update` of the layer adds the transfers' account pairs to its
+and transfers (not on a legacy ledger; after a refusal in a mixed one, only the transfers posted or found posted
+before it), one `actor/update` of the layer adds the transfers' account pairs to its
 `data.accounts` after the ones it has (as `layer_settings_update` writes them, the old `accountName`/`currency` keys
 cleared, at most 32): the Graph Editor draws transfers only for the pairs a layer names.
 
 **Result:** `done`, `actors [{key, status create|created|exists|existing, actorId, candidates}]`, `edges`, `accounts`,
-`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|unknown`,
+`postings [{key, kind, status plan|posted|exists|skipped|failed, ref, originalDate, id}]`, `ledger simapi|legacy|mixed|unknown`
+(an apply says `mixed` when a posting of the patch was refused with `ledgerWrongAPI` or `ledgerMixedBackends` in a mixed
+workspace: phase b stops there, the rest `skipped`),
 `layerAccounts` (the pairs added to the layer, or on a dry run to add),
 `bulk`, `warnings`, `summary`. Problems (all of them) come back as one error before any write. The data key
 `aliases` (a list of strings) holds an actor's other names; it is not a template field and not in full-text search.
@@ -446,8 +455,8 @@ agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-a
 **Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
 clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
 default? (a string, a bool or option ids, by type), required? (a typed question: true unless the manifest says false)}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
-template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
-entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
+template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, rough,
+entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, budgetLeftUsd? (what the person's AI budget has left; 0 is spent, absent is no limit or unknown), expiresAt,
 estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
 usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel, params?}` (a cancel a worker still has to carry out answers the
@@ -575,6 +584,34 @@ The archive is uploaded with `graph_file_upload` (its `fileName` is the storage 
 is followed with `task_get`. `corezoid_project_get` and `corezoid_project_bind` also answer `embeddable` and, when it is
 false, `embedBlockedBy` (`xFrameOptions`, `frameAncestors` or `unreachable`): whether the Corezoid admin may be shown in
 an iframe on the stand. The release list and rollback answer each release's `archive` as the backend writes it.
+
+## Graph templates Market
+
+The Market is the stand's catalog of ready-made Smart Forms and graphs (sim-api CE-16500), browsed from the
+workspace in the *Market* section of the platform. Its consumer side is public: these console-full tools (group `jobs`) are one
+public method each, pinned by `contracts/market-openrpc.json` (`gen-graph-contract -profile market`;
+`market-source.json` names the sim-api revision). Publishing a template stays in the platform and has no tool.
+
+| Tool | Public method | Kind |
+| --- | --- | --- |
+| `market_access_get` | `market/access/get` | read: `state` (`notConfigured`: no Market, every other tool is refused with `marketNotConfigured`), `canInstall`, the browsable `sources` |
+| `market_categories_list` | `market/category/list` | read: categories with the number of visible templates |
+| `market_templates_list` | `market/template/list` | read: one page of template cards (filters `categoryId`, `kind`, `contains`, `query`; `sort`; `cursor`) |
+| `market_templates_count` | `market/template/count` | read: the count for the same filter, capped by `cap` |
+| `market_template_get` | `market/template/get` | read: one template with its versions, contents, requirements and statistics |
+| `market_installed_list` | `market/installed/list` | read: the copies installed in the workspace, with their template, version and rating |
+| `market_install_preview` | `market/template/install/preview` | read: what an install (or, with `actorId`, an update) would create and what exists already |
+| `market_install` | `market/template/install` | write: an import task creating a new root Smart Form or graph (`appRef`, `title`); `members` per existing item, `authorize` never implied |
+| `market_upgrade` | `market/template/upgrade` | write, destructive: an import task replacing a Smart Form copy's pages by another version (`dataPolicy` required); graph copies are refused |
+| `market_rate` | `market/template/rate` | write, idempotent: 1-5 stars, by the person who installed the copy only |
+
+Installs and updates are followed with `task_get`. Ratings and install counts are kept by the Market itself; the
+tools only pass them through. `authorize` takes Smart Form refs in the archive (the preview's `root.ref` and its
+`kind: smartForm` items), never the new `appRef`. Only a signed-in person uses the Market: with an API key
+`market_access_get` answers empty `sources`, the lists answer empty and installs are refused (`marketPersonsOnly`).
+In the AI Console the router selects `jobs` for a Market request from sim-api CE-16500 M6 on. Skills: `simulator-ai-market`
+(find, install, update, rate) and `simulator-ai-market-prepare` (for publishers: check a Smart Form or graph, release it and
+write the card's texts; the person publishes in the platform).
 
 ## Flowchart workflow
 

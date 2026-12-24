@@ -155,10 +155,12 @@ func sideOf(side string) string {
 	return "credit on"
 }
 
-// refused marks the postings a ledger write did not make; a legacy ledger stops phase b quietly.
+// refused marks the postings a ledger write did not make; a legacy ledger stops phase b quietly,
+// and so does, in a mixed one, a name the legacy API posts (alone: ledgerWrongAPI; beside a name of
+// this API: ledgerMixedBackends — never split to get round it).
 func (r *ledgerRun) refused(err error, pending []int) error {
 	var api *APIError
-	if asAPI(err, &api) && api.Reason == "ledgerWrongAPI" {
+	if asAPI(err, &api) && (api.Reason == "ledgerWrongAPI" || api.Reason == "ledgerMixedBackends") {
 		return errLegacyLedger
 	}
 	for _, i := range pending {

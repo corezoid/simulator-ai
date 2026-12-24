@@ -1,0 +1,1889 @@
+{
+  "methods": [
+    {
+      "name": "market/access/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "canInstall": {
+              "type": "boolean",
+              "description": "The caller holds the import permission in accId"
+            },
+            "local": {
+              "type": "object",
+              "properties": {
+                "canPublish": {
+                  "type": "boolean",
+                  "description": "The caller has Modify on the Market graph; always false outside the market workspace"
+                },
+                "graphId": {
+                  "type": "string",
+                  "description": "The Market graph actor; only when canPublish"
+                },
+                "isMarketWorkspace": {
+                  "type": "boolean",
+                  "description": "accId is the market workspace"
+                },
+                "overviewLayerId": {
+                  "type": "string",
+                  "description": "The Overview layer with the charts; only when canPublish"
+                }
+              },
+              "description": "This environment's own Market; absent when it has none"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "local or the name of a linked environment"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Display name of the catalog"
+                  }
+                }
+              },
+              "description": "Catalogs the caller can browse: local first, then the linked environments; empty for API keys, guests and public links"
+            },
+            "state": {
+              "type": "string",
+              "description": "State of this environment's own Market: notConfigured, settingUp, ready or ledgerOff"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/category/list",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string",
+                    "description": "Color"
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Description"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Category id: the id of its layer actor"
+                  },
+                  "picture": {
+                    "type": "string",
+                    "description": "Picture: a storage file name"
+                  },
+                  "templates": {
+                    "type": "integer",
+                    "description": "Templates of this category the caller can see"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title"
+                  }
+                }
+              },
+              "description": "Categories, at most 100; a category with no template the caller can see is omitted (publishers get it)"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/template/list",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "categoryId",
+          "schema": {
+            "type": "string",
+            "description": "Only templates placed on this category layer",
+            "maxLength": 36,
+            "x-validation-rules": [
+              "max=36"
+            ]
+          }
+        },
+        {
+          "name": "kind",
+          "schema": {
+            "type": "string",
+            "description": "Only templates of this kind: smartForm or graph",
+            "enum": [
+              "smartForm",
+              "graph"
+            ],
+            "x-validation-rules": [
+              "oneof=smartForm graph"
+            ]
+          }
+        },
+        {
+          "name": "contains",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only templates that contain every listed kind: accountTemplates, actors, graphs, smartForms, processes",
+            "x-validation-rules": [
+              "max=5",
+              "dive",
+              "oneof=accountTemplates actors graphs smartForms processes"
+            ]
+          }
+        },
+        {
+          "name": "query",
+          "schema": {
+            "type": "string",
+            "description": "Case-insensitive substring of title, summary, publisher, tags or ref",
+            "maxLength": 120,
+            "x-validation-rules": [
+              "max=120"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "schema": {
+            "type": "string",
+            "description": "published (default) or draft; draft is honored for Market publishers only",
+            "enum": [
+              "published",
+              "draft"
+            ],
+            "x-validation-rules": [
+              "oneof=published draft"
+            ]
+          }
+        },
+        {
+          "name": "sort",
+          "schema": {
+            "type": "string",
+            "description": "popular (default), trending, topRated or new",
+            "enum": [
+              "popular",
+              "trending",
+              "topRated",
+              "new"
+            ],
+            "x-validation-rules": [
+              "oneof=popular trending topRated new"
+            ]
+          }
+        },
+        {
+          "name": "limit",
+          "schema": {
+            "type": "integer",
+            "description": "Page size, default 24",
+            "minimum": 1,
+            "maximum": 60,
+            "x-validation-rules": [
+              "min=1",
+              "max=60"
+            ]
+          }
+        },
+        {
+          "name": "cursor",
+          "schema": {
+            "type": "string",
+            "description": "nextCursor of the previous page",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "hasMore": {
+              "type": "boolean",
+              "description": "Another page follows"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of the category layers the template is placed on"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "The template actor's color: the avatar's ground when it has no picture"
+                  },
+                  "counts": {
+                    "type": "object",
+                    "properties": {
+                      "accountTemplates": {
+                        "type": "integer",
+                        "description": "Account templates in the archive"
+                      },
+                      "actors": {
+                        "type": "integer",
+                        "description": "Actors in the archive"
+                      },
+                      "graphs": {
+                        "type": "integer",
+                        "description": "Graphs in the archive"
+                      },
+                      "processes": {
+                        "type": "integer",
+                        "description": "Corezoid processes in the archive"
+                      },
+                      "smartForms": {
+                        "type": "integer",
+                        "description": "Smart Forms in the archive"
+                      }
+                    },
+                    "description": "What the current version contains"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "What the template installs: smartForm or graph"
+                  },
+                  "picture": {
+                    "type": "string",
+                    "description": "The template actor's picture: a storage file name; the card's image, drawn by the actor-avatar rule"
+                  },
+                  "publishedAt": {
+                    "type": "integer",
+                    "description": "First publish, unix seconds"
+                  },
+                  "publisher": {
+                    "type": "string",
+                    "description": "Display name of the publisher"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Template ref: ^[a-z0-9][a-z0-9-]{3,62}[a-z0-9]$"
+                  },
+                  "stats": {
+                    "type": "object",
+                    "properties": {
+                      "installs": {
+                        "type": "integer",
+                        "description": "Successful installs, all time"
+                      },
+                      "rating": {
+                        "type": "number",
+                        "description": "Average rating, one decimal; absent when ratings is 0"
+                      },
+                      "ratings": {
+                        "type": "integer",
+                        "description": "Number of ratings"
+                      }
+                    },
+                    "description": "Statistics; absent in state ledgerOff and for a linked environment that sent none"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "published; draft only for Market publishers"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "description": "One line for the card, at most 160 characters"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title"
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "description": "Last version, unix seconds"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "Current version, MAJOR.MINOR.PATCH"
+                  }
+                }
+              },
+              "description": "One page of templates"
+            },
+            "nextCursor": {
+              "type": "string",
+              "description": "Pass as cursor for the next page"
+            },
+            "state": {
+              "type": "string",
+              "description": "settingUp or ledgerOff; absent when the Market is ready"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/template/count",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "categoryId",
+          "schema": {
+            "type": "string",
+            "description": "Only templates placed on this category layer",
+            "maxLength": 36,
+            "x-validation-rules": [
+              "max=36"
+            ]
+          }
+        },
+        {
+          "name": "kind",
+          "schema": {
+            "type": "string",
+            "description": "Only templates of this kind: smartForm or graph",
+            "enum": [
+              "smartForm",
+              "graph"
+            ],
+            "x-validation-rules": [
+              "oneof=smartForm graph"
+            ]
+          }
+        },
+        {
+          "name": "contains",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only templates that contain every listed kind: accountTemplates, actors, graphs, smartForms, processes",
+            "x-validation-rules": [
+              "max=5",
+              "dive",
+              "oneof=accountTemplates actors graphs smartForms processes"
+            ]
+          }
+        },
+        {
+          "name": "query",
+          "schema": {
+            "type": "string",
+            "description": "Case-insensitive substring of title, summary, publisher, tags or ref",
+            "maxLength": 120,
+            "x-validation-rules": [
+              "max=120"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "schema": {
+            "type": "string",
+            "description": "published (default) or draft; draft is honored for Market publishers only",
+            "enum": [
+              "published",
+              "draft"
+            ],
+            "x-validation-rules": [
+              "oneof=published draft"
+            ]
+          }
+        },
+        {
+          "name": "cap",
+          "schema": {
+            "type": "integer",
+            "description": "Stop counting at this number",
+            "minimum": 1,
+            "maximum": 1000,
+            "x-validation-rules": [
+              "min=1",
+              "max=1000"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "capped": {
+              "type": "boolean",
+              "description": "cap was set and more templates match"
+            },
+            "count": {
+              "type": "integer",
+              "description": "Templates that match; cap when capped"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/template/get",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "ref",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Template ref",
+            "minLength": 5,
+            "maxLength": 64,
+            "x-validation-rules": [
+              "required",
+              "min=5",
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "version",
+          "schema": {
+            "type": "string",
+            "description": "Version whose contents to return; default the current one",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Ids of the category layers the template is placed on"
+            },
+            "color": {
+              "type": "string",
+              "description": "The template actor's color: the avatar's ground when it has no picture"
+            },
+            "contents": {
+              "type": "object",
+              "properties": {
+                "accountTemplates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "Ref in the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title in the archive"
+                      }
+                    }
+                  },
+                  "description": "Account templates of the archive"
+                },
+                "actors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "actors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "ref": {
+                              "type": "string",
+                              "description": "Ref in the archive"
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "Title in the archive"
+                            }
+                          }
+                        },
+                        "description": "The first actors by name"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "description": "All actors of the group in the archive"
+                      },
+                      "form": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string",
+                            "description": "Ref in the archive"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Title in the archive"
+                          }
+                        },
+                        "description": "The account template the actors belong to"
+                      }
+                    }
+                  },
+                  "description": "Actors of the archive, grouped by account template"
+                },
+                "graphs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Id inside the archive; the graphId of market/template/layer/get"
+                      },
+                      "layers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "Id inside the archive; the layerId of market/template/layer/get"
+                            },
+                            "nodes": {
+                              "type": "integer",
+                              "description": "Placements on the layer"
+                            },
+                            "ref": {
+                              "type": "string",
+                              "description": "Ref in the archive"
+                            },
+                            "title": {
+                              "type": "string",
+                              "description": "Title in the archive"
+                            }
+                          }
+                        },
+                        "description": "Layers of the graph"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "description": "Ref in the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title in the archive"
+                      }
+                    }
+                  },
+                  "description": "Graphs of the archive with their layers"
+                },
+                "processes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "Ref in the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title in the archive"
+                      }
+                    }
+                  },
+                  "description": "Corezoid processes of the archive"
+                },
+                "smartForms": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "pages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Page titles"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "description": "Ref in the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title in the archive"
+                      }
+                    }
+                  },
+                  "description": "Smart Forms of the archive with their pages"
+                },
+                "truncated": {
+                  "type": "object",
+                  "properties": {
+                    "accountTemplates": {
+                      "type": "integer",
+                      "description": "Account templates in the archive"
+                    },
+                    "actors": {
+                      "type": "integer",
+                      "description": "Actors in the archive"
+                    },
+                    "graphs": {
+                      "type": "integer",
+                      "description": "Graphs in the archive"
+                    },
+                    "processes": {
+                      "type": "integer",
+                      "description": "Corezoid processes in the archive"
+                    },
+                    "smartForms": {
+                      "type": "integer",
+                      "description": "Smart Forms in the archive"
+                    }
+                  },
+                  "description": "How many entries of each kind were dropped to stay within 500; absent when nothing was"
+                }
+              },
+              "description": "Named contents of the requested version"
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "accountTemplates": {
+                  "type": "integer",
+                  "description": "Account templates in the archive"
+                },
+                "actors": {
+                  "type": "integer",
+                  "description": "Actors in the archive"
+                },
+                "graphs": {
+                  "type": "integer",
+                  "description": "Graphs in the archive"
+                },
+                "processes": {
+                  "type": "integer",
+                  "description": "Corezoid processes in the archive"
+                },
+                "smartForms": {
+                  "type": "integer",
+                  "description": "Smart Forms in the archive"
+                }
+              },
+              "description": "What the current version contains"
+            },
+            "description": {
+              "type": "string",
+              "description": "Description, Markdown"
+            },
+            "detail": {
+              "type": "object",
+              "properties": {
+                "activeInstalls": {
+                  "type": "integer",
+                  "description": "Copies installed and not deleted"
+                },
+                "downloads": {
+                  "type": "integer",
+                  "description": "Downloads by linked environments; Market publishers only"
+                },
+                "failedInstalls": {
+                  "type": "integer",
+                  "description": "Failed installs; Market publishers only"
+                },
+                "stars": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "Number of 1★ … 5★ ratings"
+                },
+                "workspaces": {
+                  "type": "integer",
+                  "description": "Workspaces that installed the template"
+                }
+              },
+              "description": "Statistics; absent in state ledgerOff"
+            },
+            "kind": {
+              "type": "string",
+              "description": "What the template installs: smartForm or graph"
+            },
+            "manage": {
+              "type": "object",
+              "properties": {
+                "linked": {
+                  "type": "boolean",
+                  "description": "Also offered to linked environments"
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "actorId": {
+                      "type": "string",
+                      "description": "The source Smart Form root or graph actor in the market workspace"
+                    },
+                    "file": {
+                      "type": "string",
+                      "description": "graph-installer file ref; kind graphInstaller only"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "release, export, graphInstaller or embedded"
+                    },
+                    "release": {
+                      "type": "integer",
+                      "description": "Release number; kind release only"
+                    }
+                  },
+                  "description": "Where the current version was built from"
+                },
+                "sourceAhead": {
+                  "type": "boolean",
+                  "description": "The source Smart Form has a release newer than the published one"
+                },
+                "templateId": {
+                  "type": "string",
+                  "description": "Template actor id, to open it in the graph editor"
+                },
+                "visibility": {
+                  "type": "string",
+                  "description": "selected or everyone"
+                },
+                "workspaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Workspaces that see the template when visibility is selected"
+                }
+              },
+              "description": "What a publisher manages; Market publishers only"
+            },
+            "picture": {
+              "type": "string",
+              "description": "The template actor's picture: a storage file name; the card's image, drawn by the actor-avatar rule"
+            },
+            "publishedAt": {
+              "type": "integer",
+              "description": "First publish, unix seconds"
+            },
+            "publisher": {
+              "type": "string",
+              "description": "Display name of the publisher"
+            },
+            "ref": {
+              "type": "string",
+              "description": "Template ref: ^[a-z0-9][a-z0-9-]{3,62}[a-z0-9]$"
+            },
+            "relations": {
+              "type": "object",
+              "properties": {
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "Template ref"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title; absent when the caller may not see that template"
+                      },
+                      "visible": {
+                        "type": "boolean",
+                        "description": "The caller may see that template"
+                      }
+                    }
+                  },
+                  "description": "Templates this one requires"
+                },
+                "worksWith": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "Template ref"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Title; absent when the caller may not see that template"
+                      },
+                      "visible": {
+                        "type": "boolean",
+                        "description": "The caller may see that template"
+                      }
+                    }
+                  },
+                  "description": "Templates this one works with"
+                }
+              },
+              "description": "Templates this one requires or works with"
+            },
+            "requires": {
+              "type": "object",
+              "properties": {
+                "accounts": {
+                  "type": "string",
+                  "description": "What the archive carries of accounts: structure or balances"
+                },
+                "corezoid": {
+                  "type": "boolean",
+                  "description": "The archive carries Corezoid processes"
+                },
+                "formatVersion": {
+                  "type": "integer",
+                  "description": "Archive format version from the manifest"
+                },
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Refs of templates this one requires (market-requires edges, denormalised by reconcile)"
+                }
+              },
+              "description": "What the version needs"
+            },
+            "screenshots": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Screenshots: attachment file names"
+            },
+            "stats": {
+              "type": "object",
+              "properties": {
+                "installs": {
+                  "type": "integer",
+                  "description": "Successful installs, all time"
+                },
+                "rating": {
+                  "type": "number",
+                  "description": "Average rating, one decimal; absent when ratings is 0"
+                },
+                "ratings": {
+                  "type": "integer",
+                  "description": "Number of ratings"
+                }
+              },
+              "description": "Statistics; absent in state ledgerOff and for a linked environment that sent none"
+            },
+            "status": {
+              "type": "string",
+              "description": "published; draft only for Market publishers"
+            },
+            "summary": {
+              "type": "string",
+              "description": "One line for the card, at most 160 characters"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Search tags"
+            },
+            "title": {
+              "type": "string",
+              "description": "Title"
+            },
+            "updatedAt": {
+              "type": "integer",
+              "description": "Last version, unix seconds"
+            },
+            "version": {
+              "type": "string",
+              "description": "Current version, MAJOR.MINOR.PATCH"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "changelog": {
+                    "type": "string",
+                    "description": "What changed, Markdown"
+                  },
+                  "publishedAt": {
+                    "type": "integer",
+                    "description": "Publish time, unix seconds"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "description": "Archive size in bytes"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "active or yanked"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "MAJOR.MINOR.PATCH"
+                  }
+                }
+              },
+              "description": "Versions, newest first, at most 50"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/installed/list",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "actorId": {
+                    "type": "string",
+                    "description": "Root actor of the installed copy"
+                  },
+                  "installedAt": {
+                    "type": "integer",
+                    "description": "When the copy was installed, unix seconds"
+                  },
+                  "installedBy": {
+                    "type": "integer",
+                    "description": "User id of the installer in the installing environment"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "smartForm or graph"
+                  },
+                  "rating": {
+                    "type": "integer",
+                    "description": "1..5: the last rating the server accepted for this copy; absent before the first"
+                  },
+                  "source": {
+                    "type": "string",
+                    "description": "local, or the name of the linked environment the template came from"
+                  },
+                  "templateRef": {
+                    "type": "string",
+                    "description": "Ref of the template in its Market"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title of the root actor"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "Installed version; rewritten on a successful upgrade"
+                  }
+                }
+              },
+              "description": "Installed copies the caller can view, newest first, at most 500"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/template/install/preview",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "ref",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Template ref",
+            "minLength": 5,
+            "maxLength": 64,
+            "x-validation-rules": [
+              "required",
+              "min=5",
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "version",
+          "schema": {
+            "type": "string",
+            "description": "Version; default the current one",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "schema": {
+            "type": "string",
+            "description": "An installed copy to upgrade: the result then says whether the archive's root is that copy",
+            "maxLength": 36,
+            "x-validation-rules": [
+              "max=36"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "accounts": {
+              "type": "string",
+              "description": "What the archive carries of accounts: structure, balances or transactions"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "cduVersion": {
+                    "type": "integer",
+                    "description": "1 or 2; only 2 installs from an archive"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Ref in the archive"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title in the archive"
+                  }
+                }
+              },
+              "description": "Several roots: pass one as rootRef; nothing else is filled"
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "actors": {
+                  "type": "integer",
+                  "description": "Actors in the archive"
+                },
+                "graphs": {
+                  "type": "integer",
+                  "description": "Graphs in the archive"
+                },
+                "layers": {
+                  "type": "integer",
+                  "description": "Layers in the archive"
+                },
+                "processes": {
+                  "type": "integer",
+                  "description": "Corezoid projects in the archive"
+                },
+                "smartForms": {
+                  "type": "integer",
+                  "description": "Smart Forms in the archive"
+                },
+                "templates": {
+                  "type": "integer",
+                  "description": "Account templates in the archive"
+                }
+              },
+              "description": "What the archive holds"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "defaultStrategy": {
+                    "type": "string",
+                    "description": "What an install does by default when it exists here: reuse, replace or error"
+                  },
+                  "existing": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Id of the entity of the same ref here"
+                      },
+                      "noAccess": {
+                        "type": "boolean",
+                        "description": "It exists here but the caller cannot view it"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Its title; absent without View on it"
+                      }
+                    },
+                    "description": "The entity of the same ref in this workspace, if any"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Id inside the archive"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "description": "form, graph, smartForm or actor: an actor's formId against the archive's Graphs and Scripts system forms (actor also when a member's actor is not in the archive)"
+                  },
+                  "memberKey": {
+                    "type": "string",
+                    "description": "Member key in the root's resources file"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "description": "Ref inside the archive"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "Member role in the root's resources file: accountTemplate or actors (what an actor is, is kind); absent for a Smart Form nested deeper"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Title inside the archive"
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "form or actor"
+                  }
+                }
+              },
+              "description": "Members and nested Smart Forms, at most 500"
+            },
+            "kind": {
+              "type": "string",
+              "description": "smartForm or graph; for graph, root is the graph actor (cduVersion 0)"
+            },
+            "release": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "The release's description (what changed)"
+                },
+                "releaseNumber": {
+                  "type": "integer",
+                  "description": "Number of the release the archive was built from"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The release's title (its version label)"
+                }
+              },
+              "description": "The release the archive was built from (a release archive only)"
+            },
+            "requires": {
+              "type": "object",
+              "properties": {
+                "corezoid": {
+                  "type": "boolean",
+                  "description": "A Smart Form of the archive runs Corezoid processes: the install creates projects for them"
+                },
+                "currencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "description": "Currency id inside the archive"
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Currency name"
+                      }
+                    }
+                  },
+                  "description": "Account currencies the archive carries; the install creates the ones this workspace lacks, by name"
+                }
+              },
+              "description": "What the install needs"
+            },
+            "root": {
+              "type": "object",
+              "properties": {
+                "cduVersion": {
+                  "type": "integer",
+                  "description": "1 or 2; only 2 installs from an archive"
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref in the archive"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Title in the archive"
+                }
+              },
+              "description": "The Smart Form an install creates (empty when candidates is set)"
+            },
+            "rootMatches": {
+              "type": "boolean",
+              "description": "With actorId: the archive's root is that Smart Form - the archive was built from it (same actor id), or its root carries that form's ref. An install gives the form a ref of its own, so a form installed under another ref does not match. False also when the form is missing or not viewable"
+            },
+            "size": {
+              "type": "integer",
+              "description": "Archive size in bytes"
+            },
+            "template": {
+              "type": "object",
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "description": "Template ref"
+                },
+                "version": {
+                  "type": "string",
+                  "description": "Version"
+                }
+              },
+              "description": "The template and the version previewed"
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "items stopped at 500"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.readonly"
+    },
+    {
+      "name": "market/template/install",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "type": "string",
+            "description": "local (default) or the name of a linked environment from market/access/get sources",
+            "maxLength": 64,
+            "x-validation-rules": [
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "ref",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Template ref",
+            "minLength": 5,
+            "maxLength": 64,
+            "x-validation-rules": [
+              "required",
+              "min=5",
+              "max=64"
+            ]
+          }
+        },
+        {
+          "name": "version",
+          "schema": {
+            "type": "string",
+            "description": "Version; default the current one. A yanked version is refused",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Id inside the archive",
+                  "maxLength": 64,
+                  "x-validation-rules": [
+                    "max=64"
+                  ]
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref inside the archive",
+                  "maxLength": 255,
+                  "x-validation-rules": [
+                    "max=255"
+                  ]
+                },
+                "strategy": {
+                  "type": "string",
+                  "description": "reuse keeps the entity found here by ref, replace imports a copy with a new ref, error fails the install when the ref is taken",
+                  "enum": [
+                    "reuse",
+                    "replace",
+                    "error"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=reuse replace error"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "form or actor",
+                  "enum": [
+                    "form",
+                    "actor"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=form actor"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "strategy"
+              ]
+            },
+            "description": "Strategy per entity of the archive that exists here by ref; absent entries take the member's default",
+            "x-validation-rules": [
+              "max=500",
+              "dive"
+            ]
+          }
+        },
+        {
+          "name": "authorize",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Refs (in the archive) of the Smart Forms whose Corezoid processes receive the installer's session JWT; empty: none",
+            "x-validation-rules": [
+              "max=50",
+              "dive",
+              "min=1",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "appRef",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Ref of the new root actor, unique among the workspace's Smart Forms: ^[0-9a-zA-Z_-]{5,255}$",
+            "minLength": 5,
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "min=5",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "title",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Title of the new root actor",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "required",
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "description",
+          "schema": {
+            "type": "string",
+            "description": "Description of the new root actor"
+          }
+        },
+        {
+          "name": "picture",
+          "schema": {
+            "type": "string",
+            "description": "Avatar: a storage file name from POST /api/2.0/rest/upload",
+            "maxLength": 255,
+            "x-validation-rules": [
+              "max=255"
+            ]
+          }
+        },
+        {
+          "name": "color",
+          "schema": {
+            "type": "string",
+            "description": "Actor color",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        },
+        {
+          "name": "sharedWith",
+          "schema": {
+            "type": "string",
+            "description": "Who may open the new copy (default userList: its access list)",
+            "enum": [
+              "userList",
+              "allWorkspaceUsers",
+              "allRegisteredUsers",
+              "anyone"
+            ],
+            "x-validation-rules": [
+              "oneof=userList allWorkspaceUsers allRegisteredUsers anyone"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Task id: wait on it with task/get or the asyncTask realtime frame"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Always import"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "created"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task title"
+                }
+              },
+              "description": "The import task; its details.actor is the installed root once completed"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "market/template/upgrade",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Root actor of the installed copy",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "version",
+          "schema": {
+            "type": "string",
+            "description": "Target version; default the current one",
+            "maxLength": 32,
+            "x-validation-rules": [
+              "max=32"
+            ]
+          }
+        },
+        {
+          "name": "members",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Id inside the archive",
+                  "maxLength": 64,
+                  "x-validation-rules": [
+                    "max=64"
+                  ]
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Ref inside the archive",
+                  "maxLength": 255,
+                  "x-validation-rules": [
+                    "max=255"
+                  ]
+                },
+                "strategy": {
+                  "type": "string",
+                  "description": "reuse, replace, error, or update (overwrite a reused template's fields)",
+                  "enum": [
+                    "reuse",
+                    "replace",
+                    "error",
+                    "update"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=reuse replace error update"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "form or actor",
+                  "enum": [
+                    "form",
+                    "actor"
+                  ],
+                  "x-validation-rules": [
+                    "required",
+                    "oneof=form actor"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "strategy"
+              ]
+            },
+            "description": "Strategy per entity of the archive; absent entries are reused by ref",
+            "x-validation-rules": [
+              "max=500",
+              "dive"
+            ]
+          }
+        },
+        {
+          "name": "dataPolicy",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "keep or overwrite: what update does to the data of reference actors (no default)",
+            "enum": [
+              "keep",
+              "overwrite"
+            ],
+            "x-validation-rules": [
+              "required",
+              "oneof=keep overwrite"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "description": "Task id: wait on it with task/get or the asyncTask realtime frame"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Always import"
+                },
+                "status": {
+                  "type": "string",
+                  "description": "created"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Task title"
+                }
+              },
+              "description": "The import task; its details.actor is the installed root once completed"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    },
+    {
+      "name": "market/template/rate",
+      "params": [
+        {
+          "name": "accId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Workspace identifier: always the caller's workspace, never the market workspace",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "actorId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Root actor of the installed copy",
+            "minLength": 1,
+            "x-validation-rules": [
+              "required",
+              "min=1"
+            ]
+          }
+        },
+        {
+          "name": "stars",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "description": "1 to 5",
+            "minimum": 1,
+            "maximum": 5,
+            "x-validation-rules": [
+              "required",
+              "min=1",
+              "max=5"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "rating": {
+              "type": "number",
+              "description": "Average rating of the template after this one, one decimal"
+            },
+            "ratings": {
+              "type": "integer",
+              "description": "Number of ratings of the template"
+            },
+            "stars": {
+              "type": "integer",
+              "description": "The rating now held for the copy"
+            }
+          }
+        }
+      },
+      "x-audience": "public",
+      "x-scope": "actors.management"
+    }
+  ]
+}

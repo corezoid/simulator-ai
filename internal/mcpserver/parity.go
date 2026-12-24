@@ -98,10 +98,14 @@ func addParity(s *server.MCPServer, c *publicapi.Client, tools []parityTool) {
 }
 
 // pinnedInputSchema is a parity tool's input schema: the method's params in the parity projection,
-// or, for the Smart Form resources, archive and install methods, in their own (contracts.Resources).
+// or, for the Smart Form resources, archive and install methods and the Market's consumer methods,
+// in their own (contracts.Resources, contracts.Market).
 func pinnedInputSchema(method string) (json.RawMessage, error) {
 	if contracts.IsResourcesMethod(method) {
 		return contracts.ResourcesInputSchema(method)
+	}
+	if contracts.IsMarketMethod(method) {
+		return contracts.MarketInputSchema(method)
 	}
 	return contracts.ParityInputSchema(method)
 }

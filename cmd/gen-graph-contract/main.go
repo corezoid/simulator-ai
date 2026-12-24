@@ -50,7 +50,7 @@ func projectNames(raw []byte, selectedNames []string) ([]byte, error) {
 }
 
 func main() {
-	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks, layout, layer-filter or resources")
+	profile := flag.String("profile", "read", "read, create, elements, layer-stats, reactions-read, dashboard, collapse, console-command, long-tasks, layout, layer-filter, resources or market")
 	input := flag.String("input", "", "reviewed local public OpenRPC artifact")
 	revision := flag.String("revision", "", "reviewed backend commit")
 	output := flag.String("output", "contracts/graph-openrpc.json", "projection destination")
@@ -85,6 +85,8 @@ func main() {
 		selected = layoutNames
 	} else if *profile == "resources" {
 		selected = resourcesNames
+	} else if *profile == "market" {
+		selected = marketNames
 	} else if *profile != "read" {
 		fail(fmt.Errorf("unsupported profile"))
 	}
@@ -122,3 +124,10 @@ var layerFilterNames = []string{"graph/layer/histogram/get", "graph/layer/filter
 // tools; contracts.ResourcesInputSchema checks the projection.
 var resourcesNames = []string{"application/resources/check", "application/resources/resolve", "application/resources/recreate",
 	"release/archive/get", "release/archive/retry", "application/install/preview", "application/install", "application/upgrade"}
+
+// marketNames are the public consumer methods of the graph templates Market behind the market_*
+// tools (sim-api CE-16500 M6): read the catalog, preview and install, upgrade a Smart Form copy, rate
+// one; contracts.MarketInputSchema checks the projection. Publishing stays internal to sim-api.
+var marketNames = []string{"market/access/get", "market/category/list", "market/template/list", "market/template/count",
+	"market/template/get", "market/installed/list", "market/template/install/preview", "market/template/install",
+	"market/template/upgrade", "market/template/rate"}

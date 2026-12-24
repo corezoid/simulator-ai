@@ -83,6 +83,14 @@
   "note": "CE-16378: exact actor pair and capped count; preserves dateBy. Only these methods are re-projected.",
   "source": "sim-api develop 640cb0546a45f0759033ed3a43be8ffce1b8c360 (CE-16378), internal/server/testdata/public-openrpc.json"
  },
+ "ledgerNameRouting": {
+  "source": "sim-api develop 948537d5 (CE-16610 ledger routing by account name: account_name/backend/update; pong/sim-api develop 1c56b623 + 948537d5), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "2b6456112d547910673c2419cf300bad6cb205bda512e7605a8edbc59ad35b36",
+  "methods": [
+   "account_name/backend/update"
+  ],
+  "note": "Only this method is projected from this document (no other projected param changed against develop f00c20be); force is pinned but account_name_backend_update does not declare it (input validation refuses it: sim-api lets only a person force a switch). The next whole-projection re-pin from develop drops this record."
+ },
  "memorySave": {
   "source": "sim-api develop 40e34c4d (actor/memory/save as a graph: relations by id or title, forgetAll), internal/server/testdata/public-openrpc.json",
   "documentSha256": "5834af889384bf9a534d2cbfe90065c858a659455dde1d6ded052d89c709b0e4",
@@ -91,7 +99,7 @@
   ],
   "note": "memory_save's server-side merge; only this method is projected from this document, the next whole-projection re-pin from develop drops this record."
  },
- "methods": 171,
+ "methods": 172,
  "note": "Each method comes from source unless a record below names it.",
  "pageRenderRefresh": {
   "source": "sim-api develop 0325ee48 (page/render refreshCatchUp: the default refresh scope of a Corezoid /get that declares no refreshOn), internal/server/testdata/public-openrpc.json",

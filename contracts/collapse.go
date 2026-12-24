@@ -17,15 +17,15 @@ var CollapseSource []byte
 
 // collapseParams is the exact param set of each collapse method this plugin was reviewed against.
 var collapseParams = map[string][]string{
-	"graph/layer/collapse/children":     {"accId", "actorId", "conditional", "exclude", "laId", "limit", "maxVisibleChildren", "offset", "q", "roots"},
+	"graph/layer/collapse/children":     {"accId", "actorId", "conditional", "exclude", "formId", "laId", "limit", "maxVisibleChildren", "offset", "q", "roots", "side"},
 	"graph/layer/collapse/count":        {"accId", "actorId", "condition", "laId"},
-	"graph/layer/collapse/resolve":      {"accId", "actorId", "conditional", "fanOpen", "fanShown", "maxVisibleChildren", "roots", "zone"},
+	"graph/layer/collapse/resolve":      {"accId", "actorId", "conditional", "fanByForm", "fanOpen", "fanOpenForms", "fanShown", "maxVisibleChildren", "roots", "zone"},
 	"graph/layer/collapse/state/get":    {"accId", "actorId"},
 	"graph/layer/collapse/state/update": {"accId", "actorId", "collapse", "conditional", "expand", "expandAll", "fanClose", "fanOpen", "fanReset"},
 }
 
 // collapseStateFields are the state/get result fields the tools read.
-var collapseStateFields = []string{"conditional", "default", "expanded", "fanOpen", "fanShown", "maxVisibleChildren", "roots"}
+var collapseStateFields = []string{"conditional", "default", "expanded", "fanOpen", "fanShown", "formFans", "maxVisibleChildren", "roots"}
 
 // layerIDSchema is the layer argument of every collapse tool; actorId is its backend name.
 var layerIDSchema = map[string]any{"type": "string", "minLength": 1, "maxLength": 255,
@@ -78,7 +78,9 @@ func CollapseSchemas() (get, count, update json.RawMessage, err error) {
 			"layerId": layerIDSchema,
 			"laId": map[string]any{"type": "integer", "minimum": 1,
 				"description": "A collapsed actor or a wide fan's parent (laId): also list the placements hidden under it, one page"},
-			"q":      map[string]any{"type": "string", "maxLength": 200, "description": "With laId of a fan: narrow its hidden children by title"},
+			"formId": map[string]any{"type": "integer", "minimum": 1, "description": "With laId of formFan: the template whose hidden neighbors to list"},
+			"side":   map[string]any{"type": "string", "enum": []string{"child", "parent"}, "description": "With formId: the group's side, child by default"},
+			"q":      map[string]any{"type": "string", "maxLength": 200, "description": "With laId of a fan or formFan: narrow its hidden children by title"},
 			"limit":  map[string]any{"type": "integer", "minimum": 1, "maximum": 50, "description": "Page size of the hidden list, 10 by default"},
 			"offset": map[string]any{"type": "integer", "minimum": 0},
 		}})

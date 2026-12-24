@@ -26,6 +26,10 @@ type KB struct {
 	SystemForms map[string]int64
 	// LegacyLedger refuses every ledger write as sim-api does for a workspace not in ledger_workspaces.
 	LegacyLedger bool
+	// MixedLedger answers ontology/get ledgerWrite mixed (each account name has its own backend);
+	// with LegacyLedger the names of the writes are on the legacy one, else LegacyNames (ids) are.
+	MixedLedger bool
+	LegacyNames map[string]bool
 	// NoTransferLegs answers transfer/by-ref/get without legs even when asked (a backend that
 	// does not know with: ["legs"]).
 	NoTransferLegs bool
@@ -147,7 +151,7 @@ var kbMethods = map[string]func(*Server, json.RawMessage) (any, *rpcError){
 	"actor/update":             (*Server).actorUpdate,
 	"actor/by-system_obj/get":  (*Server).systemActor,
 	"user/list":                (*Server).userList,
-	"account_name/list":        func(s *Server, p json.RawMessage) (any, *rpcError) { return dictionary(p, s.KB.Names) },
+	"account_name/list":        (*Server).accountNames,
 	"account_currency/list":    func(s *Server, p json.RawMessage) (any, *rpcError) { return dictionary(p, s.KB.Currencies) },
 	"account_form/list":        (*Server).formAccounts,
 	"account_actor/create":     (*Server).accountCreate,
@@ -161,7 +165,10 @@ var kbMethods = map[string]func(*Server, json.RawMessage) (any, *rpcError){
 	"access_rule/actor/list":   (*Server).twinRules,
 	"ontology/get": func(s *Server, _ json.RawMessage) (any, *rpcError) {
 		ledger := "simapi"
-		if s.LegacyLedger() {
+		switch {
+		case s.KB.MixedLedger:
+			ledger = "mixed"
+		case s.LegacyLedger():
 			ledger = "legacy"
 		}
 		return map[string]any{"version": "v1", "ledgerWrite": ledger, "hasMore": false}, nil
@@ -505,13 +512,13 @@ func (s *Server) post(legs []legIn, transfer, typ string) ([]any, *rpcError) {
 }
 
 func (s *Server) atomCreate(params json.RawMessage) (any, *rpcError) {
-	if s.LegacyLedger() {
-		return nil, wrongLedger()
-	}
 	var p struct {
 		Transactions []legIn `json:"transactions"`
 	}
 	_ = json.Unmarshal(params, &p)
+	if e := s.ledgerRefusal(p.Transactions); e != nil {
+		return nil, e
+	}
 	before := s.Ledger.clone()
 	list, err := s.post(p.Transactions, "", "completed")
 	if err != nil {
@@ -547,9 +554,6 @@ func (s *Server) transferByRef(params json.RawMessage) (any, *rpcError) {
 }
 
 func (s *Server) transferCreate(params json.RawMessage) (any, *rpcError) {
-	if s.LegacyLedger() {
-		return nil, wrongLedger()
-	}
 	var p struct {
 		Ref        string  `json:"ref"`
 		Type       string  `json:"type"`
@@ -558,6 +562,9 @@ func (s *Server) transferCreate(params json.RawMessage) (any, *rpcError) {
 		To         []legIn `json:"to"`
 	}
 	_ = json.Unmarshal(params, &p)
+	if e := s.ledgerRefusal(append(append([]legIn{}, p.From...), p.To...)); e != nil {
+		return nil, e
+	}
 	if len(p.From)+len(p.To) == 0 {
 		return nil, fail("invalidParams", "transfer must have 1..20 legs per side")
 	}

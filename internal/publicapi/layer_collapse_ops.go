@@ -59,9 +59,15 @@ func (c *Client) collapseTitles(ctx context.Context, view *CollapseView) error {
 			ids = append(ids, f.LaID)
 		}
 	}
+	if view.FormFan != nil && len(ids) < maxCollapseTitles && !slices.Contains(ids, view.FormFan.LaID) {
+		ids = append(ids, view.FormFan.LaID)
+	}
 	nodes, err := c.nodeTitles(ctx, view.LayerID, ids)
 	if err != nil {
 		return err
+	}
+	if view.FormFan != nil {
+		view.FormFan.Title = nodes[view.FormFan.LaID].title()
 	}
 	for i := range view.Folds {
 		view.Folds[i].Title = nodes[view.Folds[i].LaID].title()
@@ -75,10 +81,10 @@ func (c *Client) collapseTitles(ctx context.Context, view *CollapseView) error {
 // collapseUnder fills view.Under with one page of what hides under in.LaID: a fan's hidden children
 // (graph/layer/collapse/children, which pages and searches by title), or the placements a fold
 // hides, nearest root first as resolve reports them.
-func (c *Client) collapseUnder(ctx context.Context, view *CollapseView, in CollapseGetInput, resolved *collapseResolved, shown []CollapseFanShown) error {
+func (c *Client) collapseUnder(ctx context.Context, view *CollapseView, in CollapseGetInput, resolved *collapseResolved, state *collapseState) error {
 	if in.LaID == 0 {
-		if in.Q != "" || in.Limit != 0 || in.Offset != 0 {
-			return errors.New("q, limit and offset page the placements hidden under laId: name laId")
+		if in.Q != "" || in.Limit != 0 || in.Offset != 0 || in.FormID != 0 || in.Side != "" {
+			return errors.New("formId, side, q, limit and offset page the placements hidden under laId: name laId")
 		}
 		return nil
 	}
@@ -86,44 +92,34 @@ func (c *Client) collapseUnder(ctx context.Context, view *CollapseView, in Colla
 	if limit == 0 {
 		limit = 10
 	}
+	req := collapseChildrenRequest{AccID: c.workspace(), ActorID: view.LayerID, LaID: in.LaID, MaxVisibleChildren: view.MaxVisibleChildren,
+		Exclude: []int64{}, Q: strings.TrimSpace(in.Q), Limit: limit, Offset: in.Offset}
+	if view.FormFan != nil && view.FormFan.LaID == in.LaID && in.FormID != 0 {
+		req.CollapseFormGroup = CollapseFormGroup{FormID: in.FormID, Side: in.Side}
+		if in.Side == "" {
+			req.Side = "child"
+		}
+		if !slices.ContainsFunc(view.FormFan.Groups, func(g CollapseFormFanGroup) bool {
+			return g.CollapseFormGroup == req.CollapseFormGroup && !g.Opened
+		}) {
+			return fmt.Errorf("formId %d, side %s is not a folded group of formFan (see formFan.groups)", req.FormID, req.Side)
+		}
+		req.Exclude = nonNil(formFanState(state.FormFans, req.CollapseFormGroup).Shown)
+		return c.collapseFanChildren(ctx, view, req)
+	}
+	if in.FormID != 0 || in.Side != "" {
+		return errors.New("formId and side name a group of formFan: laId must be formFan.laId, with formId")
+	}
 	for _, f := range view.Fans {
 		if f.LaID != in.LaID || f.Opened {
 			continue
 		}
-		var exclude []int64
-		for _, s := range shown {
+		for _, s := range state.FanShown {
 			if s.LaID == in.LaID {
-				exclude = s.Children
+				req.Exclude = nonNil(s.Children)
 			}
 		}
-		page, err := call[collapseChildrenRequest, struct {
-			Items []struct {
-				LaID         int64 `json:"laId"`
-				AccessDenied bool  `json:"accessDenied"`
-				Actor        *struct {
-					ID    string  `json:"id"`
-					Title *string `json:"title"`
-				} `json:"actor"`
-			} `json:"items"`
-			HasMore bool `json:"hasMore"`
-		}](ctx, c, "graph/layer/collapse/children", collapseChildrenRequest{AccID: c.workspace(), ActorID: view.LayerID, LaID: in.LaID,
-			MaxVisibleChildren: view.MaxVisibleChildren, Exclude: nonNil(exclude), Q: strings.TrimSpace(in.Q), Limit: limit, Offset: in.Offset})
-		if err != nil {
-			return fmt.Errorf("graph/layer/collapse/children: %w", err)
-		}
-		under := &CollapseHidden{LaID: in.LaID, Kind: "fan", Items: []CollapseHiddenItem{}, HasMore: page.HasMore}
-		for _, it := range page.Items {
-			item := CollapseHiddenItem{LaID: it.LaID, AccessDenied: it.AccessDenied}
-			if it.Actor != nil {
-				item.ActorID = it.Actor.ID
-				if it.Actor.Title != nil {
-					item.Title = *it.Actor.Title
-				}
-			}
-			under.Items = append(under.Items, item)
-		}
-		view.Under = under
-		return nil
+		return c.collapseFanChildren(ctx, view, req)
 	}
 	if in.Q != "" {
 		return errors.New("q searches a fan's hidden children; laId is not a folded fan")
@@ -138,6 +134,9 @@ func (c *Client) collapseUnder(ctx context.Context, view *CollapseView, in Colla
 	}
 	folded := slices.ContainsFunc(view.Folds, func(f CollapseFold) bool { return f.LaID == in.LaID && !f.Gone })
 	if !folded {
+		if view.FormFan != nil && view.FormFan.LaID == in.LaID {
+			return errors.New("laId is the layer's own actor, which folds per template: name formId and side of a group (see formFan.groups)")
+		}
 		return fmt.Errorf("laId %d is neither a collapsed actor nor a folded fan of this layer (see folds and fans)", in.LaID)
 	}
 	under := &CollapseHidden{LaID: in.LaID, Kind: "fold", Items: []CollapseHiddenItem{}}
@@ -158,6 +157,37 @@ func (c *Client) collapseUnder(ctx context.Context, view *CollapseView, in Colla
 	return nil
 }
 
+// collapseFanChildren reads one page of a fan's (or a form fan group's) hidden children into view.Under.
+func (c *Client) collapseFanChildren(ctx context.Context, view *CollapseView, req collapseChildrenRequest) error {
+	page, err := call[collapseChildrenRequest, struct {
+		Items []struct {
+			LaID         int64 `json:"laId"`
+			AccessDenied bool  `json:"accessDenied"`
+			Actor        *struct {
+				ID    string  `json:"id"`
+				Title *string `json:"title"`
+			} `json:"actor"`
+		} `json:"items"`
+		HasMore bool `json:"hasMore"`
+	}](ctx, c, "graph/layer/collapse/children", req)
+	if err != nil {
+		return fmt.Errorf("graph/layer/collapse/children: %w", err)
+	}
+	under := &CollapseHidden{LaID: req.LaID, Kind: "fan", Items: []CollapseHiddenItem{}, HasMore: page.HasMore}
+	for _, it := range page.Items {
+		item := CollapseHiddenItem{LaID: it.LaID, AccessDenied: it.AccessDenied}
+		if it.Actor != nil {
+			item.ActorID = it.Actor.ID
+			if it.Actor.Title != nil {
+				item.Title = *it.Actor.Title
+			}
+		}
+		under.Items = append(under.Items, item)
+	}
+	view.Under = under
+	return nil
+}
+
 // collapseChildrenRequest is graph/layer/collapse/children's params.
 type collapseChildrenRequest struct {
 	AccID              string  `json:"accId"`
@@ -168,6 +198,8 @@ type collapseChildrenRequest struct {
 	Q                  string  `json:"q,omitempty"`
 	Limit              int     `json:"limit"`
 	Offset             int     `json:"offset"`
+	// CollapseFormGroup narrows to one group of an actor layer's form fan; zero for a wide fan.
+	CollapseFormGroup
 }
 
 // collapseCountRequest is graph/layer/collapse/count's params.

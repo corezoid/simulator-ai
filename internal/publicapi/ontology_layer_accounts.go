@@ -12,9 +12,9 @@ import (
 // edges a transfer leaves (W8). A patch with transfers and a layer therefore adds the transfers'
 // pairs to the layer's accounts, keeping the ones already there, so what was posted shows.
 
-// layerAccountsMissing are the stored entries for the transfers' pairs the layer does not show yet,
-// and every entry it already has, in its order.
-func (c *Client) layerAccountsMissing(ctx context.Context, p *ontologyPlan, layerID string) (have []json.RawMessage, add []any, err error) {
+// layerAccountsMissing are the stored entries for the transfers' pairs (only: of those transfers;
+// nil: of all) the layer does not show yet, and every entry it already has, in its order.
+func (c *Client) layerAccountsMissing(ctx context.Context, p *ontologyPlan, layerID string, only map[string]bool) (have []json.RawMessage, add []any, err error) {
 	if len(p.in.Transfers) == 0 {
 		return nil, nil, nil
 	}
@@ -40,6 +40,9 @@ func (c *Client) layerAccountsMissing(ctx context.Context, p *ontologyPlan, laye
 		shown[entry.Value] = true
 	}
 	for _, t := range p.in.Transfers {
+		if only != nil && !only[t.Key] {
+			continue
+		}
 		for _, l := range append(append([]OntologyLeg{}, t.From...), t.To...) {
 			name, currency := trimmed(l.Account), trimmed(l.Currency)
 			pair := p.pairs[[2]string{name, currency}]
@@ -61,11 +64,11 @@ func (c *Client) layerAccountsMissing(ctx context.Context, p *ontologyPlan, laye
 	return have, add, nil
 }
 
-// showTransfers adds the transfers' pairs to the layer's accounts (as layer_settings_update writes
-// them: the old accountName x currency keys are cleared) and answers their titles; on a dry run it
-// only answers what it would add.
-func (c *Client) showTransfers(ctx context.Context, p *ontologyPlan, layerID string, dry bool) ([]string, error) {
-	have, add, err := c.layerAccountsMissing(ctx, p, layerID)
+// showTransfers adds the transfers' pairs (only: of those transfers; nil: of all) to the layer's
+// accounts (as layer_settings_update writes them: the old accountName x currency keys are cleared)
+// and answers their titles; on a dry run it only answers what it would add.
+func (c *Client) showTransfers(ctx context.Context, p *ontologyPlan, layerID string, only map[string]bool, dry bool) ([]string, error) {
+	have, add, err := c.layerAccountsMissing(ctx, p, layerID, only)
 	if err != nil || len(add) == 0 {
 		return nil, err
 	}

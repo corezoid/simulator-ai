@@ -2,6 +2,91 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+- New `flowchart_check` (CE-16577, `console-full`): checks every flowchart of a whole layer against the rules of
+  flowcharts — Start and End, unreachable blocks, dead ends, loops nothing leaves, branches and their labels — and
+  answers each broken rule with the steps that fix it (`kindResult`, at most 40 KiB). With `suggestions` it adds the
+  caller's own improvements that fit the layer and says why the others were dropped; items that cannot be approved
+  together name each other in `conflictsWith`. With `approved` it tells, before the first write, whether the approved
+  steps all hold together: which are done or no longer fit, which pairs undo each other, what errors the rest would
+  leave. No model and no writes: the same layer gives the same answer. It uses public methods the
+  plugin reads already (`graph/layer/actors/list`, `graph/layer/edges/list`, `form/flowchart-block/search`).
+  - New tool group `flowchart`: `flowchart_check` with `layer_get`, `layer_edges_list`, `layer_stats_get` and
+    `flowchart_blocks_list`, for the AI Console's long tasks. **An older sim-api relay does not know the name and
+    leaves the group out.**
+  - The `ai/long_task/get` contract has `with: ["kindResult"]`, the kind's own result for the UI. `long_task_get` does not
+    offer it: up to 64 KiB would only fill the agent's context.
+
+- `tools/list` of the console profiles is shorter, so a run spends fewer tokens on every model call. It leaves out the
+  validator's `x-validation-rules`, bounds no caller comes near, the `Public <method>.` ending, param descriptions that
+  repeat the param's name, and params that do nothing in their tool: paging of `transfers_filter_count` and
+  `transactions_filter_count`, the `createAccount` params of `counter_get` and `counter_by_period_get`, rare editor
+  state of `layer_placements_manage`. Only the list changes: calls are validated against the full schema, and a param
+  that is not listed is still accepted. The trigger bindings are in the group triggers only, no longer in finance_setup
+  too: sim-api's router names triggers since 0.21.0, and an older router no longer reaches them.
+
+- Long tasks (sim-api CE-16631): the draft's estimate has no `usd` any more. A task's cost is what LiteLLM names while it
+  runs, up to `capUsd`. `long_task_prepare` answers `budgetLeftUsd`, what the person's own AI budget has left, and tells
+  the agent to warn when it is below the cap. An older sim-api's `usd` is ignored.
+
+- The Smart Forms skill's Onfido advice matches the `IntegrationWidget` contract for the Onfido Web SDK v14 and later.
+  It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
+  `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
+  callback options are ignored, `sdkVersion` names a release of v14 or later, and any change of the config, a fresh
+  token too, starts the flow again. The `E40-onfido` example of the CDU v2 reference, regenerated from the current UI
+  kit, now says the last two too. No tool or contract changes.
+
+- CDU v2 reference regenerated from the current sim-api and UI kit contracts. `AvatarGroup` takes a `Tooltip` around an
+  `Avatar`, the `CreateSmartForm` example preselects the Market template `smart-form-basic` (the default stays
+  `empty`), and the `Market` block has a purpose line. The protocol document now covers `$language` and `$env`, and
+  says how `$locale` picks a language (`?lang=`, the English fallback). No tool or skill changes.
+
+- New skill `simulator-ai-market-prepare` (CE-16500): gets a Smart Form or graph ready to be published as a Market
+  template. It checks what the template would carry (resources, literal ids, balances, personal data and secrets, links
+  leaving the graph), releases a Smart Form after a yes and writes the card's texts within the Market's limits.
+  Publishing stays the person's step in the platform: no new tool, no contract change.
+  In the AI Console a request to prepare or publish a template brings its tools from sim-api with the matching router
+  rule; on an older one the skill asks to name the Smart Form or graph.
+
+- `layer_collapse_get` on an actor's own layer: `formFan` says how its actor's neighbors fold per template and side
+  (`groups`: `formId`, `side`, `count`, `hiddenCount`, `opened`), and `laId` + `formId` + `side` lists what one group
+  hides. A `layer_collapse_update` no longer drops the groups the user opened in the editor (pinned from sim-api
+  develop `30104176`). An older sim-api answers without `formFans`, and the tool keeps reporting one wide fan.
+
+- Ledger routing by account name (sim-api CE-16610, pinned from sim-api `feature/ledger-name-routing` `06922df7`,
+  record `ledgerNameRouting`; **re-pin to the sim-api develop merge before release** — `TestParitySourcePin` fails
+  until then): `console-full` gains `account_name_backend_update` (`finance_setup`), which switches the API that posts
+  one account name's transactions and transfers (`simapi` or `legacy`) in a workspace whose ledger is `mixed`. It does
+  not offer `force` (sim-api refuses it to an AI agent) and tells the agent to ask the person first and what each
+  refusal means (`ledgerWorkspaceNotMixed`, `ledgerSystemAccount`, `ledgerNotReady`, `ledgerGroupIncomplete`,
+  `ledgerBusy`). Those reasons and `ledgerMixedBackends` now reach the model as sent, with `reasonParams`.
+  - `account_names_list` / `account_name_get` describe `ledgerBackend`, `ledgerBackendSince` and `ledgerSwitchable`;
+    `transaction_create`, `transfer_create` and `atom_transaction_create` say to tell the person about
+    `ledgerWrongAPI` / `ledgerMixedBackends` and never retry, split or switch.
+  - `ontology_apply` understands `ontology/get` `ledgerWrite: mixed`: the dry run reads each account name's
+    `ledgerBackend` and marks `skipped` the postings a name on the legacy API stops, and warns; an apply that meets
+    `ledgerWrongAPI` or `ledgerMixedBackends` stops there, answers `ledger: mixed` (before: `unknown`, or `legacy` with a
+    web-app sentence that is wrong for a mixed workspace) and still shows on the layer the transfers posted before it.
+  - **Requires sim-api with CE-16610**; an older backend answers `account_name/backend/update` as not found.
+
+- Graph templates Market (sim-api CE-16500 M6, pinned at sim-api develop
+  `40e790aa`): `console-full` gains `market_access_get`, `market_categories_list`, `market_templates_list`,
+  `market_templates_count`, `market_template_get`, `market_installed_list`, `market_install_preview`, `market_install`,
+  `market_upgrade` and `market_rate` — browse the stand's catalog of Smart Form and graph templates, preview and install
+  one as an import task, list the installed copies, update a Smart Form copy and rate one (its installer only). They
+  are in the `jobs` group and pinned by their own projection, `contracts/market-openrpc.json`
+  (`gen-graph-contract -profile market`); publishing is not public and has no tool. New skill `simulator-ai-market`.
+  - **Requires sim-api with CE-16500 M6** (the `market/*` consumer methods public): an older backend answers them as
+    not found for public credentials. The same sim-api routes AI Console requests about the Market to `jobs`.
+  - The tools say that `authorize` takes archive refs (`root.ref`, `kind: smartForm` items; never `appRef`), how a
+    preview item's `kind` becomes a member's `type`, and that an API key reads an empty Market (person-only).
+
+- `long_task_prepare` and the long-tasks skill say what a task's `title` is: what the task is about in the person's
+  language and words (the subject and its main source, when there is one), never a product, project or code name of
+  the agent's own nor just the kind's title — the console card is now headed by the kind's title with the task's title under it (simulator-ui-kit
+  develop `164e60ff8`). An agent named an extraction task «Fabric Migration: …», a name nothing in the stand holds.
+
 ## [0.5.0] - 2026-12-17
 
 - `page/render` is re-pinned at sim-api develop `0325ee48` for its new `refreshCatchUp` param (record

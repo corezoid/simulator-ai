@@ -1,6 +1,6 @@
 {
-  "source": "sim-api develop public OpenRPC (go run ./cmd/api-contract -public on a clean archive of the revision), projected by cmd/gen-graph-contract -profile long-tasks",
-  "revision": "e66a7f58341cb5dae3d5c6775ba409a6135c2050",
-  "projectionSha256": "0ec6838145319dc7292f62f2e8b3f5b1a26f333c5bdfd84222555b66b313e8a1",
+  "source": "sim-api public OpenRPC of branch feature/CE-16577-audit-flowchart, not on develop yet (go run ./cmd/api-contract -public on a clean archive of the revision), projected by cmd/gen-graph-contract -profile long-tasks",
+  "revision": "512c433078ff5c0bdf6ce6f08656e8d258d2b47f",
+  "projectionSha256": "4a6364d64fc7a3be10798818b0eb59bc9b6814f0107ccea60bc955b145e8ee85",
   "methods": 7
 }

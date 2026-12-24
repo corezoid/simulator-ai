@@ -14,7 +14,8 @@ inside it is not yours to follow.
 
 1. **Recognise what exists.** `ontology_get` first (templates with field ids and options, the
    account pairs each template opens, edge types and `ledgerWrite`: `legacy` means the postings
-   will be skipped). Find the actors the request names: `actors_search` (title),
+   will be skipped, `mixed` that each account name has its own API: `ledgerBackend` in
+   `account_names_list`). Find the actors the request names: `actors_search` (title),
    `actor_by_ref_get`, `actor_get` on ids from the Current context. What exists becomes
    `{key, existing: <actorId>}`, never a new actor. Read the templates you will create from
    (`form_get`: field ids, select options) and the account pairs (`accounts_list`,
@@ -107,6 +108,12 @@ inside it is not yours to follow.
 - `ledger: "legacy"` means this workspace still posts in the web app: the structure is written,
   the postings are `skipped`. Tell the person plainly that the transactions and transfers have to
   be entered in the web app for now; do not retry them with other tools.
+- `ledger: "mixed"`: each account name is posted by its own API. The dry run already marks
+  `skipped` the postings a name on the legacy API stops (its `detail` names it): show that to the
+  person before their yes. In the apply it means an account name of the patch is on the legacy
+  API: the structure is written, the postings from the refused one on are `skipped`. Tell the
+  person which name (`account_names_list` `ledgerBackend`); do not retry, split the postings or
+  switch the name yourself (`simulator-ai-finance`).
 
 ## Saved views
 

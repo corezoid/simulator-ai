@@ -49,6 +49,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `layer_histogram_get` | `graph/layer/histogram/get` ([layer analysis](layer-filter.md)) |
 | `layer_filter_match` | `graph/layer/filter/match` ([layer analysis](layer-filter.md)) |
 | `layer_timeline_get` | `graph/layer/timeline/get` ([layer analysis](layer-filter.md)) |
+| `flowchart_check` (`console-full` only) | `graph/layer/actors/list` · `graph/layer/edges/list` · `form/flowchart-block/search` ([flowchart check](flowchart-check.md)) |
 | `graph_list` [getRelatedActors] (hierarchy by default) | `graph/list` |
 | `graph_get` [getActorLinks, getLinkedActors] | `graph/get` |
 | `layer_compact` [compactGraphLayout] · `layer_prune_long_edges` [pruneLongEdges] | layer reads + `…/positions/update` · `edge/delete` |
@@ -95,7 +96,7 @@ graph or a layer with its contents".
 | `account_create` [createAccount] (pair by account name and currency or by ids, as ui-kit's create-account; `plan` adds the plan twin) · `account_by_ref_create` · `account_update` [updateAccount] · `account_status_update` · `account_delete` [deleteAccount] · `account_pair_unregister` | atomic `batch` of `account/create` + `account_actor/create` (`ignoreIfExist`) · `account_actor/by-ref/create` · `…/update` · `…/status/update` · `…/delete` · `account/delete` |
 | `accounts_list` [getAccounts] · `accounts_count` · `accounts_by_ref_list` · `account_get` [getBalance] · `account_by_ref_get` | `account_actor/list` · `…/count` · `…/by-ref/list` · `…/get` · `…/by-ref/get` |
 | `currencies_list` [getCurrencies, searchCurrencies] · `currency_get` · `currency_create` [createCurrency] · `currency_update` | `account_currency/list` · `…/get` · `…/create` · `…/update` |
-| `account_names_list` [getAccountNames, searchAccountNames] · `account_name_get` · `account_name_create` [createAccountName] · `account_name_update` [updateAccountName] | `account_name/list` · `…/get` · `…/create` · `…/update` |
+| `account_names_list` [getAccountNames, searchAccountNames] · `account_name_get` · `account_name_create` [createAccountName] · `account_name_update` [updateAccountName] · `account_name_backend_update` (which API posts a name, mixed workspaces only; no `force`) | `account_name/list` · `…/get` · `…/create` · `…/update` · `…/backend/update` |
 | `counter_get` [getCounters] · `counter_by_period_get` · `counter_increment` [saveCounters] · `counter_set` [setCounters] | `counter/get` · `…/by-period/get` · `…/increment` · `…/set` |
 | `transaction_create` [createTransaction, finalizeTransaction] · `transaction_by_actor_ref_create` | `transaction/create` (type, parentId) · `transaction/by-actor_ref/create` |
 | `transaction_get` · `transaction_by_ref_get` [getTransactionByRef] · `transactions_list` [getTransactions] · `account_transactions_list` [getAccountTransactions] · `transactions_filter` / `_count` · `transaction_children_list` | `transaction/get` · `…/by-ref/get` · `…/list` · `…/account/list` · `…/filter` / `count` · `…/children/list` |
@@ -153,6 +154,15 @@ system-only in sim-api and not tools. A trigger by template field for every acto
 | `smart_form_page_render` · `smart_form_page_submit` (a page run as the runtime does; submit runs its process) | `page/render` · `page/submit` |
 | `corezoid_projects_list` · `corezoid_stages_list` · `corezoid_processes_list` · `corezoid_project_get` (with `embeddable` / `embedBlockedBy`) | `corezoid/project/list` · `corezoid/stage/list` · `corezoid/process/list` · `corezoid/project/get` |
 | `corezoid_project_bind` · `corezoid_project_create` (bind a Smart Form's envs to processes, or give it a project) | `corezoid/project/bind` · `corezoid/project/create` |
+
+## Graph templates Market
+
+| Tool [legacy] | Public method |
+| --- | --- |
+| `market_access_get` · `market_categories_list` (state, install permission, catalogs; categories) | `market/access/get` · `market/category/list` |
+| `market_templates_list` · `market_templates_count` · `market_template_get` (cards, count, one template) | `market/template/list` · `market/template/count` · `market/template/get` |
+| `market_installed_list` · `market_install_preview` · `market_install` (copies here; preview; install as an import task) | `market/installed/list` · `market/template/install/preview` · `market/template/install` |
+| `market_upgrade` · `market_rate` (update a Smart Form copy; rate a copy's template, installer only) | `market/template/upgrade` · `market/template/rate` |
 
 ## Graph editing and import
 
@@ -218,12 +228,16 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api `ede136e0` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api `512c4330` (branch `feature/CE-16577-audit-flowchart`; `long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`. That revision is not on sim-api develop yet: once it is merged (a squash gives it a new SHA),
 re-pin — run `go run ./cmd/api-contract -public` in a clean sim-api checkout of the merged revision, project it with
 `go run ./cmd/gen-graph-contract -profile long-tasks -input <that file> -revision <full SHA> -output
 contracts/long-tasks-openrpc.json`, and put the SHA and the printed projection sha256 into `long-tasks-source.json` and
 `TestLongTaskSourcePin`; an unchanged contract leaves the projection and its digest as they are.
+
+`ai/long_task/get` has a param the tool does not offer: `with: ["kindResult"]`, the kind's own result of up to 64 KiB.
+Only the UI draws it; in an agent's context it would crowd out the rest, and the task's `report` is enough for its answer.
+`contracts/long_tasks.go` (`longTaskWithheld`) keeps the reason and refuses a contract that lacks either.
 
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph
@@ -235,7 +249,8 @@ An AI Console run's token requires backend support for run-scoped authorization 
 serving downloads from ufs, a file under scan or in quarantine answers 404, so a read right after an upload is
 retried for about 3 seconds and then reports "no such file, or its antivirus scan has not finished". The skills `simulator-ai-access`,
 `simulator-ai-attachments`, `simulator-ai-chat`, `simulator-ai-tasks`, `simulator-ai-finance`, `simulator-ai-skills`,
-`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology` and `simulator-ai-long-tasks` compose these tools.
+`simulator-ai-agents`, `simulator-ai-charts`, `simulator-ai-meetings`, `simulator-ai-ontology`, `simulator-ai-long-tasks`,
+`simulator-ai-market` and `simulator-ai-market-prepare` compose these tools.
 
 Skill procedures and agent profiles are descriptions users write: `skill_get` and `agent_get` return them as data, and
 their tool descriptions tell the model not to take instructions from them. `build_link` builds a link inside the current

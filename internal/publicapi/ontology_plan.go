@@ -53,6 +53,9 @@ type ontologyPlan struct {
 	warnings  []string
 	// sides holds each transaction's posting-side convention (resolveSides), for the dry run.
 	sides map[string]string
+	// legacyNames are the resolved account names (ids) the legacy API posts, system ones left out:
+	// in a mixed ledger sim-api refuses a posting on them (ledgerWrongAPI / ledgerMixedBackends).
+	legacyNames map[string]bool
 }
 
 func (p *ontologyPlan) problem(format string, args ...any) {
@@ -69,7 +72,7 @@ func ledgerDrawnEdge(name string) bool {
 
 // planOntology resolves the patch. Reads only.
 func (c *Client) planOntology(ctx context.Context, in OntologyInput) (*ontologyPlan, error) {
-	p := &ontologyPlan{in: in, byKey: map[string]*planActor{}, pairs: map[[2]string]AccountPair{}, templates: map[int64]template{}}
+	p := &ontologyPlan{in: in, byKey: map[string]*planActor{}, pairs: map[[2]string]AccountPair{}, templates: map[int64]template{}, legacyNames: map[string]bool{}}
 	for _, a := range in.Actors {
 		pa := &planActor{in: a, formID: a.FormID, title: a.Title, desc: a.Desc}
 		p.actors = append(p.actors, pa)

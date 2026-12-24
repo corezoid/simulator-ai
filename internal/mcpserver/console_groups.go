@@ -45,6 +45,9 @@ var consoleGroups = map[string][]string{
 		"layer_collapse_get", "layer_collapse_count", "layer_collapse_update",
 		// The whole layer in numbers: distributions with crossfilter, the placements passing field conditions, and what left it.
 		"layer_histogram_get", "layer_filter_match", "layer_timeline_get"},
+	// flowchart checks a layer's flowcharts and reads what the check goes with. No request's group: a long
+	// task's kind asks for it (sim-api's relay knows the name), and with core it writes nothing on a layer.
+	"flowchart": {"flowchart_check", "layer_get", "layer_edges_list", "layer_stats_get", "flowchart_blocks_list"},
 	"smart_forms": {"smart_form_components", "smart_form_create", "smart_form_data_form_create", "smart_form_files_get",
 		"smart_form_files_update", "smart_form_files_create", "smart_form_folders_create", "smart_form_release", "smart_form_release_get",
 		"smart_form_releases_list", "smart_form_release_diff", "smart_form_release_rollback", "smart_form_file_versions_list",
@@ -66,14 +69,11 @@ var consoleGroups = map[string][]string{
 	"finance_setup": {"accounts_count", "account_update", "account_status_update", "account_delete", "account_by_ref_create",
 		"account_by_ref_get", "accounts_by_ref_list", "account_pair_unregister", "account_amount_set", "account_formula_get",
 		"account_formula_preview", "account_formula_set", "currency_get", "currency_create", "currency_update",
-		"account_name_get", "account_name_create", "account_name_update", "transaction_by_actor_ref_create",
+		"account_name_get", "account_name_create", "account_name_update", "account_name_backend_update", "transaction_by_actor_ref_create",
 		"transactions_filter_count", "transaction_children_list", "atom_transaction_create", "transfers_filter_count",
 		"counter_get", "counter_by_period_get", "counter_increment", "counter_set",
 		"account_tags_list", "account_tag_add", "account_tags_set", "account_actor_tags_list", "account_actor_tags_count",
-		// The binding sets stay here as well while a router or relay without the triggers group sends
-		// trigger requests to finance_setup.
-		"account_triggers_list", "account_triggers_set", "account_actor_triggers_list", "account_actor_triggers_set",
-		"actor_field_triggers_list", "actor_field_triggers_set", "form_accounts_list", "form_account_create",
+		"form_accounts_list", "form_account_create",
 		"transfer_form_fields_create"},
 	// triggers makes a trigger, binds it to an account pair, one actor's account or a field, reads
 	// what it called and re-sends a call. A trigger calls only the API users that can see it, so the
@@ -95,12 +95,17 @@ var consoleGroups = map[string][]string{
 		"attachments_by_actor_list", "actor_picture_upload", "actor_picture_set_from_url"},
 	"meetings": {"public_link_create", "public_link_get", "public_link_revoke", "meet_transcription_list"},
 	// jobs also holds what a Smart Form brings in or takes out as an archive: its resources file
-	// (check, resolve, recreate by import), its release archives, and an install or upgrade from one.
+	// (check, resolve, recreate by import), its release archives, an install or upgrade from one, and
+	// the Market's templates, installed the same way.
 	// smart_forms keeps within its schema budget (TestSmartFormSchemaBudgets) without them.
 	"jobs": {"graph_export_create", "graph_import_create", "graph_file_upload", "task_get",
 		"smart_form_resources_check", "smart_form_resources_resolve", "smart_form_resources_recreate",
 		"smart_form_release_archive_get", "smart_form_release_archive_retry", "smart_form_install_preview", "smart_form_install",
-		"smart_form_upgrade"},
+		"smart_form_upgrade",
+		// The graph templates Market, consumer side: browse, read, preview, install, the installed
+		// copies, update a Smart Form copy, rate one. Its installs are import tasks like the above.
+		"market_access_get", "market_categories_list", "market_templates_list", "market_templates_count", "market_template_get",
+		"market_installed_list", "market_install_preview", "market_install", "market_upgrade", "market_rate"},
 	// A chart plots accounts: their nameId and currencyId come from the finance reads; chart_data_get
 	// reads what a chart shows over a period.
 	"charts": {"chart_create", "chart_update", "chart_data_get", "accounts_list", "account_names_list", "currencies_list",
@@ -144,7 +149,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "flowchart", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {

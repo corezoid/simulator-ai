@@ -289,9 +289,14 @@ an expression such as `{{ vm.lead.phone }}`, never a number you made up) and opt
 
 **Onfido.** `config` takes `initOptions`, the options of the Onfido Web SDK's `Onfido.init`
 (`token` required; for example `workflowRunId` of an Onfido Studio workflow, `steps`, `language`,
-`useModal`), and optional `sdkVersion`, a release name such as `v14`, `v14.91` or `v14.91.1`
-(leave it out for the release the platform was tested with; a value that is not a release name
-leaves the block `blocked`).
+`region`, `customUI`, `userDetails` with the person's phone: bind it, never write it), and
+optional `sdkVersion`, a release name of v14 or later such as `v14`, `v14.91` or `v14.91.1`
+(leave it out for the release the platform was tested with; any other value is refused on save
+or, when a view-model binding resolves to it, leaves the block `blocked`).
+The flow always shows in the block. The SDK has no modal since v14: never write `useModal` or
+`isModalOpen`, they stop the flow with `unsupported_feature`. The container and the callbacks are
+the block's own: `containerId`, `containerEl`, `onComplete`, `onError`, `onUserExit` and
+`onModalRequestClose` in `initOptions` are ignored.
 
 ```json
 {"id":"kyc","type":"IntegrationWidget","props":{"provider":"onfido",
@@ -305,15 +310,26 @@ leaves the block `blocked`).
   at render. No tool here issues one: never ask the user for a token, and never repeat one you
   see.
 - **Outcome:** `changed` carries `{outcome: "complete", data}` (`data`: the captures' ids and
-  kinds, never the images), `{outcome: "error", type, message}` or `{outcome: "exit", code}`, with
-  `detail` naming the outcome; `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or
-  `sdkError`. Only the backend has a fresh token: after `expiredToken` it hands one back, for
-  example by patching `kyc.token` in its answer to the submitted outcome, and the flow starts
-  again with it, so the person repeats the captures. Only while the flow runs without an error
-  does a new token reach it in place.
-  `complete` means the person finished the captures, not that they passed: the verdict reaches
-  the backend from Onfido, so submit the outcome and let the backend decide what comes next.
-- **Commands:** `restart`, and `open` / `close` of the SDK's modal (with `initOptions.useModal`).
+  kinds, never the images), `{outcome: "error", type, message}` (`type` is the SDK's own error
+  type, such as `expired_token` or `exception`) or `{outcome: "exit", code}`
+  (`user_consent_denied`: the person declined the consent), with `detail` naming the outcome.
+  `failed` reports `invalidConfig`, `loadFailed`, `expiredToken` or `sdkError`; `invalidConfig`,
+  `loadFailed` and an SDK that fails to start come with no `changed`. `blocked`, `ignored` and
+  `disabled` raise no event: they show only in the block's status.
+- **An expired token.** Only the backend has a fresh one: when the submitted outcome has
+  `type: "expired_token"` (`failed` says `expiredToken`), it hands one back, for example by
+  patching `kyc.token` in its answer, and the flow starts again with it by itself.
+- **A change starts the flow again.** The SDK takes no option once it runs: any change of the
+  config, a fresh token or another bound `language` too, starts the flow from the beginning and
+  the person repeats the captures. Leave the bound values alone while the flow runs. After
+  `complete` a change starts nothing.
+- **`complete` is not a verdict:** the person finished the captures, not that they passed. The
+  verdict reaches the backend from Onfido, so submit the outcome and let the backend decide what
+  comes next.
+- **Commands:** only `restart`, which starts the flow again with the options as they are now, even
+  after `complete`. Do not call it for an expired token: only a fresh one helps, and that starts
+  the flow by itself. The card has its own restart button after `loadFailed` and `sdkError`, none
+  after `exit`: give the page a button that runs `restart` if the person may try again.
 - **No workspace list.** The SDK loads from Onfido's own host only, so there is nothing for an
   admin to allow. `loadFailed` on a site with its own Content Security Policy means that site
   must allow Onfido's hosts: tell the user, the page is fine. A whole page:

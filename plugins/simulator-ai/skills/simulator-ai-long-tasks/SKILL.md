@@ -84,6 +84,10 @@ time.
    sources are more paid work without a new card.
 4. **Prepare once**: `long_task_prepare {kind: "<id>", title (≤ 200 characters), target?, sources,
    params?}` (`params` at most 8 KiB, only the typed questions' ids).
+   `title` names what the task is about in the person's language and words — the subject and its main
+   source (a site or a file name) when there is one, e.g. «Обробка замовлень — shop.example» — never a
+   product, project or code name of your own and never just the kind's title: the card is headed by the
+   kind's title, and the `title` goes under it.
    One prepare per turn: the reply holds one card, and a second prepare replaces it. All sources of
    the request go into this one draft; a second subject is a second request after this one.
    `invalidParams` naming the kind, target, template or a `params.<id>` answer: the stand does not

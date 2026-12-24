@@ -22,7 +22,7 @@ func TestCollapseSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "2b37e77318798f9dbd02eb21f9f645debbc3168d" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(CollapseSource)) || source.Methods != len(collapseParams) {
+	if source.Revision != "30104176e5f095ef56fa177eba3efe3effab7756" || source.Digest != fmt.Sprintf("%x", sha256.Sum256(CollapseSource)) || source.Methods != len(collapseParams) {
 		t.Fatal("collapse contract source pin drift")
 	}
 }
@@ -41,8 +41,8 @@ func TestCollapseSchemas(t *testing.T) {
 		valid  []string
 		bad    []string
 	}{
-		{get, []string{`{"layerId":"L"}`, `{"layerId":"L","laId":3,"q":"x","limit":50,"offset":10}`},
-			[]string{`{}`, `{"layerId":"L","limit":51}`, `{"layerId":"L","laId":0}`, `{"layerId":"L","x":1}`}},
+		{get, []string{`{"layerId":"L"}`, `{"layerId":"L","laId":3,"q":"x","limit":50,"offset":10}`, `{"layerId":"L","laId":3,"formId":5,"side":"parent"}`},
+			[]string{`{}`, `{"layerId":"L","limit":51}`, `{"layerId":"L","laId":0}`, `{"layerId":"L","laId":3,"formId":5,"side":"up"}`, `{"layerId":"L","x":1}`}},
 		{count, []string{`{"layerId":"L","laId":3,"condition":{"formId":5,"q":"a=1"}}`, `{"layerId":"L","laId":3,"condition":{"formId":5,"incomeType":"credit","amountFrom":1.5}}`},
 			[]string{`{"layerId":"L","laId":3}`, `{"layerId":"L","laId":3,"condition":{}}`, `{"layerId":"L","laId":3,"condition":{"formId":5,"incomeType":"x"}}`}},
 		{update, []string{`{"layerId":"L","collapse":[1]}`, `{"layerId":"L","expandAll":true,"fanOpen":[2]}`, `{"layerId":"L","conditional":[{"laId":1,"condition":{"formId":5}}]}`},

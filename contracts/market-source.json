@@ -1,0 +1,8 @@
+{
+  "source": "sim-api internal/server/testdata/public-openrpc.json (reviewed committed public OpenRPC baseline) on develop (CE-16500 M6, squash 40e790aa); projected by cmd/gen-graph-contract -profile market",
+  "revision": "40e790aa54ba4b2546413e42e81c8b1b11184b4a",
+  "documentSha256": "d5d0ea2c710fb6d1ec9d931de21c1b2ba1c26c1f95ea513240da34ec319ab1d3",
+  "projectionSha256": "8577f6e1011fe7679f7b8891003099e2ff9ae541ff0835ccdb973020c61616c2",
+  "methods": 10,
+  "note": "Re-pin with the same command: git -C $SIM_API_DIR show <revision>:internal/server/testdata/public-openrpc.json gives the input; shasum -a 256 of it gives documentSha256."
+}

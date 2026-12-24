@@ -140,10 +140,31 @@ A blocked, formula, statistical or transfer-only account refuses plain transacti
 - Structure and money together ("a contract with its payment"): one `ontology_apply` patch with a
   dry run (`simulator-ai-ontology`).
 
-**Legacy ledger.** A workspace whose ledger is not yet on this API refuses every posting with
-"wrong financial API … legacy API" (`ledgerWrongAPI`): transactions and transfers there are still
-made in the web app. Say so plainly; do not retry with other tools. Reading balances and history
-works everywhere.
+## Which API posts an account
+
+`ontology_get` `ledgerWrite` says who writes the workspace's ledger: `simapi` (this API), `legacy`
+(transactions and transfers are still made in the web app) or `mixed` (each account name has its
+own API). `account_names_list` / `account_name_get` and an account's `meta` answer
+`ledgerBackend` (`simapi` or `legacy`) per name, `ledgerBackendSince` (Unix ms of the last change)
+and, only when the name can be moved, `ledgerSwitchable: true`. Reading balances and history works
+everywhere.
+
+- A posting (transaction, atom, transfer, `account_amount_set`) on a name the legacy API posts is
+  refused with `ledgerWrongAPI`; a transfer or atom whose legs are on names of both APIs with
+  `ledgerMixedBackends` (`names` lists each with its `backend`). Tell the person which names,
+  plainly. Do not retry, do not split the transfer or atom to get round it (whatever the error
+  message suggests: one half would post alone), do not move a name to make it pass.
+- **Switching a name** (`console-full`): `account_name_backend_update {id, backend: "simapi" |
+  "legacy"}` — only when the person asks for it, after you have told them what changes (the
+  name's postings move to the other API, so clients still posting it on the old one are refused;
+  balances and history stay) and they said yes. It needs a workspace owner or manager
+  (`accounts:management`) and a `mixed` workspace. The same backend as now changes nothing.
+  Refusals: `ledgerWorkspaceNotMixed` (the whole workspace is on one API); `ledgerSystemAccount`
+  (a platform name never moves); `ledgerNotReady` (legacy clients posted it in the last 7 days —
+  `writers` names them: those clients move first); `ledgerGroupIncomplete` (names posted together
+  with it stay on the other API — offer to switch them too); `ledgerBusy` (retry after
+  `retryAfterMs`). Overriding `ledgerNotReady` or `ledgerGroupIncomplete` is the person's own
+  decision in the web app; the tool cannot do it.
 
 ## Move value
 

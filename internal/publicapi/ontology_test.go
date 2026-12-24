@@ -120,6 +120,60 @@ func TestOntologyApplyLegacyLedger(t *testing.T) {
 	}
 }
 
+// On a mixed workspace (each account name has its own API) the dry run marks the postings a name on
+// the legacy API stops (the transactions are one atom) and warns; an apply that meets one says
+// mixed, not legacy.
+func TestOntologyApplyMixedLedger(t *testing.T) {
+	c, f, project := kbClient(t)
+	f.Set(func(s *simfake.Server) { s.KB.MixedLedger, s.KB.LegacyLedger = true, true })
+	dry := mustApply(t, c, scenario("kb-test-mixed", project, true, ""))
+	if dry.Ledger != "mixed" || !strings.Contains(dry.Summary, "ledgerMixedBackends") || !strings.HasSuffix(postingStatuses(dry), "plan=skipped pay1=skipped") ||
+		!strings.Contains(dry.Postings[0].Detail, `refused: account name "Contract sum" is posted by the legacy API`) {
+		t.Fatalf("dry run: %s ledger %q: %s %+v", postingStatuses(dry), dry.Ledger, dry.Summary, dry.Postings)
+	}
+	out := mustApply(t, c, scenario("kb-test-mixed", project, false, ""))
+	if out.Ledger != "mixed" || !out.Done || !strings.Contains(out.Summary, "posted by the legacy API") || strings.Contains(out.Summary, "web app") ||
+		postingStatuses(out) != "project=existing acme=created c1=created delivery=created plan=skipped pay1=skipped" {
+		t.Fatalf("apply: %s ledger %q: %s", postingStatuses(out), out.Ledger, out.Summary)
+	}
+}
+
+// In a mixed workspace a transfer beside a name of the legacy API (ledgerMixedBackends) stops the
+// apply like ledgerWrongAPI; the dry run says which postings that skips, and only the transfers
+// posted before it join the layer.
+func TestOntologyApplyMixedLedgerByName(t *testing.T) {
+	c, f, _ := kbClient(t)
+	f.Set(func(s *simfake.Server) { s.KB.MixedLedger, s.KB.LegacyNames = true, map[string]bool{"n-money": true} })
+	layer := f.AddActor(14, "kb-test mixed layer", nil)
+	grid := func(_ *GraphBuild, keys []string, _ [][2]string) (map[string]GraphPoint, error) {
+		out := map[string]GraphPoint{}
+		for i, k := range keys {
+			out[k] = GraphPoint{X: 1025 + 100*float64(i), Y: 1025}
+		}
+		return out, nil
+	}
+	leg := func(actor, account string) []OntologyLeg {
+		return []OntologyLeg{{Actor: actor, Account: account, Currency: "UAH", Amount: 5}}
+	}
+	patch := OntologyInput{OperationID: "kb-test-mixed-2", Layer: &OntologyLayer{ID: layer},
+		Actors:   []OntologyActor{{Key: "a", Form: "Counterparty", Title: "Mixed A"}, {Key: "b", Form: "Counterparty", Title: "Mixed B"}},
+		Accounts: []OntologyAccount{{Actor: "a", Name: "Contract sum", Currency: "UAH"}, {Actor: "b", Name: "Contract sum", Currency: "UAH"}},
+		Transfers: []OntologyTransfer{{Key: "t1", From: leg("a", "Contract sum"), To: leg("b", "Contract sum")},
+			{Key: "t2", From: leg("a", "Money"), To: leg("b", "Contract sum")}, {Key: "t3", From: leg("a", "Contract sum"), To: leg("b", "Contract sum")}}}
+	dry := patch
+	dry.DryRun = true
+	out, err := c.ApplyOntology(context.Background(), dry, grid)
+	if err != nil || out.Ledger != "mixed" || !strings.HasSuffix(postingStatuses(out), "t1=plan t2=skipped t3=skipped") ||
+		!strings.Contains(out.Postings[1].Detail, `account name "Money" is posted by the legacy API`) || strings.Join(out.LayerAccounts, ";") != "Contract sum, UAH" {
+		t.Fatalf("dry run: %v %s layer %v %+v", err, postingStatuses(out), out.LayerAccounts, out.Postings)
+	}
+	out, err = c.ApplyOntology(context.Background(), patch, grid)
+	if err != nil || out.Ledger != "mixed" || !out.Done || !strings.HasSuffix(postingStatuses(out), "t1=posted t2=skipped t3=skipped") ||
+		!strings.Contains(out.Summary, "posted by the legacy API") || strings.Join(out.LayerAccounts, ";") != "Contract sum, UAH" {
+		t.Fatalf("apply: %v %s ledger %q layer %v: %s", err, postingStatuses(out), out.Ledger, out.LayerAccounts, out.Summary)
+	}
+}
+
 // An actor that may exist already (same title, or the name among another actor's aliases) is a
 // candidate in the dry run and refused by the apply until the patch names it existing or new.
 func TestOntologyApplyRecognition(t *testing.T) {

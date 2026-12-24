@@ -158,6 +158,10 @@
         "schema": {
           "type": "object",
           "properties": {
+            "budgetLeftUsd": {
+              "type": "number",
+              "description": "What the person's own AI budget has left when the draft is made, USD: the task spends it and stops when it is used up, even below capUsd. Absent — no limit, or not known now"
+            },
             "capUsd": {
               "type": "number",
               "description": "The task's spending cap, USD: it stops when it reaches it"
@@ -205,10 +209,6 @@
                 "seconds": {
                   "type": "integer",
                   "description": "Expected duration, seconds"
-                },
-                "usd": {
-                  "type": "number",
-                  "description": "Expected cost, USD (ai.long.kinds[].usdPerHour × duration)"
                 }
               },
               "description": "What the task is expected to take"
@@ -349,6 +349,16 @@
               "min=1"
             ]
           }
+        },
+        {
+          "name": "with",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extras: kindResult (the kind's own result as its profile wrote it, up to 64 KiB: ask for it once the task is over, not on every read)"
+          }
         }
       ],
       "result": {
@@ -379,6 +389,9 @@
             "kind": {
               "type": "string",
               "description": "Task kind"
+            },
+            "kindResult": {
+              "description": "With kindResult: the kind's own result, as its profile wrote it last (the task-state result, up to 64 KiB); its shape is the kind's. Absent — not asked for, or the agent has given none"
             },
             "layer": {
               "type": "object",
@@ -546,7 +559,7 @@
               "properties": {
                 "costUsd": {
                   "type": "number",
-                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                  "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                 }
               },
               "description": "What the task has spent"
@@ -808,7 +821,7 @@
                     "properties": {
                       "costUsd": {
                         "type": "number",
-                        "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                        "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                       }
                     },
                     "description": "What the task has spent"
@@ -1281,7 +1294,7 @@
               "properties": {
                 "costUsd": {
                   "type": "number",
-                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                  "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                 }
               },
               "description": "What the task has spent"

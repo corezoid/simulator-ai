@@ -39,21 +39,39 @@ type CollapseFanShown struct {
 	Children []int64 `json:"children"`
 }
 
+// CollapseFormGroup is one group of an actor layer's form fan: its own actor's neighbors of one
+// template on one side (child: it links to them; parent: they link to it).
+type CollapseFormGroup struct {
+	FormID int64  `json:"formId,omitempty"`
+	Side   string `json:"side,omitempty"`
+}
+
+// collapseFormFanState is what the person opened in one group: whole, or neighbor by neighbor.
+type collapseFormFanState struct {
+	CollapseFormGroup
+	Open  bool    `json:"open"`
+	Shown []int64 `json:"shown"`
+}
+
 // collapseState is graph/layer/collapse/state/get's answer (and update's, with Changed and OpenTabs).
 type collapseState struct {
-	Roots              []int64               `json:"roots"`
-	Conditional        []CollapseConditional `json:"conditional"`
-	FanOpen            []int64               `json:"fanOpen"`
-	FanShown           []CollapseFanShown    `json:"fanShown"`
-	MaxVisibleChildren int                   `json:"maxVisibleChildren"`
-	Changed            *bool                 `json:"changed,omitempty"`
-	OpenTabs           int                   `json:"openTabs"`
+	Roots       []int64               `json:"roots"`
+	Conditional []CollapseConditional `json:"conditional"`
+	FanOpen     []int64               `json:"fanOpen"`
+	FanShown    []CollapseFanShown    `json:"fanShown"`
+	// FormFans is nil from a sim-api that does not fold an actor layer per template.
+	FormFans           []collapseFormFanState `json:"formFans"`
+	MaxVisibleChildren int                    `json:"maxVisibleChildren"`
+	Changed            *bool                  `json:"changed,omitempty"`
+	OpenTabs           int                    `json:"openTabs"`
 }
 
 // CollapseGetInput reads a layer's collapse; with LaID also one page of what hides under it.
 type CollapseGetInput struct {
 	LayerID string `json:"layerId"`
 	LaID    int64  `json:"laId,omitempty"`
+	FormID  int64  `json:"formId,omitempty"`
+	Side    string `json:"side,omitempty"`
 	Q       string `json:"q,omitempty"`
 	Limit   int    `json:"limit,omitempty"`
 	Offset  int    `json:"offset,omitempty"`
@@ -84,6 +102,21 @@ type CollapseFan struct {
 	Opened      bool   `json:"opened,omitempty"`
 }
 
+// CollapseFormFanGroup is one group of the form fan as the person sees it.
+type CollapseFormFanGroup struct {
+	CollapseFormGroup
+	Count       int  `json:"count"`
+	HiddenCount int  `json:"hiddenCount"`
+	Opened      bool `json:"opened,omitempty"`
+}
+
+// CollapseFormFan is how an actor layer's own actor folds: per template and side, not as one fan.
+type CollapseFormFan struct {
+	LaID   int64                  `json:"laId"`
+	Title  string                 `json:"title,omitempty"`
+	Groups []CollapseFormFanGroup `json:"groups"`
+}
+
 // CollapseHiddenItem is one placement hidden under a fold or a fan.
 type CollapseHiddenItem struct {
 	LaID         int64  `json:"laId"`
@@ -108,6 +141,8 @@ type CollapseView struct {
 	MaxVisibleChildren int            `json:"maxVisibleChildren"`
 	Folds              []CollapseFold `json:"folds"`
 	Fans               []CollapseFan  `json:"fans"`
+	// FormFan is only of an actor layer (a layer that is its own actor) with a fan limit.
+	FormFan *CollapseFormFan `json:"formFan,omitempty"`
 	// FanOpen are the fans the user opened whole, wide now or not (a fan that has narrowed, or a
 	// limit turned off, keeps its opening until fanClose).
 	FanOpen     []int64            `json:"fanOpen"`
@@ -138,6 +173,8 @@ type collapseResolveRequest struct {
 	Zone               *collapseZone         `json:"zone,omitempty"`
 	FanOpen            []int64               `json:"fanOpen,omitempty"`
 	FanShown           []CollapseFanShown    `json:"fanShown,omitempty"`
+	FanByForm          bool                  `json:"fanByForm,omitempty"`
+	FanOpenForms       []CollapseFormGroup   `json:"fanOpenForms,omitempty"`
 }
 
 type collapseResolved struct {
@@ -160,6 +197,14 @@ type collapseResolved struct {
 		LaID       int64 `json:"laId"`
 		ChildCount int   `json:"childCount"`
 	} `json:"fans"`
+	FormFan *struct {
+		LaID   int64 `json:"laId"`
+		Groups []struct {
+			CollapseFormGroup
+			Count int     `json:"count"`
+			Shown []int64 `json:"shown"`
+		} `json:"groups"`
+	} `json:"formFan"`
 	Truncated bool `json:"truncated"`
 }
 
@@ -194,7 +239,7 @@ func (c *Client) GetLayerCollapse(ctx context.Context, in CollapseGetInput) (Col
 	view := CollapseView{LayerID: in.LayerID, Owner: c.collapseOwner(), MaxVisibleChildren: state.MaxVisibleChildren,
 		Folds: []CollapseFold{}, Fans: []CollapseFan{}, FanOpen: nonNil(state.FanOpen), FanShown: state.FanShown}
 	if len(state.Roots)+len(state.Conditional) == 0 && state.MaxVisibleChildren == 0 {
-		return view, c.collapseUnder(ctx, &view, in, nil, nil)
+		return view, c.collapseUnder(ctx, &view, in, nil, &state)
 	}
 	req := collapseResolveRequest{AccID: ws, ActorID: in.LayerID, Roots: nonNil(state.Roots), Conditional: state.Conditional}
 	if state.MaxVisibleChildren > 0 {
@@ -204,10 +249,16 @@ func (c *Client) GetLayerCollapse(ctx context.Context, in CollapseGetInput) (Col
 		}
 		if zone != nil {
 			req.MaxVisibleChildren, req.Zone, req.FanOpen, req.FanShown = state.MaxVisibleChildren, zone, state.FanOpen, state.FanShown
+			req.FanByForm = state.FormFans != nil
+			for _, g := range state.FormFans {
+				if g.Open {
+					req.FanOpenForms = append(req.FanOpenForms, g.CollapseFormGroup)
+				}
+			}
 		}
 	}
 	if len(req.Roots)+len(req.Conditional) == 0 && req.Zone == nil {
-		return view, c.collapseUnder(ctx, &view, in, nil, nil)
+		return view, c.collapseUnder(ctx, &view, in, nil, &state)
 	}
 	resolved, err := call[collapseResolveRequest, collapseResolved](ctx, c, "graph/layer/collapse/resolve", req)
 	if err != nil {
@@ -238,10 +289,69 @@ func (c *Client) GetLayerCollapse(ctx context.Context, in CollapseGetInput) (Col
 	for _, f := range resolved.Fans {
 		view.Fans = append(view.Fans, CollapseFan{LaID: f.LaID, ChildCount: f.ChildCount, HiddenCount: fanHidden[f.LaID], Opened: slices.Contains(state.FanOpen, f.LaID)})
 	}
+	view.addFormFan(&resolved, state.FormFans)
 	if err := c.collapseTitles(ctx, &view); err != nil {
 		return CollapseView{}, err
 	}
-	return view, c.collapseUnder(ctx, &view, in, &resolved, state.FanShown)
+	return view, c.collapseUnder(ctx, &view, in, &resolved, &state)
+}
+
+// addFormFan reports the form fan of an actor layer. sim-api names what stays on screen, not what
+// hides, so a group's hidden neighbors are the rest of it, less the ones the person showed.
+//
+// A group folds whether or not its actor is collapsed itself; `hidden` then holds the actor's children
+// already, so the total takes only the folded children it does not.
+func (v *CollapseView) addFormFan(resolved *collapseResolved, opened []collapseFormFanState) {
+	if resolved.FormFan == nil {
+		return
+	}
+	fan := &CollapseFormFan{LaID: resolved.FormFan.LaID, Groups: []CollapseFormFanGroup{}}
+	children, onScreen := 0, map[int64]bool{}
+	for _, g := range resolved.FormFan.Groups {
+		own := formFanState(opened, g.CollapseFormGroup)
+		hidden := g.Count - len(g.Shown)
+		for _, laID := range own.Shown {
+			if hidden > 0 && !slices.Contains(g.Shown, laID) {
+				hidden--
+			}
+		}
+		fan.Groups = append(fan.Groups, CollapseFormFanGroup{CollapseFormGroup: g.CollapseFormGroup, Count: g.Count, HiddenCount: hidden, Opened: own.Open})
+		if g.Side == "parent" {
+			v.HiddenTotal += hidden
+			continue
+		}
+		children += hidden
+		for _, laID := range slices.Concat(g.Shown, own.Shown) {
+			onScreen[laID] = true
+		}
+	}
+	v.HiddenTotal += max(0, children-resolved.foldedChildren(fan.LaID, onScreen))
+	v.FormFan = fan
+}
+
+// foldedChildren counts the actor's children `hidden` holds because a collapse folds them - its own, or
+// one it hides under - leaving out the ones its groups keep on screen.
+func (r *collapseResolved) foldedChildren(actor int64, onScreen map[int64]bool) int {
+	under := false
+	for _, h := range r.Hidden {
+		under = under || h.LaID == actor
+	}
+	n := 0
+	for _, h := range r.Hidden {
+		if !h.Fan && h.LaID != actor && (under || h.Root == actor) && !onScreen[h.LaID] {
+			n++
+		}
+	}
+	return n
+}
+
+func formFanState(states []collapseFormFanState, group CollapseFormGroup) collapseFormFanState {
+	for _, s := range states {
+		if s.CollapseFormGroup == group {
+			return s
+		}
+	}
+	return collapseFormFanState{CollapseFormGroup: group}
 }
 
 // layerZone is the layer's whole extent, the zone whose fans resolve evaluates; nil for an empty layer.

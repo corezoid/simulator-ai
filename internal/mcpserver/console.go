@@ -102,13 +102,14 @@ func addConsole(s *server.MCPServer, c *publicapi.Client) {
 	addConsoleDraw(s, c)
 	addConsoleLayerSettings(s, c)
 	addConsoleLayerDigest(s, c)
+	addFlowchartCheck(s, c)
 	addConsoleExpand(s, c)
 	addConsoleForms(s, c)
 	addConsoleOntology(s, c)
 }
 
 func addConsoleGraph(s *server.MCPServer, c *publicapi.Client) {
-	addConsoleTool(s, mcp.WithRawOutputSchema(json.RawMessage(blocksOutput)), "flowchart_blocks_list", "List the workspace's native flowchart block kinds (Start / Stop, Process, Decision, ...): formId, title, blockId. With blockIds each kind also returns data and layerSettings. To draw a flowchart use flowchart_layout, which returns the same per block plus its position. query filters by title or blockId substring; at most 100 kinds per call; hasMore means read the next offset.",
+	addConsoleTool(s, mcp.WithRawOutputSchema(json.RawMessage(blocksOutput)), "flowchart_blocks_list", "List the workspace's native flowchart block kinds (Start / Stop, Process, Decision, ...): formId, title, blockId. With blockIds also data and layerSettings. To draw one use flowchart_layout: the same per block plus its position. query filters by title or blockId substring; 100 kinds per call; hasMore: read the next offset.",
 		`{"type":"object","properties":{"query":{"type":"string","maxLength":200},"offset":{"type":"integer","minimum":0},"blockIds":{"type":"array","items":{"type":"string","minLength":1,"maxLength":128},"minItems":1,"maxItems":100,"uniqueItems":true}},"additionalProperties":false}`, false,
 		func(ctx context.Context, in publicapi.FlowchartBlocksInput) (graphplan.Blocks, error) {
 			catalog, e := c.ListFlowchartBlocks(ctx, in)
@@ -140,6 +141,7 @@ func addConsoleGraph(s *server.MCPServer, c *publicapi.Client) {
 func addConsoleSmartForms(s *server.MCPServer, c *publicapi.Client) {
 	addParity(s, c, smartFormTools)
 	addParity(s, c, smartFormResourceTools)
+	addParity(s, c, marketTools)
 	consoleTool(s, "smart_form_data_form_create", "Create the data template a Smart Form saves into, and get its page: only when the user asked to keep what is submitted, or agreed when you asked; a form that only shows or calculates needs none. Create the Smart Form first and pass its appId: form/submit then lets whoever may open that form (its sharedWith) submit. fields [{name, label, type text|number|date|select, required?, options? for select}]: each becomes a field (name is its id; number is edit/float, date a calendar) of the template's one section and a bound input of the page. Returns formId and page: a ready pages/<page>/config source (a Form node, the inputs, and a submitLabel button that validates and submits via form/submit, creating one actor of the template per submit, titled by the first text field, else by the template title (255 characters), so give records a text field to tell them apart; empty fields left out; successMessage shown). Needs form/submit on the stand. Write page with smart_form_files_update as pages/index/config, then smart_form_release.",
 		`{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":1000},"fields":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","properties":{"name":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9_]{0,63}$"},"label":{"type":"string","minLength":1,"maxLength":255},"type":{"type":"string","enum":["text","number","date","select"]},"required":{"type":"boolean"},"options":{"type":"array","maxItems":100,"items":{"type":"string","minLength":1,"maxLength":255}}},"required":["name","label"],"additionalProperties":false}},"submitLabel":{"type":"string","maxLength":100},"successMessage":{"type":"string","maxLength":200},"appId":{"type":"string","minLength":1,"maxLength":64}},"required":["title","fields"],"additionalProperties":false}`, true, c.CreateDataForm)
 	consoleTool(s, "smart_form_create", "Create a Smart Form (CDU v2). It starts with a develop tree holding a pages/index page (config with an empty Stack), locale, viewModel and styles/index. It creates no data template: add one (smart_form_data_form_create) only when the user asked to save submitted data or agreed when asked. Returns appId and env ids; edit develop with smart_form_files_get/update/create, then smart_form_release.",
