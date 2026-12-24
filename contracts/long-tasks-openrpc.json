@@ -158,6 +158,10 @@
         "schema": {
           "type": "object",
           "properties": {
+            "budgetLeftUsd": {
+              "type": "number",
+              "description": "What the person's own AI budget has left when the draft is made, USD: the task spends it and stops when it is used up, even below capUsd. Absent — no limit, or not known now"
+            },
             "capUsd": {
               "type": "number",
               "description": "The task's spending cap, USD: it stops when it reaches it"
@@ -205,10 +209,6 @@
                 "seconds": {
                   "type": "integer",
                   "description": "Expected duration, seconds"
-                },
-                "usd": {
-                  "type": "number",
-                  "description": "Expected cost, USD (ai.long.kinds[].usdPerHour × duration)"
                 }
               },
               "description": "What the task is expected to take"
@@ -546,7 +546,7 @@
               "properties": {
                 "costUsd": {
                   "type": "number",
-                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                  "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                 }
               },
               "description": "What the task has spent"
@@ -808,7 +808,7 @@
                     "properties": {
                       "costUsd": {
                         "type": "number",
-                        "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                        "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                       }
                     },
                     "description": "What the task has spent"
@@ -1281,7 +1281,7 @@
               "properties": {
                 "costUsd": {
                   "type": "number",
-                  "description": "Spent so far, USD (the gateway's cost, else the estimate from tokens)"
+                  "description": "Spent so far, USD (LiteLLM's cost; what it has not named yet is left out)"
                 }
               },
               "description": "What the task has spent"
