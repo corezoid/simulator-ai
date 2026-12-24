@@ -200,9 +200,8 @@ type LongTaskSource struct {
 // estimate profile's. Rough: a guess — a size heuristic (the profile was not available) or the
 // profile's own rough estimate.
 type LongTaskEstimate struct {
-	Seconds int64   `json:"seconds"`
-	USD     float64 `json:"usd"`
-	Rough   bool    `json:"rough"`
+	Seconds int64 `json:"seconds"`
+	Rough   bool  `json:"rough"`
 	// Entities: what the sources hold by kind, in the profile's order, in all and fitting the layer;
 	// absent when a source was estimated by the heuristic.
 	Entities []LongTaskEstimateEntity `json:"entities,omitempty"`
@@ -237,14 +236,17 @@ type LongTaskTarget struct {
 
 // LongTaskDraft follows the brief's LongTaskDraft: nothing runs until the person confirms it.
 type LongTaskDraft struct {
-	DraftID   string           `json:"draftId"`
-	Kind      string           `json:"kind"`
-	Title     string           `json:"title"`
-	Target    LongTaskTarget   `json:"target"`
-	Sources   []LongTaskSource `json:"sources"`
-	Estimate  LongTaskEstimate `json:"estimate"`
-	CapUSD    float64          `json:"capUsd"`
-	ExpiresAt int64            `json:"expiresAt"`
+	DraftID  string           `json:"draftId"`
+	Kind     string           `json:"kind"`
+	Title    string           `json:"title"`
+	Target   LongTaskTarget   `json:"target"`
+	Sources  []LongTaskSource `json:"sources"`
+	Estimate LongTaskEstimate `json:"estimate"`
+	CapUSD   float64          `json:"capUsd"`
+	// BudgetLeftUSD is what the person's own AI budget has left: the task spends it and stops when it
+	// is used up, even below CapUSD. Absent: no limit, or not known now.
+	BudgetLeftUSD *float64 `json:"budgetLeftUsd,omitempty"`
+	ExpiresAt     int64    `json:"expiresAt"`
 	// Estimating: Estimate is preliminary (the sources' size heuristic) while the kind's estimate
 	// profile works on them in the background; its estimate comes to the card, not to this answer.
 	// EstimateUntil (Unix ms) is how long the card waits for it.

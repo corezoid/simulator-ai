@@ -26,7 +26,7 @@ func TestLongTaskSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "e66a7f58341cb5dae3d5c6775ba409a6135c2050" || strings.Contains(source.Source, "PENDING") ||
+	if source.Revision != "ccf2834b4f4813052c427d3adf14d282dec6fd68" || strings.Contains(source.Source, "PENDING") ||
 		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 7 {
 		t.Fatal("long task contract source pin drift")
 	}

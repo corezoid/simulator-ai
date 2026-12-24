@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Long tasks (sim-api CE-16631): the draft's estimate has no `usd` any more. A task's cost is what LiteLLM names while it
+  runs, up to `capUsd`. `long_task_prepare` answers `budgetLeftUsd`, what the person's own AI budget has left, and tells
+  the agent to warn when it is below the cap. An older sim-api's `usd` is ignored.
+
 - The Smart Forms skill's Onfido advice matches the `IntegrationWidget` contract for the Onfido Web SDK v14 and later.
   It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
   `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
