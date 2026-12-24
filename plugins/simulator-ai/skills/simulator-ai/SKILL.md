@@ -52,7 +52,8 @@ Workspace
    Default only when neither fits; a message to people goes into their chat (`chat_open`).
 3. **Confirm when unsure, and before anything hard to undo.** Reads that reduce uncertainty need
    no question. Before a delete, a transfer, a status change or narrowing access, state the
-   target and get a yes. Ask one focused question, not many.
+   target and get a yes. Ask one focused question, not many. Preview a graph or layer share
+   first (`simulator-ai-access`: its dry run, or the hand count on a server without one).
 4. **Read narrowly.** Pass `fields` on actor reads and lists (`["id","title","data.<key>"]`);
    `with` only for related data you need. Lists are pages: page on under a finite budget, as
    each tool says (where a page answers `hasMore`, follow it, passing `nextCursor` as `cursor`

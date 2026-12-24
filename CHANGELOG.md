@@ -118,6 +118,17 @@
   is refused with a hint before the call. The actors skill says how to set, copy and remove an avatar and how to
   repair an avatar written into `pictureObject`.
 
+- Graph and layer shares can be previewed (CE-16522, sim-api pong/sim-api!696): `access_rules_save` takes `dryRun`
+  (`objType: "actor"`), which changes nothing and answers sim-api's `forecast` (what the share and its cascade would
+  change, which owners would be e-mailed, whose rights it would lower, what it would not reach, `truncated` past 10000
+  placed actors), or `nothingToChange` for a `replace` that would revoke nobody. sim-api ignores a param it does not
+  know, so the client reads the live public contract first (`contracts.CheckShareDryRun`) and sends no dry run to a
+  server without one; an answer without a forecast is an error. The three contract preflights share one fetch, bounded
+  at 16 MB. The access skill previews every graph or layer share (the hand count stays for older servers), asks first
+  when owners would be e-mailed or rights lowered, and follows the cascade with `task_get` on the share's
+  `cascadeTaskId` (or `access_rules_get` on a few actors), not by repeating the dry run. On such a server a graph or
+  layer share that cascades sends each owner one summary e-mail once it ends, the graph or layer itself included.
+
 - Smart Form resources (sim-api `feature/smart-form-resources`, pinned at `38001299`; re-pin to develop once it
   merges): `console-full` gains `smart_form_resources_check`, `smart_form_resources_resolve` and
   `smart_form_resources_recreate` (the root `resources` file: member status and usage, `$resources` paths, missing

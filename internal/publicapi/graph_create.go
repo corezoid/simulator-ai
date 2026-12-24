@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
-	"strings"
 
 	"github.com/corezoid/simulator-ai/contracts"
 )
@@ -17,21 +14,9 @@ func (c *Client) GraphCreatesEnabled() bool { return c.config.Profile == "graph-
 
 // Preflight before EVERY write, without a credential; no cached promise about other replicas.
 func (c *Client) verifyGraphCreates(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.config.Origin, "/")+"/api/2.0/doc/public", nil)
+	raw, err := c.fetchPublicContract(ctx, "graph creation", "no write sent")
 	if err != nil {
-		return errors.New("invalid public contract request")
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return errors.New("cannot verify graph creation contract; no write sent")
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return errors.New("graph creation public contract unavailable; no write sent")
-	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
-	if err != nil || len(raw) > maxResponseBytes {
-		return errors.New("invalid or oversized public contract; no write sent")
+		return err
 	}
 	return contracts.CheckGraphCreateCompatibility(raw)
 }
