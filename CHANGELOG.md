@@ -4,11 +4,11 @@
 
 - The Smart Forms skill teaches row colours of an events list and the tabs of an actor a list opens (sim-api
   CE-16541: `EventsList.rowStyle`, `detailTabs` on `EventsList` and `ActorList`, the `events` tab kind). The
-  components reference reads these props from the stand's own catalog, so no tool changes; the skill adds what a
-  one-line prop cannot say: `rowStyle.color` is JSONata without `{{ }}` (in braces the page saves and colours
-  nothing), the colour names, and that `detailTabs` replaces the standard tabs instead of adding to them. The CDU
-  v2 reference is regenerated from the current sim-api and UI kit contracts: these props, a row colour example of
-  `EventsList`, and `Sharing.allowInvite`. No tool changes.
+  components reference reads these props from the stand's own catalog; the skill adds what a one-line prop cannot
+  say: how a field's stored value differs between the editor and a Smart Form, that `rowStyle.color` is JSONata
+  without `{{ }}`, and that `detailTabs` replaces the standard tabs (without `meeting` the rows lose Join). The CDU v2
+  reference is regenerated from the current sim-api and UI kit contracts and gains a row colour example of
+  `EventsList`. No tool changes.
 
 - `tools/list` of the console profiles is shorter, so a run spends fewer tokens on every model call. It leaves out the
   validator's `x-validation-rules`, bounds no caller comes near, the `Public <method>.` ending, param descriptions that

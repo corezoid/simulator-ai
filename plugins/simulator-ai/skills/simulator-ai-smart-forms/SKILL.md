@@ -194,35 +194,50 @@ them yet: say so. Their reference lines are cut short. What the lines leave out:
 
 **Row colours** (`EventsList`). `eventActor` is the row's event, `cardActor` the actor shown as
 its card. Colours: `violet`, `blue`, `sky`, `emerald`, `lime`, `amber`, `orange`, `red`, `rose`,
-`slate`; a row no rule matches stays ordinary.
+`slate`. The rule replaces the event's own colour: a row it does not match is plain.
 
-- One field: `{"colorBy": "cardActor.data.<field>", "colors": {"<value>": "orange"}}`. `<field>`
-  is the field's `id` in that actor's template (`form_get`) and `<value>` an option's stored
-  value, not their titles. The path takes no `$`, and a select needs no `.value`.
-- A condition: `{"color": "$cardActor.data.<field>.value = 'high' ? 'orange'"}`, JSONata
-  **without** `{{ }}`, over `$eventActor` and `$cardActor`; it wins over `colorBy`. In braces the
-  page saves and no row is coloured: braces are computed once for the page, where there is no row.
-- The chat list and the calendar are not painted, and a card the viewer may not see leaves its
-  row ordinary. A rule that fails colours nothing and says why only in the browser console: when
-  rows stay plain, recheck the field id and the stored values first.
+- One field: `{"colorBy": "cardActor.data.<field>", "colors": {"<value>": "orange"}}`. Prefer it:
+  it reads a select, radio, text or number however it was stored, and a ticked checkbox as
+  `"true"`. `<field>` is the field's `id` in that actor's template (`form_get`) and `<value>` an
+  option's stored value, not their titles. The path takes no `$` and never ends in `.value`; of a
+  multi-select only the first choice is read.
+- A condition: `{"color": "'high' in [$cardActor.data.<field>, $cardActor.data.<field>.value] ?
+  'orange'"}`, JSONata over `$eventActor` and `$cardActor`; it wins over `colorBy`. The editor
+  stores a choice as `[{value, title}]`, a Smart Form as the bare value, so test both. Other
+  fields have no `.value`: a checkbox is `$cardActor.data.<field> = true`, and a number may be
+  stored as text, so compare `$number($cardActor.data.<field>) > 1000`.
+- Write a condition **without** `{{ }}`. In braces the page saves and there is no rule: braces are
+  computed once for the page, where there is no row.
+- The chat list and the calendar are not painted. An event without a card, or with one the viewer
+  may not see, stays plain unless the condition has an else colour: then guard it,
+  `$cardActor ? (<condition> ? 'emerald' : 'red')`.
+- A rule that fails colours nothing and says why only in the browser console. When rows stay
+  plain, recheck the field id and the stored values first.
 
 **Tabs of the actor a list opens.** `detailTabs` replaces the standard tabs after Details, it
-does not add to them: to add one, list every tab to keep. The standard set is `agenda`,
-`meeting`, `forms`, `attachments`, `accounts`, `graph`; `events` (the events linked to the
-actor: a row opens its event, a new event is linked to the actor) is not in it. `[]` leaves
-Details alone, a chat keeps its own tabs, and a kind that does not fit the opened actor is not
-shown.
+does not add to them: to add one, list every tab to keep. The standard set with `events` added
+(the events linked to the actor: a row opens its event, a new event is linked to the actor):
 
 ```json
 {"detailTabs": [
+  {"id": "agenda", "kind": "agenda", "title": "Agenda"},
+  {"id": "meeting", "kind": "meeting", "title": "Meeting"},
   {"id": "forms", "kind": "forms", "title": "Forms"},
   {"id": "events", "kind": "events", "title": "Events"},
-  {"id": "attachments", "kind": "attachments", "title": "Attachments"}
+  {"id": "attachments", "kind": "attachments", "title": "Attachments"},
+  {"id": "accounts", "kind": "accounts", "title": "Accounts"},
+  {"id": "graph", "kind": "graph", "title": "Graph"}
 ]}
 ```
 
+Leave a tab out only when the user wants it gone; on `EventsList`, a list without `meeting` also
+takes Join off the rows and call cards. A kind that does not fit the opened actor is not shown.
+`[]` leaves Details; beside the list (`panel`) the actor's own Shared and Linked actors tabs stay
+either way. The chat list (`variant: "compact"`) ignores `detailTabs`.
+
 An entry is `{id, kind, title}` only: `props` and the `custom` kind belong to `ActorView.tabs`,
-which takes `events` too. Ids are unique and never `details`, `context`, `access` or
+which takes `events` too. `title` is required and not translated for you: on a page with several
+languages write `{{ $locale.<key> }}`. Ids are unique and never `details`, `context`, `access` or
 `relations`; a repeated or taken id saves, and the opened actor then shows an error instead.
 
 ## Integrations (product analytics)
