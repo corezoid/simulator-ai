@@ -6,7 +6,8 @@
   sim-api): the people and groups whose notifications of a scheduled meeting are off, written as plain `userId`
   numbers of access rules. It used to say "users whose call sound is muted". An entry in the usual `select` shape
   (`"type": "workspaceMembers"`) is skipped by both backends, so the reference says not to write it. No tool changes.
-  **Before CE-16573 the key only silences the sound in the legacy web client.**
+  The meetings and actors skills name the exception, and `moderator` is described as SuperAdmin ids (`saId`)
+  everywhere, not a bare `userId`. **Before CE-16573 the key only silences the sound in the web clients.**
 
 - New `flowchart_check` (CE-16577, `console-full`): checks every flowchart of a whole layer against the rules of
   flowcharts — Start and End, unreachable blocks, dead ends, loops nothing leaves, branches and their labels — and
