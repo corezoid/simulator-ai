@@ -198,19 +198,19 @@ its card. Colours: `violet`, `blue`, `sky`, `emerald`, `lime`, `amber`, `orange`
 
 - One field: `{"colorBy": "cardActor.data.<field>", "colors": {"<value>": "orange"}}`. Prefer it:
   it reads a select, radio, text or number however it was stored, and a ticked checkbox as
-  `"true"`. `<field>` is the field's `id` in that actor's template (`form_get`) and `<value>` an
-  option's stored value, not their titles. The path takes no `$` and never ends in `.value`; of a
-  multi-select only the first choice is read.
+  `"true"` (one never ticked may have no value at all). `<field>` is the field's `id` in that
+  actor's template (`form_get`) and `<value>` an option's stored value, not their titles. The path
+  takes no `$` and never ends in `.value`; of a multi-select only the first choice is read.
 - A condition: `{"color": "'high' in [$cardActor.data.<field>, $cardActor.data.<field>.value] ?
-  'orange'"}`, JSONata over `$eventActor` and `$cardActor`; it wins over `colorBy`. The editor
-  stores a choice as `[{value, title}]`, a Smart Form as the bare value, so test both. Other
-  fields have no `.value`: a checkbox is `$cardActor.data.<field> = true`, and a number may be
-  stored as text, so compare `$number($cardActor.data.<field>) > 1000`.
+  'orange'"}`, JSONata over `$eventActor` and `$cardActor`; it wins over `colorBy`. The
+  actor's own form stores a choice as `[{value, title}]`, a Smart Form's submit as the bare value,
+  so test both. Other fields have no `.value`: a checkbox is `$cardActor.data.<field> = true`, and
+  a number may be stored as text, so compare `$number($cardActor.data.<field>) > 1000`.
 - Write a condition **without** `{{ }}`. In braces the page saves and there is no rule: braces are
   computed once for the page, where there is no row.
-- The chat list and the calendar are not painted. An event without a card, or with one the viewer
-  may not see, stays plain unless the condition has an else colour: then guard it,
-  `$cardActor ? (<condition> ? 'emerald' : 'red')`.
+- The chat list and the calendar are not painted. Under a rule over the card, an event without a
+  card, or with one the viewer may not see, stays plain unless the condition holds without it (an
+  else colour, `$not(…)`): then guard it, `$cardActor ? (<condition> ? 'emerald' : 'red')`.
 - A rule that fails colours nothing and says why only in the browser console. When rows stay
   plain, recheck the field id and the stored values first.
 
