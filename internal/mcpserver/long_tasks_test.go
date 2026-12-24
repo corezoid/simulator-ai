@@ -62,7 +62,7 @@ func TestLongTaskTools(t *testing.T) {
 			`{"id":"scope","question":"What?","type":"multiselect","options":[{"id":"people","label":"People"}],"default":["people"]},` +
 			`{"id":"deep","question":"Deep?","type":"boolean","default":true}]}}]}`,
 		"ai/long_task/prepare": `"result":{"draftId":"d1","kind":"extraction","title":"Vodafone","target":{"mode":"scratch"},"sources":` + sources +
-			`,"estimate":{"seconds":2400,"usd":8.1,"rough":true},"capUsd":15,"expiresAt":1764500000000,"params":{"scope":["people"],"deep":true}}`,
+			`,"estimate":{"seconds":2400,"rough":true},"capUsd":15,"expiresAt":1764500000000,"params":{"scope":["people"],"deep":true}}`,
 		"ai/long_task/get":        task,
 		"ai/long_task/cancel":     task,
 		"ai/long_task/list":       `"result":{"list":[` + strings.TrimPrefix(task, `"result":`) + `]}`,

@@ -55,14 +55,15 @@ var longTaskDescriptions = map[string]string{
 		"multiselect: an array of option ids; boolean: true or false, never null (≤ 8 KiB); a required typed question without a " +
 		"default must be answered; one with a default the person does not care about takes it or is left out; questions without a " +
 		"type, and secret questions (the card asks those), have no params key. Creates only a DRAFT: " +
-		"sim-api estimates it (seconds, usd, rough: a guess; entities by kind — {kind, label?, total, matched}: what the sources " +
+		"sim-api estimates how long it takes (seconds, rough: a guess; the cost is not forecast; entities by kind — {kind, label?, total, matched}: what the sources " +
 		"hold, in all and fitting the target, in the kind's own terms; notes: the estimator's short remark) and puts a card with " +
 		"Confirm and Cancel into your reply; the draft's target names the mode, the template and the layer. The draft expires at expiresAt (Unix ms; short-lived — about half an hour by default — " +
 		"and the card shows that time to the person: never name the draft's lifetime yourself, such as \"until the end of the day\"). It answers at once: with estimating true the estimate " +
 		"is preliminary (rough, by the sources' size) — the estimator reads the sources in the background and its estimate " +
 		"appears on the card by itself (until estimateUntil); do not wait or call again for it: give the person the rough " +
 		"figures as preliminary and say the card will show the exact estimate. ONE prepare per turn: the reply holds one card and a second " +
-		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd) and ask " +
+		"prepare replaces it (all sources of one request go into one draft). Tell the person the estimate and the cap (capUsd: the most the task may spend; it is paid from " +
+		"the person's own AI budget, so when budgetLeftUsd is below capUsd say the task stops once that is used up) and ask " +
 		"them to click Confirm in the card." + longTaskNotStarted + " Only an AI Console turn may prepare: accessDenied saying so means " +
 		"the request came from elsewhere; any other accessDenied: relay its message (the layer, or this turn's run); invalidParams: a kind, " +
 		"target, template or params answer the stand does not take (params.<id>: required — ask the person that question) — read " +

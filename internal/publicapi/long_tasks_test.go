@@ -19,7 +19,7 @@ const longTaskJSON = `{"id":"7","kind":"extraction","title":"Vodafone","status":
 func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string {
 		return `{"draftId":"d1","kind":"extraction","title":"Vodafone","target":{"mode":"template","template":{"ref":"tpl","title":"Template"}},"sources":[{"id":"s1","kind":"url","label":"vodafone.ua","status":"ready"},` +
-			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"usd":8.1,"rough":false,` +
+			`{"id":"s2","kind":"text","label":"notes","status":"ready"}],"estimate":{"seconds":2400,"rough":false,` +
 			`"entities":[{"kind":"holes","label":"Template holes","total":104,"matched":98},{"kind":"actors","total":18,"matched":15}],` +
 			`"notes":"the price list repeats the site"},"capUsd":15,"expiresAt":1764500000000,"estimating":true,"estimateUntil":1764498395000}`
 	})
@@ -41,7 +41,7 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 	if _, sent := params["target"]; sent {
 		t.Fatal("target sent without one: the kind's defaultTarget is the backend's")
 	}
-	if got.DraftID != "d1" || got.Target.Mode != "template" || got.Target.Template == nil || got.Target.Template.Title != "Template" || got.Target.Layer != nil || got.Estimate.USD != 8.1 || got.CapUSD != 15 ||
+	if got.DraftID != "d1" || got.Target.Mode != "template" || got.Target.Template == nil || got.Target.Template.Title != "Template" || got.Target.Layer != nil || got.Estimate.Seconds != 2400 || got.BudgetLeftUSD != nil || got.CapUSD != 15 ||
 		len(got.Estimate.Entities) != 2 || got.Estimate.Entities[0] != (LongTaskEstimateEntity{Kind: "holes", Label: "Template holes", Total: 104, Matched: 98}) ||
 		got.Estimate.Entities[1] != (LongTaskEstimateEntity{Kind: "actors", Total: 18, Matched: 15}) || got.Estimate.Notes != "the price list repeats the site" ||
 		!got.Estimating || got.EstimateUntil != 1764498395000 {
@@ -53,7 +53,7 @@ func TestPrepareLongTaskMapsRequestAndResult(t *testing.T) {
 func TestPrepareLongTaskSendsParams(t *testing.T) {
 	c, calls := rpcBackend(t, func(string) string {
 		return `{"draftId":"d1","kind":"git-import","title":"Repo","target":{"mode":"scratch"},"sources":[{"id":"s1","kind":"url","label":"github.com","status":"ready"}],` +
-			`"estimate":{"seconds":600,"usd":1,"rough":true},"capUsd":5,"expiresAt":1,"params":{"branch":"dev","scope":["structure"],"history":true}}`
+			`"estimate":{"seconds":600,"rough":true},"capUsd":5,"budgetLeftUsd":0,"expiresAt":1,"params":{"branch":"dev","scope":["structure"],"history":true}}`
 	})
 	in := LongTaskPrepareInput{Kind: "git-import", Title: "Repo", Sources: []LongTaskSourceInput{{Kind: "url", URL: "https://github.com/o/r"}},
 		Params: LongTaskParams{"branch": "dev", "scope": []any{"structure"}, "history": true}}
@@ -66,6 +66,9 @@ func TestPrepareLongTaskSendsParams(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Params, in.Params) {
 		t.Fatalf("draft params %v", got.Params)
+	}
+	if got.BudgetLeftUSD == nil || *got.BudgetLeftUSD != 0 {
+		t.Fatalf("a spent budget is 0, not absent: %v", got.BudgetLeftUSD)
 	}
 	// A Go caller's []string answer is taken as the tool's []any is.
 	in.Params = LongTaskParams{"branch": "dev", "scope": []string{"structure", "people"}, "history": true}
@@ -398,7 +401,7 @@ func TestLongTaskMessageAndSources(t *testing.T) {
 
 // The Go input and result types carry exactly the fields of the pinned params and results, at every
 // level, with matching JSON types: a re-pin that renames, adds, drops or retypes a field anywhere
-// (an estimate's usd, a source's attachmentId) fails here before the agent gets a refused call or
+// (an estimate's seconds, a source's attachmentId) fails here before the agent gets a refused call or
 // a silently shorter answer.
 func TestLongTaskTypesMatchTheContract(t *testing.T) {
 	schemas, err := contracts.LongTaskSchemas()

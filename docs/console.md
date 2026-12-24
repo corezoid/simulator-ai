@@ -452,8 +452,8 @@ agent are sim-api's protocol `docs/ai-long-tasks-protocol.md` (repository `sim-a
 **Results:** kinds `{kinds: [{id, title, description?, intro?, inputs? [{name, required, description?, accepts?, prefer?}],
 clarify? [{id?, question, when?, type? (text | textarea | url | select | multiselect | boolean), options? [{id, label}],
 default? (a string, a bool or option ids, by type), required? (a typed question: true unless the manifest says false)}], targets, defaultTarget, templates?}]}`; prepare `LongTaskDraft {draftId, kind, title, target {mode,
-template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, usd, rough,
-entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, expiresAt,
+template? {ref, title}, layer? {id, title, graphId?}}, sources, estimate {seconds, rough,
+entities? [{kind, label?, total, matched}] (the kind's estimate profile's own kinds, in its order), notes?}, capUsd, budgetLeftUsd? (what the person's AI budget has left; 0 is spent, absent is no limit or unknown), expiresAt,
 estimating?, estimateUntil?, params?}`; get and cancel `LongTask {id, kind, title, status, stage,
 percent, layer?, result? {layer?, actors? [{id, title?, formId?, change?}], actorsTotal?, createdTotal?}, taskActorId, sources, question?,
 usage {costUsd}, capUsd, report?, error?, createdAt, updatedAt, canCancel, params?}` (a cancel a worker still has to carry out answers the
