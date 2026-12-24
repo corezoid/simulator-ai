@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `tools/list` of the console profiles is shorter, so a run spends fewer tokens on every model call. It leaves out the
+  validator's `x-validation-rules`, bounds no caller comes near, the `Public <method>.` ending, param descriptions that
+  repeat the param's name, and params that do nothing in their tool: paging of `transfers_filter_count` and
+  `transactions_filter_count`, the `createAccount` params of `counter_get` and `counter_by_period_get`, rare editor
+  state of `layer_placements_manage`. Only the list changes: calls are validated against the full schema, and a param
+  that is not listed is still accepted. The trigger bindings are in the group triggers only, no longer in finance_setup
+  too: sim-api's router names triggers since 0.21.0, and an older router no longer reaches them.
+
 - The Smart Forms skill's Onfido advice matches the `IntegrationWidget` contract for the Onfido Web SDK v14 and later.
   It no longer suggests `useModal` or the `open` / `close` commands: the SDK has no modal, and `useModal` or
   `isModalOpen` stops the verification with `unsupported_feature`. `restart` is the only command, the container and
