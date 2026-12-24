@@ -23,7 +23,8 @@ may have no value at all.
 **A condition**: `{"color": "<condition> ? 'orange'"}`, JSONata over `$eventActor` and
 `$cardActor`; it wins over `colorBy`. Write it **without** `{{ }}`: in braces the page saves and
 there is no rule, because braces are computed once for the page, where there is no row. Put the
-id in backticks: without them an id with `-`, `:`, a space or a leading digit is an error.
+id in backticks: without them an id with `:`, a space or a leading digit is an error, and one
+with `-` is read as a subtraction, often with no error at all.
 
 The actor's own form and a Smart Form's submit store some fields differently, so test both:
 
