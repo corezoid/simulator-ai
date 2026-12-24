@@ -122,9 +122,37 @@ func TestListViewKeepsTheContract(t *testing.T) {
 	}
 }
 
+// The limits only the validator's rules carry are listed as keywords, and the param that picks the
+// date column of a count stays.
+func TestListViewKeepsArrayRules(t *testing.T) {
+	tools := consoleTools(t, "console-full").ListTools()
+	prop := func(tool, param string) map[string]any {
+		var schema struct {
+			Properties map[string]map[string]any `json:"properties"`
+		}
+		if err := json.Unmarshal(listed(tools[tool].Tool).RawInputSchema, &schema); err != nil {
+			t.Fatal(err)
+		}
+		return schema.Properties[param]
+	}
+	if got := prop("transfers_filter_count", "actorIds")["maxItems"]; got != float64(100) {
+		t.Errorf("transfers_filter_count.actorIds maxItems %v, want 100", got)
+	}
+	if prop("transactions_filter_count", "orderBy") == nil {
+		t.Error("transactions_filter_count hides orderBy, which picks the column from and to bound")
+	}
+	items, _ := prop("trigger_calls_count", "eventType")["items"].(map[string]any)
+	if values, _ := items["enum"].([]any); len(values) == 0 {
+		t.Errorf("trigger_calls_count.eventType lists no values: %v", items)
+	}
+}
+
 func sameContract(t *testing.T, tool, at string, full, short map[string]any) {
 	t.Helper()
 	for _, key := range []string{"type", "enum", "required", "const", "pattern", "additionalProperties", "maxItems", "maximum"} {
+		if full[key] == nil && (key == "maxItems" || key == "enum") {
+			continue // the list may add what only the validator's rules said (TestListViewKeepsArrayRules)
+		}
 		if _, nested := full[key].(map[string]any); nested {
 			continue
 		}

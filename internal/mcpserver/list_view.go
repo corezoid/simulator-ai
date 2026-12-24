@@ -27,7 +27,7 @@ var legacyName = regexp.MustCompile(` \((?:legacy )?(?:existLink|finalizeTransac
 // they do nothing in this tool, or are editor state no request asks for.
 var listHidden = map[string][]string{
 	"transfers_filter_count":    {"cursor", "limit", "offset"},
-	"transactions_filter_count": {"cursor", "limit", "offset", "orderBy"},
+	"transactions_filter_count": {"cursor", "limit", "offset"}, // orderBy stays: it picks the date from and to bound
 	// They describe the account createAccount opens; a read opens none.
 	"counter_get":           {"actorId", "data", "precision", "tagName", "title"},
 	"counter_by_period_get": {"actorId", "data", "precision", "tagName", "title"},
@@ -36,7 +36,7 @@ var listHidden = map[string][]string{
 	"layer_placements_manage": {"contextGraphId",
 		"items.data.layerSettings.anisotropy", "items.data.layerSettings.baseline", "items.data.layerSettings.flaskView",
 		"items.data.layerSettings.ganttOrder", "items.data.layerSettings.ganttPhase", "items.data.layerSettings.neighbors",
-		"items.data.layerSettings.profile", "items.data.layerSettings.sizeGrade", "items.data.layerSettings.textNodeScale",
+		"items.data.layerSettings.profile",
 		"items.data.layerSettings.userId", "items.data.layerSettings.userNick"},
 }
 
@@ -141,9 +141,33 @@ func containsAny(list []any, name string) bool {
 	return false
 }
 
-// terse walks a schema and drops its noise: the validator's own rules, which repeat the keywords
-// next to them, the bounds no caller comes near, and the descriptions of listTerse.
+// rulesToKeywords keeps what only the validator's rules say of an array: its longest length, and the
+// values of its items (the rules after dive).
+func rulesToKeywords(schema map[string]any) {
+	items, isArray := schema["items"].(map[string]any)
+	if !isArray {
+		return
+	}
+	rules, _ := schema["x-validation-rules"].([]any)
+	dived := false
+	for _, r := range rules {
+		rule, _ := r.(string)
+		name, value, _ := strings.Cut(rule, "=")
+		switch {
+		case name == "dive":
+			dived = true
+		case name == "max" && !dived && schema["maxItems"] == nil:
+			schema["maxItems"] = json.Number(value)
+		case name == "oneof" && dived && items["enum"] == nil:
+			items["enum"] = strings.Fields(value)
+		}
+	}
+}
+
+// terse walks a schema and drops its noise: the validator's own rules (what only they say of an array
+// becomes its keywords), the bounds no caller comes near, and the descriptions of listTerse.
 func terse(schema map[string]any) {
+	rulesToKeywords(schema)
 	delete(schema, "x-validation-rules")
 	for key, idle := range map[string][]string{"minLength": {"1"}, "minimum": {"0", "1"}, "maxLength": {"255", "256"}} {
 		if n, ok := schema[key].(json.Number); ok {
