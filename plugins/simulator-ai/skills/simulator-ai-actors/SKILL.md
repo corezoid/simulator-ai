@@ -26,7 +26,7 @@ links and layers are `simulator-ai-graph`; accounts are `simulator-ai-finance`.
 | `select` from actors (`layer`, `actorFilter`, `actorsBag`, `actors`, `formFilter`) | `[{"type":"actor","title":…,"value":"<actor id>"}]` |
 | `select` from `forms` / `currencies` | `[{"type":"form" or "currency","title":…,"value":<id number>}]` |
 | `select` from `accountNames` | `[{"type":"accountName","title":…,"value":"<name id>"}]` |
-| `select` from `workspaceMembers` | `[{"type":"workspaceMembers","title":…,"value":<userId>}]` |
+| `select` from `workspaceMembers` | `[{"type":"workspaceMembers","title":…,"value":<userId>}]`, except two Events fields (`simulator-ai-meetings`): `moderator` takes the `saId` as `value`, `disableCallbackSoundUsers` plain `userId` numbers |
 | `multiSelect` | array of `{title, value}` |
 | `calendar` | `{"startDate":…,"endDate":…}` in Unix seconds |
 | `upload` | array of file references, `[]` when empty |

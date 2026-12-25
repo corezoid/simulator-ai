@@ -11,16 +11,22 @@ and **no** `data.chatType` (that would make it a chat, see `simulator-ai-chat`).
 the room: the call's room is named by the actor's id.
 
 - **Participants** are the actor's access rules, as for chats and tasks, not a data field.
-  `data.moderator` (a userId) names the host.
+  `data.moderator` names the hosts by `saId`, not `userId`:
+  `[{type: "workspaceMembers", title: <nick>, value: <saId>}]`.
+- To switch a meeting's notifications off for a person or a group, set
+  `data.disableCallbackSoundUsers` to plain `userId` numbers, not the `select` shape:
+  [simulator-ai-forms references/system-form-settings.md](../simulator-ai-forms/references/system-form-settings.md).
 - `data.startDate` / `data.endDate` are required, plain Unix **seconds**.
 - The Events template id differs per workspace: `forms_list {type: "system", query: "Events"}`
   → the row titled `Events`.
 
 ## Schedule a meeting
 
-1. Resolve the people: `users_search {query: "<name>"}` → userIds (moderator, invitees).
+1. Resolve the people: `users_search {query: "<name>"}` → `id` (the userId, for invitees) and
+   `saId` (for the moderator).
 2. Create it: `actor_create {formId: <Events>, title, data: {scheduleMeeting: true,
-   startDate: <unix s>, endDate: <unix s>, moderator: <userId>?}}`.
+   startDate: <unix s>, endDate: <unix s>,
+   moderator: [{type: "workspaceMembers", title: <nick>, value: <saId>}]?}}`.
 3. Invite: `access_rules_save {objType: "actor", objId: <meeting id>, rules: [{userId,
    privs: {view: true}}], isNotify: true}`. Confirm the list with the user first, with how many
    people get the e-mail (a group mails each member). An invite is meant to reach people, and

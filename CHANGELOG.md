@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- The forms skill describes the event key `disableCallbackSoundUsers` as it works since CE-16573 (pong-server and
+  sim-api): the people and groups whose notifications of a scheduled meeting are off, written as plain `userId`
+  numbers of access rules. It used to say "users whose call sound is muted". An entry in the usual `select` shape
+  (`"type": "workspaceMembers"`) is skipped by both backends, so the reference says not to write it. No tool changes.
+  The meetings and actors skills name the exception, and `moderator` is described as SuperAdmin ids (`saId`)
+  everywhere, not a bare `userId`. **Before CE-16573 the key only silences the sound in the web clients.**
+
 - The Smart Forms skill teaches row colours of an events list and the tabs of an actor a list opens (sim-api
   CE-16541: `EventsList.rowStyle`, `detailTabs` on `EventsList` and `ActorList`, the `events` tab kind). The
   components reference reads these props from the stand's own catalog; the new `references/lists.md` adds what a
