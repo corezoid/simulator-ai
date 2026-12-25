@@ -8639,7 +8639,7 @@
      "name": "noRetry",
      "required": false,
      "schema": {
-      "description": "Fail at once when another write holds the account instead of retrying",
+      "description": "Wait at most 2 seconds for another write that holds the account, instead of 5",
       "type": "boolean"
      }
     }
@@ -8809,7 +8809,7 @@
      "name": "noRetry",
      "required": false,
      "schema": {
-      "description": "Fail at once when another write holds the account instead of retrying",
+      "description": "Wait at most 2 seconds for another write that holds the account, instead of 5",
       "type": "boolean"
      }
     }
@@ -9771,7 +9771,7 @@
      "name": "noRetry",
      "required": false,
      "schema": {
-      "description": "Fail at once when another write holds an account instead of retrying",
+      "description": "Wait at most 2 seconds for another write that holds an account, instead of 5",
       "type": "boolean"
      }
     },
@@ -10637,7 +10637,7 @@
      "name": "noRetry",
      "required": false,
      "schema": {
-      "description": "Fail at once when another write holds an account instead of retrying",
+      "description": "Wait at most 2 seconds for another write that holds an account, instead of 5",
       "type": "boolean"
      }
     }

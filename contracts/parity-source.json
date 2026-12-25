@@ -24,6 +24,17 @@
   ],
   "note": "Only this method is projected from this document; the next whole-projection re-pin from develop drops this record."
  },
+ "busyAccountWait": {
+  "source": "sim-api develop e355ebcea (CE-16649: a posting waits for a busy account, 5 s or 2 s with noRetry), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "6a3393268b4cad38c4a01a3d1668f3cb139269c3572d798627f4291a7285811e",
+  "methods": [
+   "transaction/atom/create",
+   "transaction/by-actor_ref/create",
+   "transaction/create",
+   "transfer/create"
+  ],
+  "note": "Only the description of noRetry is re-projected in these methods; the next whole-projection re-pin from develop drops this record."
+ },
  "documentSha256": "987fd9d40b36adaa175f9cf7b2936b39ea4612381e4b2f66f7e24c148722d006",
  "edgeAnchors": {
   "source": "sim-api develop a2c64b9d (graph/layer/actors/manage fills in or refuses a missing laIdSource/laIdTarget; pong/sim-api!692), internal/server/testdata/public-openrpc.json",
