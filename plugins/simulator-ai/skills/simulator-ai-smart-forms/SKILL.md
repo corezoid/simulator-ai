@@ -186,6 +186,18 @@ Two instances in the page tree (one row, then one per item of `vm.fields`):
 
 The rules in full: `smart_form_reference_read {doc: "protocol/definitions"}`.
 
+## Event lists and the actors a list opens
+
+`EventsList.rowStyle` (row colours), `detailTabs` (on `EventsList` and `ActorList`) and the
+`events` tab kind exist only where `smart_form_components` lists them; if it does not, the stand
+does not have them yet: say so. Most mistakes in them save without an error, so read
+[references/lists.md](references/lists.md) before writing any of them. In short:
+
+- Row colours: prefer `{"colorBy": "cardActor.data.<field>", "colors": {"<value>": "orange"}}`. A
+  condition in `color` is JSONata **without** `{{ }}`, with the field id in backticks.
+- `detailTabs` replaces the standard tabs, it does not add to them: to add one, list every tab to
+  keep. Without `meeting` the rows of an events list lose Join.
+
 ## Integrations (product analytics)
 
 Only when the user asks for it. A page hands its views and events to the services enabled for its

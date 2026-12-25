@@ -86,6 +86,20 @@
   language and words (the subject and its main source, when there is one), never a product, project or code name of
   the agent's own nor just the kind's title — the console card is now headed by the kind's title with the task's title under it (simulator-ui-kit
   develop `164e60ff8`). An agent named an extraction task «Fabric Migration: …», a name nothing in the stand holds.
+- The forms skill describes the event key `disableCallbackSoundUsers` as it works since CE-16573 (pong-server and
+  sim-api): the people and groups whose notifications of a scheduled meeting are off, written as plain `userId`
+  numbers of access rules. It used to say "users whose call sound is muted". An entry in the usual `select` shape
+  (`"type": "workspaceMembers"`) is skipped by both backends, so the reference says not to write it. No tool changes.
+  The meetings and actors skills name the exception, and `moderator` is described as SuperAdmin ids (`saId`)
+  everywhere, not a bare `userId`. **Before CE-16573 the key only silences the sound in the web clients.**
+
+- The Smart Forms skill teaches row colours of an events list and the tabs of an actor a list opens (sim-api
+  CE-16541: `EventsList.rowStyle`, `detailTabs` on `EventsList` and `ActorList`, the `events` tab kind). The
+  components reference reads these props from the stand's own catalog; the new `references/lists.md` adds what a
+  one-line prop cannot say: how a field's stored value differs between the actor's own form and a Smart Form, that
+  `rowStyle.color` is JSONata without `{{ }}` and with field ids in backticks, and that `detailTabs` replaces the
+  standard tabs (without `meeting` the rows lose Join). The CDU v2 reference is regenerated from the current sim-api
+  and UI kit contracts and gains a row colour example of `EventsList`. No tool changes.
 
 ## [0.5.0] - 2026-12-17
 
