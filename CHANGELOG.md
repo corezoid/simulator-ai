@@ -9,6 +9,10 @@
   `transactions_filter`, `transfers_filter` and their counts, and the finance skill, say that such a call is refused
   (-32602 invalid params, "disabled on this host") and what to filter by instead. `entity_context_get` answers
   `paymentsNote` there: payments that only name the actor in their comment were not searched.
+- Postings to a busy account (sim-api CE-16649): `transaction_create`, `transaction_by_actor_ref_create`,
+  `atom_transaction_create` and `transfer_create` wait for it up to 5 seconds, or 2 with `noRetry`, which used to fail at
+  once. The `noRetry` param of the four tools says so; `atom_transaction_create` also says that a call refused after the
+  wait stored nothing and can be sent again.
 
 ## [0.6.0] - 2026-12-24
 
