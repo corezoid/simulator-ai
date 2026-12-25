@@ -5,6 +5,10 @@
 - `attachment_read`: a part of a longer text ends with a note that names the next offset and tells the agent to write
   down what it needs before reading on. A long dialog is compressed, which drops the text of earlier parts, and the agent
   went back to the same file after every compression. The description asks for one part per step.
+- Hosts with the text search over transactions and transfers switched off (sim-api CE-16618): the `query` param of
+  `transactions_filter`, `transfers_filter` and their counts, and the finance skill, say that such a call is refused
+  (-32602 invalid params, "disabled on this host") and what to filter by instead. `entity_context_get` answers
+  `paymentsNote` there: payments that only name the actor in their comment were not searched.
 
 ## [0.6.0] - 2026-12-24
 

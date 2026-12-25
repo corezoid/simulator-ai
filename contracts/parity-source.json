@@ -135,5 +135,16 @@
    "trigger/calls/resend"
   ],
   "note": "Only these methods are projected from this document; the next whole-projection re-pin from develop drops this record."
+ },
+ "textSearchSwitch": {
+  "source": "sim-api develop e9ed36cfe7db507bdd8d83a0ca470718ed17b917 (CE-16618: a host can switch the text search over transactions and transfers off), internal/server/testdata/public-openrpc.json",
+  "documentSha256": "7828800dca18734a0d719859bfaab2d691613c46e830658206dbcac8ac28f6a7",
+  "methods": [
+   "transaction/filter",
+   "transaction/filter/count",
+   "transfer/filter",
+   "transfer/filter/count"
+  ],
+  "note": "Only the description of query is re-projected in these methods; ledgerDates still names the document of the other params. The next whole-projection re-pin from develop drops this record."
  }
 }

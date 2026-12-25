@@ -9212,7 +9212,7 @@
      "name": "query",
      "required": false,
      "schema": {
-      "description": "Full-text search over amount/comment/data",
+      "description": "Full-text search over amount/comment/data. Refused with invalid params on a host where the text search is switched off (config/get transactionsTextSearch: false); a blank text is no filter",
       "maxLength": 200,
       "type": "string"
      }
@@ -9440,7 +9440,7 @@
      "name": "query",
      "required": false,
      "schema": {
-      "description": "Full-text search over amount/comment/data",
+      "description": "Full-text search over amount/comment/data. Refused with invalid params on a host where the text search is switched off (config/get transactionsTextSearch: false); a blank text is no filter",
       "maxLength": 200,
       "type": "string"
      }
@@ -10052,7 +10052,7 @@
      "name": "query",
      "schema": {
       "type": "string",
-      "description": "Full-text search over the transfer comment",
+      "description": "Full-text search over the transfer comment. Refused with invalid params on a host where the text search is switched off (config/get transactionsTextSearch: false); a blank text is no filter",
       "maxLength": 200,
       "x-validation-rules": [
        "max=200"
@@ -10347,7 +10347,7 @@
      "name": "query",
      "schema": {
       "type": "string",
-      "description": "Full-text search over the transfer comment",
+      "description": "Full-text search over the transfer comment. Refused with invalid params on a host where the text search is switched off (config/get transactionsTextSearch: false); a blank text is no filter",
       "maxLength": 200,
       "x-validation-rules": [
        "max=200"

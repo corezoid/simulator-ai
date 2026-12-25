@@ -92,6 +92,12 @@ posting's `originalDate` is not converted here: sim-api itself reads one up to 2
 in seconds (`actors_filter`, `layer_timeline_get`, `graph_list`) are untouched. This guard is a stopgap: CE-16525 will
 apply the same rule to these windows in sim-api, after which it can go.
 
+**Text search switched off.** A host can switch the text search over transactions and transfers off (sim-api
+`transactionsTextSearch`, CE-16618). A `query` of `transactions_filter`, `transfers_filter` or their counts is then refused
+with -32602 `invalidParams` and sim-api's text, passed on as sent; `ref`, `transferId`, `actorIds` and `accounts` work as before.
+`entity_context_get` searches comments for a contract's number, so it answers `paymentsNote` instead of leaving those
+payments out in silence.
+
 **Long periods.** sim-api reads transactions and transfers in a window of at most 366 days. `transfers_filter`,
 `transactions_filter`, `transactions_list`, `account_transactions_list` and the two `*_filter_count` tools split a
 longer `from`/`to` into 366-day windows, newest first, at most 5 (the filters read `from <= t < to`, the lists
