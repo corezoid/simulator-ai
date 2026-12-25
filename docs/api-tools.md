@@ -292,6 +292,7 @@ It returns text, an MCP image block, or type/size information for unsupported co
 - Text of any kind is answered 40 KiB at a time as its own text block (its line breaks kept; the
   JSON answer has no copy): `hasMore`/`nextOffset` read on with `offset` (bytes; a part ends at a line
   end when one is in its second half, else between characters), `textLength` is the whole text.
+  A part with more after it ends with a note: the next offset, and to write down what the task needs first.
   `truncated` means the text itself stops short of the file. Text files are read up to 32 MiB, their
   CRLF/CR line ends made LF. Images: PNG/JPEG/GIF/WebP up to 5 MiB.
 - PDF: text from at most 200 pages, up to 16 MiB, laid out from each glyph's position (one printed
