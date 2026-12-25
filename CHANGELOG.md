@@ -9,6 +9,8 @@
   The meetings and actors skills name the exception, and `moderator` is described as SuperAdmin ids (`saId`)
   everywhere, not a bare `userId`. **Before CE-16573 the key only silences the sound in the web clients.**
 
+## [0.6.0] - 2026-12-24
+
 - New `flowchart_check` (CE-16577, `console-full`): checks every flowchart of a whole layer against the rules of
   flowcharts — Start and End, unreachable blocks, dead ends, loops nothing leaves, branches and their labels — and
   answers each broken rule with the steps that fix it (`kindResult`, at most 40 KiB). With `suggestions` it adds the
