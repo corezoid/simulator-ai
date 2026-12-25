@@ -349,6 +349,16 @@
               "min=1"
             ]
           }
+        },
+        {
+          "name": "with",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extras: kindResult (the kind's own result as its profile wrote it, up to 64 KiB: ask for it once the task is over, not on every read)"
+          }
         }
       ],
       "result": {
@@ -379,6 +389,9 @@
             "kind": {
               "type": "string",
               "description": "Task kind"
+            },
+            "kindResult": {
+              "description": "With kindResult: the kind's own result, as its profile wrote it last (the task-state result, up to 64 KiB); its shape is the kind's. Absent — not asked for, or the agent has given none"
             },
             "layer": {
               "type": "object",

@@ -30,19 +30,28 @@ type longTaskMethod struct {
 var longTaskMethods = map[string]longTaskMethod{
 	"ai/long_task/kinds":      {"actors.readonly", []string{"accId"}, []string{"accId"}},
 	"ai/long_task/prepare":    {"actors.management", []string{"accId", "kind", "params", "sources", "target", "title"}, []string{"accId", "kind", "sources", "title"}},
-	"ai/long_task/get":        {"actors.readonly", []string{"accId", "taskId"}, []string{"accId", "taskId"}},
+	"ai/long_task/get":        {"actors.readonly", []string{"accId", "taskId", "with"}, []string{"accId", "taskId"}},
 	"ai/long_task/list":       {"actors.readonly", []string{"accId", "limit", "offset", "status"}, []string{"accId"}},
 	"ai/long_task/message":    {"actors.management", []string{"accId", "attachmentIds", "taskId", "text"}, []string{"accId", "taskId", "text"}},
 	"ai/long_task/source/add": {"actors.management", []string{"accId", "sources", "taskId"}, []string{"accId", "sources", "taskId"}},
 	"ai/long_task/cancel":     {"actors.management", []string{"accId", "taskId"}, []string{"accId", "taskId"}},
 }
 
+// longTaskWithheld are the param and the result field of a method the tools leave out on purpose. with
+// ["kindResult"] asks ai/long_task/get for the kind's own result, up to 64 KiB: only the
+// UI draws it (the flowchart audit's list), and an agent answers from the task's report, so it would
+// just fill the context.
+var longTaskWithheld = map[string]struct{ param, result string }{
+	"ai/long_task/get": {"with", "kindResult"},
+}
+
 // LongTaskMethods are the projected method names, sorted.
 func LongTaskMethods() []string { return slices.Sorted(maps.Keys(longTaskMethods)) }
 
 // LongTaskSchema is one method's tool input schema (its params without accId) and its result
-// schema, both without backend tags; the client's Go input and result types must match them field
-// for field at every level (publicapi TestLongTaskTypesMatchTheContract).
+// schema, both without backend tags and what longTaskWithheld names; the client's Go input and
+// result types must match them field for field at every level (publicapi
+// TestLongTaskTypesMatchTheContract).
 type LongTaskSchema struct {
 	Input  json.RawMessage
 	Result json.RawMessage
@@ -94,7 +103,7 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 			if p.Required {
 				required = append(required, p.Name)
 			}
-			if p.Name != "accId" {
+			if p.Name != "accId" && p.Name != longTaskWithheld[m.Name].param {
 				schema := withoutExtensions(p.Schema).(map[string]any)
 				if err := narrowLongTaskParam(p.Name, p.Schema, schema); err != nil {
 					return nil, errors.New("long task " + p.Name + " drift (" + m.Name + "): " + err.Error())
@@ -114,6 +123,13 @@ func LongTaskSchemas() (map[string]LongTaskSchema, error) {
 		}
 		if props, _ := m.Result.Schema["properties"].(map[string]any); m.Result.Schema["type"] != "object" || len(props) == 0 {
 			return nil, errors.New("long task result drift: " + m.Name)
+		}
+		if withheld := longTaskWithheld[m.Name].result; withheld != "" {
+			props, _ := m.Result.Schema["properties"].(map[string]any)
+			if props[withheld] == nil {
+				return nil, errors.New("long task result drift: " + m.Name + " has no " + withheld)
+			}
+			delete(props, withheld)
 		}
 		result, err := json.Marshal(withoutExtensions(m.Result.Schema))
 		if err != nil {

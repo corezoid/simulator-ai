@@ -10,6 +10,22 @@
   standard tabs (without `meeting` the rows lose Join). The CDU v2 reference is regenerated from the current sim-api
   and UI kit contracts and gains a row colour example of `EventsList`. No tool changes.
 
+## [0.6.0] - 2026-12-24
+
+- New `flowchart_check` (CE-16577, `console-full`): checks every flowchart of a whole layer against the rules of
+  flowcharts — Start and End, unreachable blocks, dead ends, loops nothing leaves, branches and their labels — and
+  answers each broken rule with the steps that fix it (`kindResult`, at most 40 KiB). With `suggestions` it adds the
+  caller's own improvements that fit the layer and says why the others were dropped; items that cannot be approved
+  together name each other in `conflictsWith`. With `approved` it tells, before the first write, whether the approved
+  steps all hold together: which are done or no longer fit, which pairs undo each other, what errors the rest would
+  leave. No model and no writes: the same layer gives the same answer. It uses public methods the
+  plugin reads already (`graph/layer/actors/list`, `graph/layer/edges/list`, `form/flowchart-block/search`).
+  - New tool group `flowchart`: `flowchart_check` with `layer_get`, `layer_edges_list`, `layer_stats_get` and
+    `flowchart_blocks_list`, for the AI Console's long tasks. **An older sim-api relay does not know the name and
+    leaves the group out.**
+  - The `ai/long_task/get` contract has `with: ["kindResult"]`, the kind's own result for the UI. `long_task_get` does not
+    offer it: up to 64 KiB would only fill the agent's context.
+
 - `tools/list` of the console profiles is shorter, so a run spends fewer tokens on every model call. It leaves out the
   validator's `x-validation-rules`, bounds no caller comes near, the `Public <method>.` ending, param descriptions that
   repeat the param's name, and params that do nothing in their tool: paging of `transfers_filter_count` and

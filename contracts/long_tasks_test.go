@@ -26,7 +26,7 @@ func TestLongTaskSourcePin(t *testing.T) {
 	if err = json.Unmarshal(raw, &source); err != nil {
 		t.Fatal(err)
 	}
-	if source.Revision != "ccf2834b4f4813052c427d3adf14d282dec6fd68" || strings.Contains(source.Source, "PENDING") ||
+	if source.Revision != "512c433078ff5c0bdf6ce6f08656e8d258d2b47f" || strings.Contains(source.Source, "PENDING") ||
 		source.Digest != fmt.Sprintf("%x", sha256.Sum256(LongTaskSource)) || source.Methods != 7 {
 		t.Fatal("long task contract source pin drift")
 	}
@@ -44,6 +44,9 @@ func TestLongTaskSchemas(t *testing.T) {
 		if strings.Contains(string(s.Input), "x-validation-rules") || strings.Contains(string(s.Input), `"accId"`) {
 			t.Fatalf("%s carries backend tags or the host workspace", name)
 		}
+	}
+	if got := schemas["ai/long_task/get"]; strings.Contains(string(got.Input)+string(got.Result), "kindResult") {
+		t.Fatalf("get offers what only the UI needs: %s", got.Result)
 	}
 	if got := string(schemas["ai/long_task/list"].Result); !strings.Contains(got, `"list"`) || strings.Contains(got, "x-") {
 		t.Fatalf("list result %s", got)
@@ -83,7 +86,7 @@ func TestLongTaskSchemas(t *testing.T) {
 			`{"kind":"k","title":"T","sources":[{"kind":"text","text":"x"}],"accId":"other"}`,
 		}},
 		"ai/long_task/kinds":  {[]string{`{}`}, []string{`{"kind":"k"}`, `{"accId":"other"}`}},
-		"ai/long_task/get":    {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":""}`, `{"taskId":7}`, `{"taskId":"t","full":true}`}},
+		"ai/long_task/get":    {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":""}`, `{"taskId":7}`, `{"taskId":"t","full":true}`, `{"taskId":"t","with":["kindResult"]}`}},
 		"ai/long_task/cancel": {[]string{`{"taskId":"t1"}`}, []string{`{}`, `{"taskId":"` + long + `"}`}},
 		"ai/long_task/list": {[]string{`{}`, `{"status":["all"],"limit":50,"offset":0}`, `{"status":["running","waiting_input","completed"]}`},
 			[]string{`{"status":"all"}`, `{"status":[]}`, `{"status":["paused"]}`, `{"status":["running","running"]}`, `{"limit":51}`, `{"limit":0}`, `{"offset":-1}`}},
@@ -162,6 +165,8 @@ func TestLongTaskSchemasRefuseDrift(t *testing.T) {
           "schema": {
             "type": "string"`},
 		{`"name": "params",`, `"name": "answers",`},
+		{`"name": "with",`, `"name": "extras",`},
+		{`"kindResult": {`, `"result": {`},
 	} {
 		if !strings.Contains(string(saved), edit.from) {
 			t.Fatalf("projection lacks %s", edit.from)

@@ -129,6 +129,7 @@ server's `tools/list` schema before calling it. Hosts may further restrict the a
 | `entity_context_get` | `console-full` |  |
 | `flowchart_blocks_list` | `console`, `console-full` |  |
 | `flowchart_blocks_search` | `graph-read`, `graph-create` |  |
+| `flowchart_check` | `console-full` |  |
 | `flowchart_layout` | `console`, `console-full` |  |
 | `form_account_create` |  | `console`, `console-full` |
 | `form_account_delete` |  | `console-full` |

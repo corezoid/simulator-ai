@@ -25,7 +25,7 @@ answers `count`, `summary {forms [{formId, count}], box}` and the first `limit` 
 Hosts can select `core` plus the domains needed for a task. A tool can belong to multiple groups.
 Groups include knowledge (the knowledge-base reads below, with `graph_get`, `actors_search` and `search_all`),
 graph, graph_extra (holes, pencil drawings, opening a node, layer settings, the compact and prune
-engines, the group layout `layer_layout` / `layer_layout_revert`), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
+engines, the group layout `layer_layout` / `layer_layout_revert`), flowchart (`flowchart_check` and the layer reads it goes with), smart_forms, forms, finance, finance_setup, triggers (make, bind and end a trigger, its call history and the re-send, with
 the sharing tools a trigger's delivery needs), people, files, meetings,
 jobs (with the Smart Form resources, release archive and install tools and the Market's `market_*`), charts, simulation, corezoid and long_tasks (AI Console long tasks, with `layer_get` and `attachment_upload`). The plain `console` catalog is a curated subset,
 not the union of all these groups. Use `tools/list` for the current inventory. The knowledge-base write tools:
@@ -67,6 +67,9 @@ them on the hierarchy and other links first, so an outgoing money group it cut (
 again alone (`edgeTypeIds: [that type]`, in the same kind of batches, at most 300 such reads). A full answer
 stays within 256 KiB: past it the deepest actors, then the smallest transfers, then the deepest balances are left out,
 each with a note.
+
+`flowchart_check` reads every placement and edge of a layer (at most 20000 of each) and, for block ids that are not the
+platform's own, their titles in the workspace's catalog, then judges them in the plugin ([the rules and the answer](flowchart-check.md)).
 
 Money edges are refused by every edge write (`edge_create`, `edges_create`, `graph_build` by type name;
 `edge_endpoints_update`, and `edge_update` with `linkedActorId` or `hole`, by the edge's type through `ontology/get`).

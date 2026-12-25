@@ -131,6 +131,24 @@ aggregate, never page placements and count them yourself (a page is not the laye
 - `layer_digest` stays the first call to SUMMARISE a layer (structure, fields, money); the
   histogram answers how the layer is distributed, the mask which placements match.
 
+## Check a flowchart
+
+"Is this algorithm right", "find mistakes in the flowchart": `flowchart_check {layerId}` (`console-full`, tool group
+`flowchart`) judges every flowchart of the layer in one call. While it is in your catalog, never judge Start/End, dead
+ends, unreachable blocks, loops or branch labels by reading the layer yourself. When it is not, say that the exact check
+is not available here, read the layer (`layer_get`, `layer_edges_list`) and tell what you see as your own reading, not as
+a check. Each of `kindResult.items` has its `ruleId`, `blocks` and the `steps` that fix it (none: a
+person decides). `actorIds` narrows it to the flowcharts of those blocks.
+
+- Your own improvements go in `suggestions` (formats in the tool's description): the answer keeps the ones that fit
+  and break nothing, `dropped` says why the others did not.
+- Before you write the fixes the user approved, pass them as `approved` with their `steps` unchanged. `holds: false`:
+  write nothing and tell which `conflicts` undo each other or what `newIssues` they would make together; with neither,
+  every item is `stale`: done already, or the layer has changed. Two items that name each other in
+  `conflictsWith` are never applied both.
+- `partial: true`: the caller does not see a part of the flowchart, or the layer is too large. Report what was found
+  and fix nothing.
+
 ## Show the user on their screen
 
 "Show me …", "where is …" on a layer the user has open: move their own Graph Editor view with

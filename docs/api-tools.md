@@ -49,6 +49,7 @@ strict graph-create and Smart Forms tools have their own [recovery guides](tool-
 | `layer_histogram_get` | `graph/layer/histogram/get` ([layer analysis](layer-filter.md)) |
 | `layer_filter_match` | `graph/layer/filter/match` ([layer analysis](layer-filter.md)) |
 | `layer_timeline_get` | `graph/layer/timeline/get` ([layer analysis](layer-filter.md)) |
+| `flowchart_check` (`console-full` only) | `graph/layer/actors/list` · `graph/layer/edges/list` · `form/flowchart-block/search` ([flowchart check](flowchart-check.md)) |
 | `graph_list` [getRelatedActors] (hierarchy by default) | `graph/list` |
 | `graph_get` [getActorLinks, getLinkedActors] | `graph/get` |
 | `layer_compact` [compactGraphLayout] · `layer_prune_long_edges` [pruneLongEdges] | layer reads + `…/positions/update` · `edge/delete` |
@@ -227,12 +228,16 @@ What sim-api and the long Hermes say to each other (envelopes, life cycle, money
 normative protocol `docs/ai-long-tasks-protocol.md` (repository `sim-api`), and the profiles are in
 `pong/long-hermes-profiles`. The long-task agent itself works through this plugin's tools — `attachment_read` in parts
 (below), `ontology_apply` / `atom_transaction_create` with `originalDate`, `edge_hole_close`, `actor_picture_set_from_url`. The projection `contracts/long-tasks-openrpc.json` is the public
-OpenRPC of sim-api `ede136e0` (branch `feature/CE-16514-ai-functions`; `long-tasks-source.json`), by `cmd/gen-graph-contract
+OpenRPC of sim-api `512c4330` (branch `feature/CE-16577-audit-flowchart`; `long-tasks-source.json`), by `cmd/gen-graph-contract
 -profile long-tasks`. That revision is not on sim-api develop yet: once it is merged (a squash gives it a new SHA),
 re-pin — run `go run ./cmd/api-contract -public` in a clean sim-api checkout of the merged revision, project it with
 `go run ./cmd/gen-graph-contract -profile long-tasks -input <that file> -revision <full SHA> -output
 contracts/long-tasks-openrpc.json`, and put the SHA and the printed projection sha256 into `long-tasks-source.json` and
 `TestLongTaskSourcePin`; an unchanged contract leaves the projection and its digest as they are.
+
+`ai/long_task/get` has a param the tool does not offer: `with: ["kindResult"]`, the kind's own result of up to 64 KiB.
+Only the UI draws it; in an agent's context it would crowd out the rest, and the task's `report` is enough for its answer.
+`contracts/long_tasks.go` (`longTaskWithheld`) keeps the reason and refuses a contract that lacks either.
 
 The connected backend must expose the public methods listed above. Missing methods fail
 with `methodNotFound`; check the instance’s public API reference before enabling a workflow. The rollback, restore, page submit, graph

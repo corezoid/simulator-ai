@@ -45,6 +45,9 @@ var consoleGroups = map[string][]string{
 		"layer_collapse_get", "layer_collapse_count", "layer_collapse_update",
 		// The whole layer in numbers: distributions with crossfilter, the placements passing field conditions, and what left it.
 		"layer_histogram_get", "layer_filter_match", "layer_timeline_get"},
+	// flowchart checks a layer's flowcharts and reads what the check goes with. No request's group: a long
+	// task's kind asks for it (sim-api's relay knows the name), and with core it writes nothing on a layer.
+	"flowchart": {"flowchart_check", "layer_get", "layer_edges_list", "layer_stats_get", "flowchart_blocks_list"},
 	"smart_forms": {"smart_form_components", "smart_form_create", "smart_form_data_form_create", "smart_form_files_get",
 		"smart_form_files_update", "smart_form_files_create", "smart_form_folders_create", "smart_form_release", "smart_form_release_get",
 		"smart_form_releases_list", "smart_form_release_diff", "smart_form_release_rollback", "smart_form_file_versions_list",
@@ -146,7 +149,7 @@ var toolGroups = func() map[string][]string {
 	return out
 }()
 
-var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
+var groupOrder = []string{"core", "knowledge", "graph", "graph_extra", "flowchart", "smart_forms", "forms", "finance", "finance_setup", "triggers", "people", "files", "meetings", "jobs", "charts", "simulation", "corezoid", "long_tasks"}
 
 // tagGroups writes each console tool's groups into its _meta, keeping its handler.
 func tagGroups(s *server.MCPServer) {
