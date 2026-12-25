@@ -80,6 +80,11 @@ With ids, step by step:
   into 366-day windows, newest first, up to 5 years back from `to`, sum the `*_count` tools and
   join pages up to `limit`. `next {from, to, cursor?}` is the call that reads on; `note` names a
   part the 5-year ceiling left unread. `offset` does not page a long period: use `next`.
+- `query` of `transactions_filter`, `transfers_filter` and their counts searches the text (comment;
+  for transactions also amount and data). A host can have it switched off: the call is refused with
+  -32602 invalid params, `text search over transactions and transfers is disabled on this host`.
+  Do not retry it or read whole periods to match the text yourself. Filter by `ref`, `transferId`,
+  `actorIds`, `accounts` or, for transactions, `amount`; without any of them ask the person for one.
 
 ## Who paid whom, how much
 
@@ -99,6 +104,8 @@ and its `linkedActorId` the transfer's Transfers actor (the tools below name the
    `entity_context_get {actorId: <the contract>}` answers `payments`, the transfers of the last
    366 days it is a party to or whose comment names its number ("Оплата за договором №22"), each
    with `from`, `to`, amounts and `createdAt`. That answers "which payment, from whom, to whom".
+   `paymentsNote` means this host has the text search off: payments that only name the number are
+   not in the answer, so say they were not searched, not that there are none.
 4. **A period of payment** ("in April", "this year"): `transfers_filter {from, to, dateBy:
    "originalDate", actorIds?}` (and `transfers_filter_count` with the same filter) — sim-api bounds
    and orders the transfers by their legs' business date and answers it as `originalDate`. Without

@@ -30,10 +30,23 @@ var windowNote = map[string]string{
 	"to":   "Window end, Unix ms, sent with from (without both: this month).",
 }
 
-// transferWindowNote adds what the window of a transfer search bounds: sim-api's dateBy.
+// textSearchOff says what a host without the text search over transactions and transfers answers
+// (sim-api transactionsTextSearch, CE-16618) and what to do then.
+const textSearchOff = " Some hosts have it off: refused (-32602 invalid params, \"disabled on this host\"). Do not retry it or read whole periods to match the text yourself: filter by "
+
+// transactionFilterNote adds the refusal of a text search to the window of a transaction search.
+var transactionFilterNote = map[string]string{
+	"from":  windowNote["from"],
+	"to":    windowNote["to"],
+	"query": "Full-text search over amount, comment and data." + textSearchOff + "ref, transferId, actorIds, accounts or amount.",
+}
+
+// transferWindowNote adds the refusal of a text search and what the window of a transfer search
+// bounds: sim-api's dateBy.
 var transferWindowNote = map[string]string{
-	"from": windowNote["from"],
-	"to":   windowNote["to"],
+	"from":  windowNote["from"],
+	"to":    windowNote["to"],
+	"query": "Full-text search over the transfer comment." + textSearchOff + "ref, transferId, actorIds or accounts.",
 	"dateBy": "What from/to bound: createdAt (default) when the transfer was entered; originalDate its business date — a transfer with a leg " +
 		"whose originalDate is in the window, ordered by it and answered as originalDate. A month or date of payment (\"in April\") is originalDate. " +
 		"Refused (-32602 invalid params) with formFields or kind formFields: a form-field transfer has no business date.",

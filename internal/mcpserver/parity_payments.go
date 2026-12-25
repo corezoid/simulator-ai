@@ -22,6 +22,9 @@ const (
 	paymentsLimit   = 10  // transfers per read
 	paymentTokens   = 2   // number tokens of the title searched in comments
 	paymentComment  = 300 // a payment's comment is cut here (runes)
+	// paymentsTextOff answers for a host without the text search (textSearchOff): an absent payment
+	// is then unknown, not missing.
+	paymentsTextOff = "payments that only name this actor in their comment are not searched: the text search is disabled on this host"
 )
 
 // mentionsToken says whether a comment holds the token as a whole word: sim-api's full-text query
@@ -122,8 +125,9 @@ func withPayments(ctx context.Context, c *publicapi.Client, actorID string, card
 	}
 	var list []cardPayment
 	seen := map[string]bool{}
-	hidden := 0
+	hidden, textOff := 0, false
 	for _, r := range results {
+		textOff = textOff || strings.Contains(r.Error, "disabled on this host")
 		var page struct {
 			List []struct {
 				ID        string `json:"id"`
@@ -178,11 +182,15 @@ func withPayments(ctx context.Context, c *publicapi.Client, actorID string, card
 	if hidden > 0 {
 		doc["paymentsHidden"], _ = json.Marshal(hidden)
 	}
-	if len(list) == 0 && hidden == 0 {
+	if textOff {
+		doc["paymentsNote"], _ = json.Marshal(paymentsTextOff)
+	}
+	if len(list) > 0 || hidden > 0 {
+		slices.SortFunc(list, func(a, b cardPayment) int { return int(b.CreatedAt - a.CreatedAt) })
+		doc[paymentsSection], _ = json.Marshal(list)
+	} else if !textOff {
 		return card
 	}
-	slices.SortFunc(list, func(a, b cardPayment) int { return int(b.CreatedAt - a.CreatedAt) })
-	doc[paymentsSection], _ = json.Marshal(list)
 	out, err := json.Marshal(doc)
 	if err != nil {
 		return card
