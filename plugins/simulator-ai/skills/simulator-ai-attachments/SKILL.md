@@ -55,8 +55,9 @@ because the answer depends on it. Then work from what it says, naming the file y
 - **Read the whole document.** One answer holds at most 40 KiB of text. `hasMore: true` means it
   goes on: call `attachment_read {fileName, offset: <nextOffset>}` again until `hasMore` is absent
   (`textLength` is the whole text's size). A part ends at a line end (only a line longer than half
-  a part is split). Work through a long statement part by part; never stop at the first part or
-  guess the rest. `truncated: true` means the text itself stops short of the file (over 32 MiB,
+  a part is split). Work through a long statement part by part, one part per step, and write down what the
+  task needs from a part before reading the next: a long dialog drops the text of earlier parts. Never stop
+  at the first part or guess the rest. `truncated: true` means the text itself stops short of the file (over 32 MiB,
   past 200 PDF pages, a page of more than 262,144 characters, or a decoding budget): still read all
   its parts, then say what was not read.
 - **Never answer from part of a document as if it were all of it.** An answer that came back as a short

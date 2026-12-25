@@ -100,7 +100,7 @@ func TestAttachmentReadSendsTheTextOnce(t *testing.T) {
 				Structured map[string]any          `json:"structuredContent"`
 			} `json:"result"`
 		}
-		if err := json.Unmarshal(raw, &reply); err != nil || len(reply.Result.Content) != 2 {
+		if err := json.Unmarshal(raw, &reply); err != nil || len(reply.Result.Content) < 2 {
 			t.Fatal(string(raw))
 		}
 		var first map[string]any
@@ -109,7 +109,13 @@ func TestAttachmentReadSendsTheTextOnce(t *testing.T) {
 		}
 		read.WriteString(reply.Result.Content[1].Text)
 		if first["hasMore"] != true {
+			if len(reply.Result.Content) != 2 {
+				t.Fatal("a note after the last part:", reply.Result.Content[2].Text)
+			}
 			break
+		}
+		if len(reply.Result.Content) != 3 || !strings.Contains(reply.Result.Content[2].Text, "write down") {
+			t.Fatal("no note after a part with more to read")
 		}
 		offset = int(first["nextOffset"].(float64))
 	}

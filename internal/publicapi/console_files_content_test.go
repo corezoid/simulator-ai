@@ -184,6 +184,13 @@ func TestOfficeTextIsBounded(t *testing.T) {
 	if err := a.part(text, 0); err != nil || !a.HasMore || len(a.Text) > maxReadText || !strings.HasSuffix(a.Text, "\n") || !strings.HasPrefix(a.Text, "line 0\nline 1\n") {
 		t.Fatal(len(a.Text), a.HasMore, err)
 	}
+	if note := a.AttachmentNote(); !strings.Contains(note, fmt.Sprintf("offset %d", a.NextOffset)) || !strings.Contains(note, "write down") {
+		t.Fatal(note)
+	}
+	last := AttachmentContent{Kind: "docx"}
+	if err := last.part(text, len(text)-10); err != nil || last.HasMore || last.AttachmentNote() != "" {
+		t.Fatal(last.AttachmentNote(), err)
+	}
 	if columnIndex("C7") != 2 || columnIndex("AA1") != 26 || columnIndex("7") != -1 {
 		t.Fatal("column index")
 	}

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `attachment_read`: a part of a longer text ends with a note that names the next offset and tells the agent to write
+  down what it needs before reading on. A long dialog is compressed, which drops the text of earlier parts, and the agent
+  went back to the same file after every compression. The description asks for one part per step.
+
 ## [0.6.0] - 2026-12-24
 
 - New `flowchart_check` (CE-16577, `console-full`): checks every flowchart of a whole layer against the rules of

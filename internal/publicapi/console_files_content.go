@@ -157,8 +157,11 @@ func imageType(body []byte) string {
 	return sniffed
 }
 
-// AttachmentNote is the line the image blocks go with, and what the model is told when nothing of
-// the file could be sent.
+// AttachmentNote is the line the image blocks go with, what the model is told when nothing of the
+// file could be sent, and, after a part of a longer text, to keep what it needs of it: Hermes
+// compresses a long dialog and leaves a few thousand characters of each part, so an agent that wrote
+// nothing down went back to the file after every compression (prod 2026-12-25: 10 reads of one file and
+// 5 compressions in one turn).
 func (a AttachmentContent) AttachmentNote() string {
 	var note string
 	switch {
@@ -178,6 +181,9 @@ func (a AttachmentContent) AttachmentNote() string {
 			why = strings.ToUpper(a.Note[:1]) + a.Note[1:]
 		}
 		note = why + ", so its content is not available: ask the user for a text version or to describe it."
+	case a.HasMore:
+		note = fmt.Sprintf("This is bytes %d–%d of %d. Before the next part (offset %d) write down what the task needs from this one: "+
+			"a long dialog drops the text of the parts read earlier.", a.Offset, a.NextOffset, a.TextLength, a.NextOffset)
 	}
 	return note
 }
