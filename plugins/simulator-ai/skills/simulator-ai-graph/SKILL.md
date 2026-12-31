@@ -337,10 +337,16 @@ a hole leaves the hole open.
    user named (find it with `actors_search`), or `hole_close {layerId, holeActorId, newActor:
    {title, data?}}` to create the closer in the same atomic call (template and data default to
    the hole's own, so its conditions hold). Several holes: one `hole_close` per hole.
+   A Default template is personal: with `newActor` on a hole whose Default is another user's, name
+   `formId`, a template you can view that fits the closer (`forms_list`); the hole's own is refused.
 3. Conditions: the hole's non-empty data fields. A closer that does not meet them is refused
    with each condition and its verdict; tell the user which ones fail and offer to fix the
    closer's data (`actor_update`) or close anyway (`forceMerge: true`, only on their yes).
-   Structural issues (the closer lacks a template the hole carries) are fatal.
+   Structural issues (the closer lacks a template the hole carries) are fatal. A Default template
+   of the hole is not required: an actor of any template closes a hole that has only a Default;
+   the hole's other templates stay required, and a value in a Default's field stays a condition.
+   `actor_get {actorId: <the hole>, fields: ["id", "formId"], with: ["forms"]}` → `forms[]` tells:
+   `isDefault`, and `accessDenied` for a template you cannot view.
    `hole_conditions_get {holeActorId, actorId}` (`console-full`) is the dry run.
 4. Close a placeholder link: `edge_hole_close {layerId, holeEdgeId}` creates the real edge
    between the same two actors in the hole's direction and type (`name` labels it), or takes an
