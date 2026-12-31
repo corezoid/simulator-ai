@@ -128,7 +128,9 @@ flowchart block with its actor's colour when the call has none. Holes: `actors_c
 `hole` make a placeholder actor (its data fields are the conditions that close it), `edge_create`/`edges_create`
 with `hole` a placeholder edge, and `layer_get` marks `hole` and `closedHole` on nodes and edges. `hole_close`
 closes an actor hole with an existing actor or a new one (atomic `actor/create` + `actor/hole/merge`; the new closer
-starts from the hole's template and data, its conditions), `edge_hole_close` a placeholder link with an existing edge
+starts from the hole's template and data, its conditions; a hole on a personal Default template the caller cannot view
+needs an explicit `formId`, since `actor/create` requires view on the template). The closer must carry the hole's templates
+except a Default one. `edge_hole_close` closes a placeholder link with an existing edge
 or a new one from the hole's endpoints and type (`edge/create` + `edge/hole/merge`); `hole_conditions_get`,
 `hole_reopen` and `edge_hole_reopen` are the dry run and the reverts (`console-full`).
 
