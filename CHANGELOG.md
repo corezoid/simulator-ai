@@ -4,8 +4,8 @@
 
 - Holes on a Default template (sim-api CE-16613): the graph skill says that a Default template of the hole is not
   required of the closer, so an actor of any template closes a hole that has only a Default; its other templates stay
-  required. `hole_close` with `newActor` asks for `formId` when the hole's Default is another user's: that template is
-  personal and creating an actor on it is refused.
+  required. The `hole_close` description asks for `formId` with `newActor` when the caller cannot view the hole's
+  Default: creating an actor on it is refused.
 - `attachment_read`: a part of a longer text ends with a note that names the next offset and tells the agent to write
   down what it needs before reading on. A long dialog is compressed, which drops the text of earlier parts, and the agent
   went back to the same file after every compression. The description asks for one part per step.
